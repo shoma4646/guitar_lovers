@@ -14,11 +14,14 @@ describe("buildYouTubeHtml", () => {
     expect(html).toContain("videoId: 'abc123script'");
   });
 
-  it("startSecondsとinitialRateを埋め込む", () => {
+  it("startSecondsを埋め込む", () => {
     const html = buildYouTubeHtml("abc123def45", 42, 1.5);
 
     expect(html).toContain("start: 42");
-    expect(html).toContain("setPlaybackRate(1.5)");
+  });
+
+  it("自動再生させない（再生を始めるかは準備完了時に決める）", () => {
+    expect(buildYouTubeHtml("abc123def45")).toContain("autoplay: 0");
   });
 });
 
@@ -40,6 +43,15 @@ type PlayerEvents = {
   onError: (e: { data: number }) => void;
 };
 
+type BootOptions = {
+  /**
+   * 既定の true では準備完了まで進め、そこまでの呼び出し記録と送信メッセージを消してから返す。
+   * false なら準備完了（onReady）前の、操作関数を持たないプレイヤーのまま返す
+   */
+  ready?: boolean;
+  initialRate?: number;
+};
+
 type PlayerScript = {
   onYouTubeIframeAPIReady: () => void;
   handleMsg: (data: string) => void;
@@ -50,8 +62,8 @@ type PlayerScript = {
 };
 
 /** 生成HTMLの<script>を、YouTube IFrame APIとWebViewブリッジの偽物の上で実行する */
-function bootPlayerScript() {
-  const html = buildYouTubeHtml("abc123def45", 0, 1);
+function bootPlayerScript({ ready = true, initialRate = 1 }: BootOptions = {}) {
+  const html = buildYouTubeHtml("abc123def45", 0, initialRate);
   const source = /<script>([\s\S]*)<\/script>/.exec(html)?.[1] ?? "";
   const posted: Record<string, unknown>[] = [];
   const player: FakePlayer = {
@@ -65,12 +77,13 @@ function bootPlayerScript() {
     pauseVideo: jest.fn(),
     setPlaybackRate: jest.fn(),
   };
+  const instance: Partial<FakePlayer> = {};
   let events: PlayerEvents | null = null;
   const YT = {
     PlayerState: PLAYER_STATE,
     Player: function FakeYTPlayer(_id: string, config: { events: PlayerEvents }) {
       events = config.events;
-      return player;
+      return instance;
     },
   };
   const fakeWindow = {
@@ -99,6 +112,15 @@ function bootPlayerScript() {
     if (events === null) throw new Error("YT.Player が生成されていない");
     return events;
   };
+  const becomeReady = () => {
+    Object.assign(instance, player);
+    fire().onReady({ target: instance as FakePlayer });
+  };
+  if (ready) {
+    becomeReady();
+    [player.seekTo, player.playVideo, player.pauseVideo, player.setPlaybackRate].forEach((fn) => fn.mockClear());
+    posted.length = 0;
+  }
   const listenerOf = (target: { addEventListener: jest.Mock }) => {
     const call = target.addEventListener.mock.calls.find(([type]) => type === "message");
     if (!call) throw new Error("message リスナーが登録されていない");
@@ -107,8 +129,10 @@ function bootPlayerScript() {
   return {
     script,
     player,
+    instance,
     posted,
     fire,
+    becomeReady,
     windowListener: listenerOf(fakeWindow),
     documentListener: listenerOf(fakeDocument),
     createdElements,
@@ -205,9 +229,9 @@ describe("プレイヤーHTML内のABループ判定", () => {
   });
 
   it("準備完了前にsetLoopを受けても区間を保持する", () => {
-    const { script, player, fire } = bootPlayerScript();
+    const { script, player, fire, becomeReady } = bootPlayerScript({ ready: false });
     script.handleMsg(JSON.stringify({ action: "setLoop", enabled: true, pointA: 1, pointB: 2 }));
-    fire().onReady({ target: player });
+    becomeReady();
     fire().onStateChange({ data: PLAYER_STATE.PLAYING });
 
     player.currentTime = 2.05;
@@ -300,9 +324,9 @@ describe("プレイヤーHTMLの命令受信", () => {
 
   it("windowにアプリから届いた命令（sourceがnull）は実行する", () => {
     const { player, windowListener } = bootPlayerScript();
-    windowListener(fromApp(COMMANDS.pause));
     windowListener(fromApp(COMMANDS.seek));
     windowListener(fromApp(COMMANDS.setRate));
+    windowListener(fromApp(COMMANDS.pause));
 
     expect(player.pauseVideo).toHaveBeenCalledTimes(1);
     expect(player.seekTo).toHaveBeenCalledWith(30, true);
@@ -359,6 +383,110 @@ describe("プレイヤーHTMLの命令受信", () => {
       expect(player.setPlaybackRate).not.toHaveBeenCalled();
     },
   );
+});
+
+describe("プレイヤーHTMLが準備完了前に受けた命令", () => {
+  beforeEach(() => {
+    jest.useFakeTimers();
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  function send(script: PlayerScript, cmd: PlayerCommand) {
+    script.handleMsg(JSON.stringify(cmd));
+  }
+
+  it("命令が無ければ、準備完了時に初期速度で再生を始める", () => {
+    const { player, becomeReady } = bootPlayerScript({ ready: false, initialRate: 1.5 });
+
+    becomeReady();
+
+    expect(player.setPlaybackRate).toHaveBeenCalledWith(1.5);
+    expect(player.playVideo).toHaveBeenCalledTimes(1);
+  });
+
+  it("準備前は操作関数が無く、そこへ届いた一時停止を覚えておき、準備完了時に再生しない", () => {
+    const { script, player, instance, posted, becomeReady } = bootPlayerScript({ ready: false });
+    expect(instance.pauseVideo).toBeUndefined();
+
+    send(script, { action: "pause" });
+    becomeReady();
+
+    expect(player.playVideo).not.toHaveBeenCalled();
+    expect(posted).toContainEqual({ type: "ready", duration: 120 });
+  });
+
+  it("準備前に一時停止したあと、準備完了後に再生の命令を受けたら再生する", () => {
+    const { script, player, becomeReady } = bootPlayerScript({ ready: false });
+    send(script, { action: "pause" });
+    becomeReady();
+
+    send(script, { action: "play" });
+
+    expect(player.playVideo).toHaveBeenCalledTimes(1);
+  });
+
+  it("準備前に一時停止→再生と届いたら、最後の再生に従って準備完了時に再生する", () => {
+    const { script, player, becomeReady } = bootPlayerScript({ ready: false });
+    send(script, { action: "pause" });
+    send(script, { action: "play" });
+
+    becomeReady();
+
+    expect(player.playVideo).toHaveBeenCalledTimes(1);
+  });
+
+  it("準備前のシーク・速度変更は、最後の値を準備完了時に再生より先に反映する", () => {
+    const { script, player, becomeReady } = bootPlayerScript({ ready: false });
+    send(script, { action: "seek", time: 12 });
+    send(script, { action: "seek", time: 30 });
+    send(script, { action: "setRate", rate: 0.75 });
+    send(script, { action: "setRate", rate: 2 });
+
+    becomeReady();
+
+    expect(player.seekTo.mock.calls).toEqual([[30, true]]);
+    expect(player.setPlaybackRate).toHaveBeenLastCalledWith(2);
+    expect(player.seekTo.mock.invocationCallOrder[0]).toBeLessThan(player.playVideo.mock.invocationCallOrder[0]);
+  });
+
+  it("止めたままのシークは、一度も再生していないうちは実行せず（再生が始まるため）、再生の命令で反映する", () => {
+    const { script, player, becomeReady } = bootPlayerScript({ ready: false });
+    send(script, { action: "pause" });
+    send(script, { action: "seek", time: 30 });
+    becomeReady();
+    send(script, { action: "seek", time: 31 });
+    expect(player.seekTo).not.toHaveBeenCalled();
+
+    send(script, { action: "play" });
+
+    expect(player.seekTo.mock.calls).toEqual([[31, true]]);
+    expect(player.seekTo.mock.invocationCallOrder[0]).toBeLessThan(player.playVideo.mock.invocationCallOrder[0]);
+  });
+
+  it("保留したシークは、プレイヤー自身の再生ボタンで再生が始まったときにも反映する", () => {
+    const { script, player, fire, becomeReady } = bootPlayerScript({ ready: false });
+    send(script, { action: "pause" });
+    send(script, { action: "seek", time: 30 });
+    becomeReady();
+
+    fire().onStateChange({ data: PLAYER_STATE.PLAYING });
+
+    expect(player.seekTo.mock.calls).toEqual([[30, true]]);
+  });
+
+  it("一度再生したあとは、一時停止中でもシークをすぐ実行する", () => {
+    const { script, player, fire } = bootPlayerScript();
+    fire().onStateChange({ data: PLAYER_STATE.PLAYING });
+    send(script, { action: "pause" });
+    fire().onStateChange({ data: PLAYER_STATE.PAUSED });
+
+    send(script, { action: "seek", time: 30 });
+
+    expect(player.seekTo).toHaveBeenCalledWith(30, true);
+  });
 });
 
 describe("プレイヤーHTMLからアプリへのエラーの知らせ", () => {

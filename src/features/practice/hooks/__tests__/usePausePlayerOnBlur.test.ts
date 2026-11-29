@@ -4,6 +4,17 @@ import { usePausePlayerOnBlur } from "../usePausePlayerOnBlur";
 
 let focusEffect: (() => void | (() => void)) | null = null;
 
+const originalCurrentState = AppState.currentState;
+
+/** react-native の jest モックでは currentState が関数のため、実機と同じ文字列に差し替える */
+function setAppState(state: AppStateStatus): void {
+  Object.defineProperty(AppState, "currentState", { value: state, configurable: true, writable: true });
+}
+
+afterEach(() => {
+  Object.defineProperty(AppState, "currentState", { value: originalCurrentState, configurable: true, writable: true });
+});
+
 jest.mock("expo-router", () => ({
   useFocusEffect: (effect: () => void | (() => void)) => {
     focusEffect = effect;
@@ -66,6 +77,35 @@ describe("usePausePlayerOnBlur", () => {
     hasVideo = true;
     if (typeof cleanup === "function") cleanup();
     expect(sendToPlayer).toHaveBeenCalledWith({ action: "pause" });
+  });
+
+  describe("プレイヤーが見えていないかの判定", () => {
+    beforeEach(() => {
+      setAppState("active");
+    });
+
+    it("フォーカス前は見えていない、フォーカス中で前面なら見えている、外れたら見えていない", () => {
+      const { result } = renderHook(() => usePausePlayerOnBlur(jest.fn(), () => true));
+      expect(result.current()).toBe(true);
+
+      const cleanup = focusEffect?.();
+      expect(result.current()).toBe(false);
+
+      if (typeof cleanup === "function") cleanup();
+      expect(result.current()).toBe(true);
+    });
+
+    it.each(["background", "inactive"] as const)(
+      "フォーカス中でもアプリが %s なら見えていない",
+      (state) => {
+        const { result } = renderHook(() => usePausePlayerOnBlur(jest.fn(), () => true));
+        focusEffect?.();
+
+        setAppState(state);
+
+        expect(result.current()).toBe(true);
+      },
+    );
   });
 
   describe("アプリを裏に回したとき", () => {

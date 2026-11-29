@@ -155,7 +155,7 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
     webViewRef.current?.postMessage(JSON.stringify(cmd));
   }, []);
   const isPlayerMounted = useCallback(() => webViewRef.current !== null, []);
-  usePausePlayerOnBlur(sendToPlayer, isPlayerMounted);
+  const isPlayerHidden = usePausePlayerOnBlur(sendToPlayer, isPlayerMounted);
   const resendLoopToPlayer = useSyncPlayerLoop(abLoop, sendToPlayer);
   useKeepAwakeWhileFocused(
     shouldKeepAwakeDuringPractice({ hasActivePhrase: activePractice !== null, metronomeEnabled }),
@@ -199,8 +199,10 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
       resendLoopToPlayer();
       // HTMLへ焼き込む開始位置は秒単位に切り捨てられるため、準備ができた時点で正確なA点へ合わせる
       if (videoStartSeconds > 0) sendToPlayer({ action: "seek", time: videoStartSeconds });
+      // 準備中にタブを離れた・裏に回ったときの一時停止が届いていない場合に備え、見えていなければ止め直す
+      if (isPlayerHidden()) sendToPlayer({ action: "pause" });
     },
-    [setDuration, resendLoopToPlayer, videoStartSeconds, sendToPlayer],
+    [setDuration, resendLoopToPlayer, videoStartSeconds, sendToPlayer, isPlayerHidden],
   );
 
   // プレイヤーごと画面が外れたら準備済みでなくなるため、次のloadVideoで作り直させる

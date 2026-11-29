@@ -50,6 +50,11 @@ export function buildYouTubeHtml(
     };
     document.head.appendChild(tag);
     var player;
+    var playerReady = false;
+    var hasStarted = false;
+    var wantPlaying = true;
+    var pendingSeek = null;
+    var desiredRate = ${safeRate};
     var TIME_POST_INTERVAL_MS = ${TIME_POST_INTERVAL_MS};
     var LOOP_CHECK_INTERVAL_MS = ${LOOP_CHECK_INTERVAL_MS};
     var loop = { enabled: false, pointA: null, pointB: null };
@@ -87,18 +92,35 @@ export function buildYouTubeHtml(
     function toPoint(value) {
       return typeof value === 'number' && isFinite(value) ? value : null;
     }
+    function applyPendingSeek() {
+      if (pendingSeek === null) return;
+      var time = pendingSeek;
+      pendingSeek = null;
+      player.seekTo(time, true);
+    }
+    function canSeekNow() {
+      // 一度も再生していないプレイヤーへのseekToは再生を始めてしまうため、止めたい間は保留する
+      return playerReady && (hasStarted || wantPlaying);
+    }
     function onYouTubeIframeAPIReady() {
       player = new YT.Player('player', {
         videoId: '${safeId}',
-        playerVars: { playsinline: 1, start: ${safeStart}, autoplay: 1, origin: '${YOUTUBE_EMBED_ORIGIN}' },
+        // 再生を始めるかはonReadyでwantPlayingを見て決めるため、自動再生させない
+        playerVars: { playsinline: 1, start: ${safeStart}, autoplay: 0, origin: '${YOUTUBE_EMBED_ORIGIN}' },
         events: {
           onReady: function(e) {
-            e.target.setPlaybackRate(${safeRate});
-            e.target.playVideo();
+            playerReady = true;
+            e.target.setPlaybackRate(desiredRate);
+            if (wantPlaying) {
+              applyPendingSeek();
+              e.target.playVideo();
+            }
             post({ type: 'ready', duration: e.target.getDuration() });
           },
           onStateChange: function(e) {
             if (e.data === YT.PlayerState.PLAYING) {
+              hasStarted = true;
+              applyPendingSeek();
               startPolling();
             } else if (e.data === YT.PlayerState.ENDED && isLoopActive(loop)) {
               // B点が動画末尾と重なると50ms判定より先に終了するため、終了時点でも巻き戻す
@@ -128,15 +150,30 @@ export function buildYouTubeHtml(
           loop = { enabled: cmd.enabled === true, pointA: toPoint(cmd.pointA), pointB: toPoint(cmd.pointB) };
           return;
         }
-        if (cmd.action === 'play') player.playVideo();
-        if (cmd.action === 'pause') player.pauseVideo();
+        if (cmd.action === 'play') {
+          wantPlaying = true;
+          if (playerReady) {
+            applyPendingSeek();
+            player.playVideo();
+          }
+        }
+        if (cmd.action === 'pause') {
+          wantPlaying = false;
+          if (playerReady) player.pauseVideo();
+        }
         if (cmd.action === 'seek') {
           var time = toPoint(cmd.time);
-          if (time !== null && time >= 0) player.seekTo(time, true);
+          if (time !== null && time >= 0) {
+            if (canSeekNow()) player.seekTo(time, true);
+            else pendingSeek = time;
+          }
         }
         if (cmd.action === 'setRate') {
           var rate = toPoint(cmd.rate);
-          if (rate !== null && rate > 0) player.setPlaybackRate(rate);
+          if (rate !== null && rate > 0) {
+            desiredRate = rate;
+            if (playerReady) player.setPlaybackRate(rate);
+          }
         }
       } catch(e) {}
     }
