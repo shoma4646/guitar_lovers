@@ -1,3 +1,4 @@
+import { ScrollView, StyleSheet } from "react-native";
 import { render, screen } from "@testing-library/react-native";
 import type { PracticeSession } from "@/shared/types/models";
 import { countNestedVerticalScrolls, isInsideVerticalScroll } from "@/shared/testing/sheetScroll";
@@ -38,5 +39,32 @@ describe("RecentSessionsSheet のスクロール", () => {
 
     expect(isInsideVerticalScroll(screen.getByText("長押しで削除"))).toBe(false);
     expect(countNestedVerticalScrolls()).toBe(0);
+  });
+});
+
+function makeSessions(count: number): PracticeSession[] {
+  return Array.from({ length: count }, (_, i) => ({
+    id: `s${i}`,
+    date: new Date(2026, 9, 20 - i, 9).toISOString(),
+    duration: 600,
+  }));
+}
+
+describe("RecentSessionsSheet の一覧の高さ", () => {
+  it("一覧のスクロールに固定の maxHeight を持たず、シートの上限まで縮みながら伸びる", () => {
+    renderSheet(makeSessions(12));
+    const [scroll] = screen.UNSAFE_getAllByType(ScrollView);
+    const style = StyleSheet.flatten(scroll.props.style);
+    expect(style.maxHeight).toBeUndefined();
+    expect(style.height).toBeUndefined();
+    expect(style.flexShrink).toBe(1);
+  });
+
+  it("記録の行は1枚のカードの中に並び、先頭以外の行は上に区切り線を持つ", () => {
+    renderSheet(makeSessions(3));
+    const rows = screen.getAllByLabelText(/月\d+日、練習/);
+    expect(rows).toHaveLength(3);
+    const borders = rows.map((row) => StyleSheet.flatten(row.props.style).borderTopWidth ?? 0);
+    expect(borders).toEqual([0, 1, 1]);
   });
 });

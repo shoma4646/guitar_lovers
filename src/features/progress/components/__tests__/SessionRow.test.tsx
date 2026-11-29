@@ -1,6 +1,7 @@
-import { Alert } from "react-native";
+import { Alert, StyleSheet } from "react-native";
 import { fireEvent, render, screen } from "@testing-library/react-native";
 import type { PracticeSession } from "@/shared/types/models";
+import { colors, spacing } from "@/shared/theme";
 import { SessionRow } from "../SessionRow";
 
 const NOW = new Date(2026, 9, 22, 8, 0, 0, 0);
@@ -39,14 +40,14 @@ describe("SessionRow", () => {
   });
 
   it("前日深夜の記録は「昨日」と表示し、英語の文言を出さない", () => {
-    render(<SessionRow session={makeSession()} onDelete={jest.fn()} />);
+    render(<SessionRow session={makeSession()} onDelete={jest.fn()} isFirst />);
     expect(screen.getByText("昨日")).toBeTruthy();
     expect(screen.getByText("練習")).toBeTruthy();
     expect(screen.queryByText(/Today|Yesterday|Practice Session/)).toBeNull();
   });
 
   it("行は日付・練習時間・メモをまとめたラベルを持つ1要素として取得できる", () => {
-    render(<SessionRow session={makeSession({ notes: "Aメロ" })} onDelete={jest.fn()} />);
+    render(<SessionRow session={makeSession({ notes: "Aメロ" })} onDelete={jest.fn()} isFirst />);
     const row = screen.getByLabelText("10月21日（昨日）、練習15分、メモ Aメロ");
     expect(row.props.accessible).toBe(true);
     expect(row.props.accessibilityActions).toEqual(
@@ -55,7 +56,7 @@ describe("SessionRow", () => {
   });
 
   it("行はボタンとして読み上げられ、ヒントで長押しと操作メニューの削除方法を伝える", () => {
-    render(<SessionRow session={makeSession()} onDelete={jest.fn()} />);
+    render(<SessionRow session={makeSession()} onDelete={jest.fn()} isFirst />);
     const row = screen.getByLabelText(/10月21日/);
     expect(row.props.accessibilityRole).toBe("button");
     expect(row.props.accessibilityHint).toBe("長押し、または操作メニューで削除");
@@ -63,31 +64,31 @@ describe("SessionRow", () => {
 
   it("2暦日以上前の記録はラベルに相対日付を重ねない", () => {
     const session = makeSession({ date: new Date(2026, 9, 20, 9).toISOString(), duration: 45 });
-    render(<SessionRow session={session} onDelete={jest.fn()} />);
+    render(<SessionRow session={session} onDelete={jest.fn()} isFirst />);
     expect(screen.getByLabelText("10月20日、練習45秒")).toBeTruthy();
   });
 
   it("練習時間は「分」で表示し、時刻に見える「分:秒」の形では出さない", () => {
-    render(<SessionRow session={makeSession({ duration: 840 })} onDelete={jest.fn()} />);
+    render(<SessionRow session={makeSession({ duration: 840 })} onDelete={jest.fn()} isFirst />);
     expect(screen.getByText("14分")).toBeTruthy();
     expect(screen.queryByText("14:00")).toBeNull();
   });
 
   it("1時間を超える練習時間は「時間」と「分」で表示する", () => {
-    render(<SessionRow session={makeSession({ duration: 5400 })} onDelete={jest.fn()} />);
+    render(<SessionRow session={makeSession({ duration: 5400 })} onDelete={jest.fn()} isFirst />);
     expect(screen.getByText("1時間30分")).toBeTruthy();
     expect(screen.queryByText("90:00")).toBeNull();
   });
 
   it("2暦日以上前の記録は日付を行内に1回だけ表示する", () => {
     const session = makeSession({ date: new Date(2026, 9, 20, 9).toISOString() });
-    render(<SessionRow session={session} onDelete={jest.fn()} />);
+    render(<SessionRow session={session} onDelete={jest.fn()} isFirst />);
     expect(screen.getAllByText("10/20")).toHaveLength(1);
   });
 
   it("今日の記録は「今日」を表示する", () => {
     const session = makeSession({ date: new Date(2026, 9, 22, 7).toISOString() });
-    render(<SessionRow session={session} onDelete={jest.fn()} />);
+    render(<SessionRow session={session} onDelete={jest.fn()} isFirst />);
     expect(screen.getByText("今日")).toBeTruthy();
     expect(screen.getAllByText("10/22")).toHaveLength(1);
   });
@@ -95,7 +96,7 @@ describe("SessionRow", () => {
   it("削除アクションで長押しと同じ削除確認を出し、確定で onDelete が呼ばれる", () => {
     const alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
     const onDelete = jest.fn();
-    render(<SessionRow session={makeSession()} onDelete={onDelete} />);
+    render(<SessionRow session={makeSession()} onDelete={onDelete} isFirst />);
     const row = screen.getByLabelText(/10月21日/);
 
     fireEvent(row, "accessibilityAction", { nativeEvent: { actionName: "delete" } });
@@ -108,8 +109,42 @@ describe("SessionRow", () => {
 
   it("長押しでも同じ削除確認を出す", () => {
     const alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
-    render(<SessionRow session={makeSession()} onDelete={jest.fn()} />);
+    render(<SessionRow session={makeSession()} onDelete={jest.fn()} isFirst />);
     fireEvent(screen.getByLabelText(/10月21日/), "longPress");
     expect(alertSpy).toHaveBeenCalledWith("削除確認", "この練習記録を削除しますか？", expect.any(Array));
+  });
+
+  describe("行の作り", () => {
+    function rowStyle(isFirst: boolean) {
+      render(<SessionRow session={makeSession()} onDelete={jest.fn()} isFirst={isFirst} />);
+      return StyleSheet.flatten(screen.getByLabelText(/10月21日/).props.style);
+    }
+
+    it("影付きの単独カードではなく、トークン外の角丸16・余白20を持たない", () => {
+      const style = rowStyle(true);
+      expect(style.borderRadius).not.toBe(16);
+      expect(style.padding).not.toBe(20);
+      expect(style.shadowOpacity ?? 0).toBe(0);
+      expect(style.elevation ?? 0).toBe(0);
+    });
+
+    it("一覧の他の行と同じく高さ56pt以上で、余白はトークンの値", () => {
+      const style = rowStyle(true);
+      expect(style.minHeight).toBe(56);
+      expect(style.paddingVertical).toBe(spacing.xs);
+    });
+
+    it("先頭行には区切り線を引かず、2行目以降は上に区切り線を引く", () => {
+      expect(rowStyle(true).borderTopWidth ?? 0).toBe(0);
+      screen.unmount();
+      const second = rowStyle(false);
+      expect(second.borderTopWidth).toBe(1);
+      expect(second.borderTopColor).toBe(colors.divider);
+    });
+
+    it("全件同じ音符アイコンのタイルを出さない", () => {
+      render(<SessionRow session={makeSession()} onDelete={jest.fn()} isFirst />);
+      expect(screen.UNSAFE_queryAllByProps({ name: "music_note" })).toHaveLength(0);
+    });
   });
 });

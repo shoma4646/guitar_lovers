@@ -5,10 +5,11 @@
  * 画面本体のFABは廃止し、導線をここへ一本化した。
  */
 
-import { ScrollView, View, Text, StyleSheet } from "react-native";
+import { ScrollView, Text, StyleSheet } from "react-native";
 import { BottomSheet } from "@/shared/components/molecules/BottomSheet";
 import { Button } from "@/shared/components/atoms/Button";
-import { colors } from "@/shared/theme";
+import { Card } from "@/shared/components/molecules/Card";
+import { colors, spacing } from "@/shared/theme";
 import type { PracticeSession } from "@/shared/types/models";
 import { SessionRow } from "@/features/progress/components/SessionRow";
 
@@ -50,13 +51,18 @@ export function RecentSessionsSheet({
       ) : (
         <>
           <Text style={styles.deleteHint}>長押しで削除</Text>
-          <ScrollView style={styles.scroll} showsVerticalScrollIndicator={false}>
-            <View style={styles.list}>
-              {sessions.map((session) => (
-                <SessionRow key={session.id} session={session} onDelete={onDelete} />
+          <Card elevation="low" padding={spacing.md} style={styles.listCard}>
+            <ScrollView style={styles.scroll} showsVerticalScrollIndicator={false}>
+              {sessions.map((session, index) => (
+                <SessionRow
+                  key={session.id}
+                  session={session}
+                  onDelete={onDelete}
+                  isFirst={index === 0}
+                />
               ))}
-            </View>
-          </ScrollView>
+            </ScrollView>
+          </Card>
         </>
       )}
     </BottomSheet>
@@ -65,8 +71,8 @@ export function RecentSessionsSheet({
 
 const styles = StyleSheet.create({
   addButton: {
-    marginTop: 12,
-    marginBottom: 8,
+    marginTop: spacing.md,
+    marginBottom: spacing.sm,
   },
   empty: {
     fontSize: 14,
@@ -77,13 +83,13 @@ const styles = StyleSheet.create({
     alignSelf: "flex-end",
     fontSize: 11,
     color: colors.onSurfaceVariant,
+    marginBottom: spacing.sm,
+  },
+  listCard: {
+    flexShrink: 1,
+    paddingVertical: spacing.xs,
   },
   scroll: {
-    maxHeight: 420,
-  },
-  list: {
-    gap: 12,
-    paddingVertical: 8,
-    paddingBottom: 16,
+    flexShrink: 1,
   },
 });
