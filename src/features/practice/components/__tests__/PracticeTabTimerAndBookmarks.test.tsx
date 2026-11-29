@@ -42,7 +42,7 @@ jest.mock("@/features/reminder/hooks/useReminderPermissionPrompt", () => ({
 jest.mock("@/features/practice/hooks/usePhraseLongPressActions", () => ({
   usePhraseLongPressActions: () => jest.fn(),
 }));
-jest.mock("@/features/practice/hooks/usePausePlayerOnBlur", () => ({ usePausePlayerOnBlur: () => {} }));
+jest.mock("@/features/practice/hooks/usePausePlayerOnBlur", () => ({ usePausePlayerOnBlur: () => () => false }));
 jest.mock("@/features/practice/hooks/useMetronomeEngine", () => ({
   useMetronomeEngine: () => ({ bpm: 85, enabled: false, beatsPerBar: 4 }),
 }));
