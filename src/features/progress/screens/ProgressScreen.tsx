@@ -6,10 +6,11 @@
  * → 上達中/卒業のセグメント → フレーズ一覧（余った高さに収まる行数） → 今日の1本を開くボタン。
  * 手動記録の追加・全件表示はシートへ逃がす。
  * 記録の読み出しに失敗したときは、0件の表示ではなく読み込みエラーと再読み込みだけを出す。
+ * 読み込み中は0件の表示や主ボタンを出さず、同じ配置の読み込み表示にする。
  */
 
 import { useCallback, useMemo, useState } from "react";
-import { View, Text, Share, StyleSheet, type LayoutChangeEvent } from "react-native";
+import { View, Text, Share, StyleSheet, ActivityIndicator, type LayoutChangeEvent } from "react-native";
 import { useRouter } from "expo-router";
 import { Icon } from "@/shared/components/atoms/Icon";
 import { IconButton } from "@/shared/components/atoms/IconButton";
@@ -18,7 +19,7 @@ import { SegmentedControl, type SegmentedItem } from "@/shared/components/atoms/
 import { Card } from "@/shared/components/molecules/Card";
 import { ScreenFrame } from "@/shared/components/molecules/ScreenFrame";
 import { ReadErrorCard } from "@/shared/components/molecules/ReadErrorCard";
-import { hasReadFailure, refetchAll } from "@/shared/lib/readFailure";
+import { readStatus, refetchAll } from "@/shared/lib/readFailure";
 import { colors } from "@/shared/theme";
 import { semantic } from "@/shared/theme/semantic";
 import type { PracticeSession, PracticeStats } from "@/shared/types/models";
@@ -37,7 +38,7 @@ import { buildTodayMenu, pickTodayPick } from "@/features/practice/lib/progressi
 import { calcStats } from "@/features/progress/lib/calcStats";
 import { fitListRows, legacyListRows } from "@/features/progress/lib/fitListRows";
 import { usePhraseProgressSummaries } from "@/features/progress/hooks/usePhraseProgressSummaries";
-import { WeekBarChart } from "@/features/progress/components/WeekBarChart";
+import { WeekBarChart, WeekBarChartPlaceholder } from "@/features/progress/components/WeekBarChart";
 import { AddSessionModal } from "@/features/progress/components/AddSessionModal";
 import { PhraseProgressList } from "@/features/progress/components/PhraseProgressList";
 import { GraduatedPhraseList } from "@/features/progress/components/GraduatedPhraseList";
@@ -54,6 +55,9 @@ const LIST_CARD_PADDING = 12;
 
 /** 「他N本を見る」（sm ボタン）を測る前に使う高さ */
 const SHOW_MORE_DEFAULT_HEIGHT = 44;
+
+/** 読み込み中に主ボタン（lg）の代わりに空けておく高さ */
+const PRIMARY_BUTTON_HEIGHT = 52;
 
 type PhraseKind = "active" | "graduated";
 
@@ -176,7 +180,9 @@ export function ProgressScreen() {
     setShowMoreHeight(event.nativeEvent.layout.height);
   };
 
-  if (hasReadFailure(sessionsQuery, attemptsQuery, phrasesQuery)) {
+  const status = readStatus(sessionsQuery, attemptsQuery, phrasesQuery);
+
+  if (status !== "ready") {
     return (
       <ErrorBoundary>
         <ScreenFrame>
@@ -190,7 +196,11 @@ export function ProgressScreen() {
               onPress={() => router.push("/settings")}
             />
           </View>
-          <ReadErrorCard onRetry={() => refetchAll(sessionsQuery, attemptsQuery, phrasesQuery)} />
+          {status === "error" ? (
+            <ReadErrorCard onRetry={() => refetchAll(sessionsQuery, attemptsQuery, phrasesQuery)} />
+          ) : (
+            <ProgressLoading />
+          )}
         </ScreenFrame>
       </ErrorBoundary>
     );
@@ -340,6 +350,48 @@ export function ProgressScreen() {
   );
 }
 
+/** 記録を読み込んでいる間の表示。今週のカード・セグメント・一覧・主ボタンと同じ配置で場所だけ確保する */
+function ProgressLoading() {
+  return (
+    <>
+      <Card elevation="low" padding={12}>
+        <Text style={styles.weekLabel}>今週の練習日数</Text>
+        <View style={styles.weekValuePlaceholder}>
+          <ActivityIndicator color={colors.primary} />
+        </View>
+        <View style={styles.weekChart}>
+          <WeekBarChartPlaceholder />
+        </View>
+      </Card>
+      <SegmentedControl
+        items={LOADING_SEGMENT_ITEMS}
+        value="active"
+        onChange={() => {}}
+        role="tab"
+        accessibilityLabel="進捗の種類"
+      />
+      <View style={styles.listArea}>
+        <Card elevation="low" padding={LIST_CARD_PADDING}>
+          <View
+            testID="progress-loading"
+            accessible
+            accessibilityLabel="記録を読み込み中"
+            style={styles.listLoading}
+          >
+            <ActivityIndicator color={colors.primary} />
+          </View>
+        </Card>
+      </View>
+      <View style={styles.primaryButtonPlaceholder} />
+    </>
+  );
+}
+
+const LOADING_SEGMENT_ITEMS: SegmentedItem<PhraseKind>[] = [
+  { value: "active", label: "上達中" },
+  { value: "graduated", label: "卒業" },
+];
+
 const styles = StyleSheet.create({
   header: {
     height: 44,
@@ -402,8 +454,22 @@ const styles = StyleSheet.create({
     color: semantic.streak,
     fontVariant: ["tabular-nums"],
   },
+  weekValuePlaceholder: {
+    height: 48,
+    marginTop: 4,
+    alignItems: "flex-start",
+    justifyContent: "center",
+  },
   weekChart: {
     marginTop: 12,
+  },
+  listLoading: {
+    minHeight: 56,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  primaryButtonPlaceholder: {
+    height: PRIMARY_BUTTON_HEIGHT,
   },
   listArea: {
     flex: 1,

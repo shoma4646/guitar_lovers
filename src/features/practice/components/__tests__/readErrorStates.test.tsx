@@ -6,6 +6,7 @@ import { FavoritesTab } from "../FavoritesTab";
 type MockQuery = { data: unknown; isError: boolean; refetch: jest.Mock };
 const failed = (): MockQuery => ({ data: undefined, isError: true, refetch: jest.fn() });
 const loaded = (data: unknown[] = []): MockQuery => ({ data, isError: false, refetch: jest.fn() });
+const pending = (): MockQuery => ({ data: undefined, isError: false, refetch: jest.fn() });
 
 const mockQueries = {
   phrases: loaded(),
@@ -136,5 +137,53 @@ describe("FavoritesTab: 読み出せないとき", () => {
     expect(screen.getByText(/最近見た動画を読み込めませんでした/)).toBeTruthy();
     fireEvent.press(screen.getByRole("button", { name: "再読み込み" }));
     expect(mockQueries.recents.refetch).toHaveBeenCalled();
+  });
+});
+
+describe.each([
+  ["PracticeMenuSheet", renderMenuSheet, "practice-menu-loading"],
+  ["AllPhrasesSheet", renderAllPhrasesSheet, "all-phrases-loading"],
+])("%s: フレーズや練習結果を読み込んでいる間", (_name, renderSheet, loadingTestId) => {
+  it.each(["phrases", "attempts"] as const)(
+    "%sが読み込み中なら「まだありません」ではなく読み込み表示を出す",
+    (key) => {
+      mockQueries[key] = pending();
+
+      renderSheet();
+
+      expect(screen.getByTestId(loadingTestId)).toBeTruthy();
+      expect(screen.queryByText("保存したフレーズはまだありません")).toBeNull();
+      expect(screen.queryByText(/読み込めませんでした/)).toBeNull();
+    },
+  );
+});
+
+describe("AllPhrasesSheet の見出し（読み込み中）", () => {
+  it("読み込み中は本数を「0本」と出さない", () => {
+    mockQueries.phrases = pending();
+
+    renderAllPhrasesSheet();
+
+    expect(screen.queryByText(/0本/)).toBeNull();
+  });
+});
+
+describe("FavoritesTab: 読み込んでいる間", () => {
+  it("お気に入りが読み込み中なら「お気に入りはありません」ではなく読み込み表示を出す", () => {
+    mockQueries.favorites = pending();
+
+    render(<FavoritesTab />);
+
+    expect(screen.getByTestId("favorites-loading")).toBeTruthy();
+    expect(screen.queryByText("お気に入りはありません")).toBeNull();
+  });
+
+  it("最近の動画が読み込み中なら「最近視聴した動画はありません」ではなく読み込み表示を出す", () => {
+    mockQueries.recents = pending();
+
+    render(<FavoritesTab />);
+
+    expect(screen.getByTestId("recents-loading")).toBeTruthy();
+    expect(screen.queryByText("最近視聴した動画はありません")).toBeNull();
   });
 });

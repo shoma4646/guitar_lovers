@@ -5,10 +5,10 @@
  * 長押しでアーカイブ・削除できる（TodayPhraseRowsと同じ操作）。
  */
 
-import { ScrollView, View, Text } from "react-native";
+import { ScrollView, View, Text, ActivityIndicator } from "react-native";
 import { BottomSheet } from "@/shared/components/molecules/BottomSheet";
 import { ReadErrorCard } from "@/shared/components/molecules/ReadErrorCard";
-import { hasReadFailure, refetchAll } from "@/shared/lib/readFailure";
+import { readStatus, refetchAll } from "@/shared/lib/readFailure";
 import { colors } from "@/shared/theme";
 import { usePracticePhrases } from "@/features/practice/api/usePracticePhrases";
 import { usePhraseAttempts } from "@/features/practice/api/usePhraseAttempts";
@@ -29,7 +29,7 @@ export function AllPhrasesSheet({ visible, onClose, onStartPhrase }: Props) {
   const attemptsQuery = usePhraseAttempts();
   const { data: attempts } = attemptsQuery;
   const handleLongPress = usePhraseLongPressActions();
-  const readFailed = hasReadFailure(phrasesQuery, attemptsQuery);
+  const status = readStatus(phrasesQuery, attemptsQuery);
 
   const allAttempts = attempts ?? [];
   const menuItems = useTodayMenu();
@@ -40,15 +40,24 @@ export function AllPhrasesSheet({ visible, onClose, onStartPhrase }: Props) {
       visible={visible}
       onClose={onClose}
       scrollable={false}
-      title={readFailed ? "すべてのフレーズ" : `すべてのフレーズ（${menuItems.length}本）`}
+      title={status === "ready" ? `すべてのフレーズ（${menuItems.length}本）` : "すべてのフレーズ"}
     >
       <ScrollView style={{ maxHeight: 420 }} showsVerticalScrollIndicator={false}>
         <View style={{ paddingBottom: 16 }}>
-          {readFailed ? (
+          {status === "error" ? (
             <ReadErrorCard
               title="フレーズを読み込めませんでした"
               onRetry={() => refetchAll(phrasesQuery, attemptsQuery)}
             />
+          ) : status === "pending" ? (
+            <View
+              testID="all-phrases-loading"
+              accessible
+              accessibilityLabel="読み込み中"
+              style={{ paddingVertical: 24, alignItems: "center" }}
+            >
+              <ActivityIndicator color={colors.primary} />
+            </View>
           ) : menuItems.length === 0 ? (
             <Text
               style={{ fontSize: 14, color: colors.onSurfaceVariant, paddingVertical: 24 }}
