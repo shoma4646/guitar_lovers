@@ -8,10 +8,10 @@
  */
 
 import { useMemo } from "react";
-import { Pressable, ScrollView, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
 import { BottomSheet } from "@/shared/components/molecules/BottomSheet";
 import { ReadErrorCard } from "@/shared/components/molecules/ReadErrorCard";
-import { hasReadFailure, refetchAll } from "@/shared/lib/readFailure";
+import { readStatus, refetchAll } from "@/shared/lib/readFailure";
 import { Button } from "@/shared/components/atoms/Button";
 import { IconButton } from "@/shared/components/atoms/IconButton";
 import { Icon } from "@/shared/components/atoms/Icon";
@@ -90,7 +90,7 @@ export function PracticeMenuSheet({
   const { data: attempts } = attemptsQuery;
   const handleLongPress = usePhraseLongPressActions();
   const bookmarksWithHours = shouldShowHours(videoDuration, ...bookmarks.map((bm) => bm.time));
-  const readFailed = hasReadFailure(phrasesQuery, attemptsQuery);
+  const status = readStatus(phrasesQuery, attemptsQuery);
 
   const localDay = useLocalDay();
   const menuItems = useMemo(
@@ -168,11 +168,20 @@ export function PracticeMenuSheet({
             >
               今日のメニュー
             </Text>
-            {readFailed ? (
+            {status === "error" ? (
               <ReadErrorCard
                 title="フレーズを読み込めませんでした"
                 onRetry={() => refetchAll(phrasesQuery, attemptsQuery)}
               />
+            ) : status === "pending" ? (
+              <View
+                testID="practice-menu-loading"
+                accessible
+                accessibilityLabel="読み込み中"
+                style={{ paddingVertical: 12, alignItems: "center" }}
+              >
+                <ActivityIndicator color={colors.primary} />
+              </View>
             ) : menuItems.length === 0 ? (
               <Text style={{ fontSize: 13, color: colors.onSurfaceVariant, paddingVertical: 12 }}>
                 保存したフレーズはまだありません

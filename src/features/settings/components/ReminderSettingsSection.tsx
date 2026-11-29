@@ -10,7 +10,7 @@ import { colors, spacing } from "@/shared/theme";
 import { Icon } from "@/shared/components/atoms/Icon";
 import { Toggle } from "@/shared/components/atoms/Toggle";
 import { ReadErrorCard } from "@/shared/components/molecules/ReadErrorCard";
-import { hasReadFailure, refetchAll } from "@/shared/lib/readFailure";
+import { readStatus, refetchAll } from "@/shared/lib/readFailure";
 import { useHoldRepeat } from "@/shared/hooks/useHoldRepeat";
 import { useReminderSettings } from "@/features/reminder/api/useReminderSettings";
 import { useReminderPermission } from "@/features/reminder/api/useReminderPermission";
@@ -76,7 +76,7 @@ export function ReminderSettingsSection() {
   const { data: nextPlan } = useNextReminderPlan();
   const { mutate: updateSettings } = useUpdateReminderSettings();
 
-  if (hasReadFailure(settingsQuery)) {
+  if (readStatus(settingsQuery) === "error") {
     return (
       <View style={borderedRow}>
         <ReadErrorCard title="リマインド設定を読み込めませんでした" onRetry={() => refetchAll(settingsQuery)} />

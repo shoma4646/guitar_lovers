@@ -81,6 +81,27 @@ export function WeekBarChart({ weeklyPracticedDays, todayIndex }: Props) {
   );
 }
 
+/** 練習記録を読み込んでいる間に、週バーと同じ高さで出す枠だけの表示 */
+export function WeekBarChartPlaceholder() {
+  return (
+    <View
+      testID="week-bar-placeholder"
+      style={styles.bars}
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+    >
+      {WEEK_DAYS.map((label) => (
+        <View key={label} style={styles.column}>
+          <View style={[styles.bar, BAR_STATE_STYLE.upcoming]} />
+          <Text maxFontSizeMultiplier={1.3} style={styles.dayLabel}>
+            {label}
+          </Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
 type DayProps = {
   testID: string;
   state: DayState;

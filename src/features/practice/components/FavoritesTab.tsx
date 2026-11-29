@@ -12,13 +12,14 @@ import {
   Pressable,
   ScrollView,
   Image,
+  ActivityIndicator,
   StyleSheet,
   type AccessibilityActionEvent,
 } from "react-native";
 import { randomUUID } from "expo-crypto";
 import { Icon } from "@/shared/components/atoms/Icon";
 import { ReadErrorCard } from "@/shared/components/molecules/ReadErrorCard";
-import { hasReadFailure, refetchAll } from "@/shared/lib/readFailure";
+import { readStatus, refetchAll } from "@/shared/lib/readFailure";
 import { colors, radius, shadows } from "@/shared/theme";
 import type { FavoriteVideo, RecentVideo } from "@/shared/types/models";
 import { usePracticeStore } from "@/stores/practice";
@@ -106,8 +107,10 @@ export function FavoritesTab() {
         最近見た動画
       </Text>
       <View style={{ gap: 16 }}>
-        {hasReadFailure(recentsQuery) ? (
+        {readStatus(recentsQuery) === "error" ? (
           <ReadErrorCard title="最近見た動画を読み込めませんでした" onRetry={() => refetchAll(recentsQuery)} />
+        ) : readStatus(recentsQuery) === "pending" ? (
+          <SectionLoading testID="recents-loading" />
         ) : recents.length === 0 ? (
           <Text className="text-on-surface-variant text-body-md text-center py-lg">
             最近視聴した動画はありません
@@ -173,8 +176,10 @@ export function FavoritesTab() {
         お気に入り
       </Text>
       <View style={{ gap: 16 }}>
-        {hasReadFailure(favoritesQuery) ? (
+        {readStatus(favoritesQuery) === "error" ? (
           <ReadErrorCard title="お気に入りを読み込めませんでした" onRetry={() => refetchAll(favoritesQuery)} />
+        ) : readStatus(favoritesQuery) === "pending" ? (
+          <SectionLoading testID="favorites-loading" />
         ) : favorites.length === 0 ? (
           <Text className="text-on-surface-variant text-body-md text-center py-lg">
             お気に入りはありません
@@ -230,6 +235,15 @@ export function FavoritesTab() {
         )}
       </View>
     </ScrollView>
+  );
+}
+
+/** 一覧を読み込んでいる間、空状態の文言と同じ余白で出す読み込み表示 */
+function SectionLoading({ testID }: { testID: string }) {
+  return (
+    <View testID={testID} className="py-lg items-center" accessible accessibilityLabel="読み込み中">
+      <ActivityIndicator color={colors.primary} />
+    </View>
   );
 }
 
