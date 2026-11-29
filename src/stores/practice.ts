@@ -104,6 +104,10 @@ interface PracticeState {
    * どちらのヘッダーからも同じシートを開けるよう、開閉状態自体をストアに持つ */
   toolsSheetOpen: boolean;
 
+  // --- 動画追加シート ---
+  /** 動画追加シートの開閉。練習タブの外（進捗タブ等）からも開けるようストアに持つ */
+  addVideoSheetOpen: boolean;
+
   // --- アクション ---
   setUrlInput: (url: string) => void;
   /**
@@ -157,6 +161,7 @@ interface PracticeState {
   setMetronomeBpm: (bpm: number) => void;
   setMetronomeEnabled: (enabled: boolean) => void;
   setToolsSheetOpen: (open: boolean) => void;
+  setAddVideoSheetOpen: (open: boolean) => void;
   setPracticeSubTab: (tab: PracticeSubTab) => void;
   setActivePhrasePractice: (value: ActivePhrasePractice | null) => void;
   /** 練習中フレーズの弾き終えた回数を1増やし、増やした後の回数を返す（練習中でなければ何もせず0を返す） */
@@ -244,6 +249,7 @@ export const usePracticeStore = create<PracticeState>((set, get) => ({
   metronomeBpm: 120,
   metronomeEnabled: false,
   toolsSheetOpen: false,
+  addVideoSheetOpen: false,
 
   // アクション実装
   setUrlInput: (url) => set({ urlInput: url }),
@@ -371,6 +377,7 @@ export const usePracticeStore = create<PracticeState>((set, get) => ({
   setMetronomeBpm: (bpm) => set({ metronomeBpm: clampBpm(bpm) }),
   setMetronomeEnabled: (enabled) => set({ metronomeEnabled: enabled }),
   setToolsSheetOpen: (open) => set({ toolsSheetOpen: open }),
+  setAddVideoSheetOpen: (open) => set({ addVideoSheetOpen: open }),
   setPracticeSubTab: (tab) => set({ practiceSubTab: tab }),
   setActivePhrasePractice: (value) =>
     set({

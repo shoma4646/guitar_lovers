@@ -4,6 +4,7 @@
  * 練習タブの主役。今日の練習メニューの先頭（今日の1本）を大きく見せ、
  * 前回BPM → 今日の目標BPMと進捗バー、開始ボタンをまとめる。
  * フレーズが0本のときは、動画の追加からフレーズ保存までの流れを案内する「はじめに」カードになる。
+ * 全フレーズが卒業済みのときは、次のフレーズを足すための動画追加ボタンを出す。
  * 長押しと読み上げ用の操作で、他のフレーズ行と同じ整理（アーカイブ・削除）ができる。
  */
 
@@ -42,7 +43,7 @@ type Props = {
   onStartPhrase: (phrase: PracticePhrase, startBpm: number) => void;
   /** 空状態でサンプル動画から練習を試すためのコールバック */
   onTryPreset: () => void;
-  /** 空状態の主ボタンから動画追加シートを開くためのコールバック */
+  /** 空状態・全卒業時の主ボタンから動画追加シートを開くためのコールバック */
   onOpenAddVideo: () => void;
 };
 
@@ -89,6 +90,7 @@ export function TodayPickCard({ onStartPhrase, onTryPreset, onOpenAddVideo }: Pr
         <Text style={{ fontSize: 13, color: colors.onSurfaceVariant }}>
           新しいフレーズを追加すると、また今日の1本が選ばれます
         </Text>
+        <Button label="動画を追加" onPress={onOpenAddVideo} variant="primary" size="lg" icon="add" fullWidth />
       </Card>
     );
   }

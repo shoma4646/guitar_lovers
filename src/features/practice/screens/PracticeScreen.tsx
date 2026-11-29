@@ -9,7 +9,7 @@
  * （動画読み込みは必ずpracticeサブタブ経由なので、隠している間activeTabがずれることはない）。
  */
 
-import React, { useState } from "react";
+import React from "react";
 import { View, Text } from "react-native";
 import { useRouter } from "expo-router";
 import { IconButton } from "@/shared/components/atoms/IconButton";
@@ -46,7 +46,8 @@ export function PracticeScreen() {
   const isPracticing = usePracticeStore((s) => s.activePhrasePractice !== null);
   const setToolsSheetOpen = usePracticeStore((s) => s.setToolsSheetOpen);
   const router = useRouter();
-  const [addVideoVisible, setAddVideoVisible] = useState(false);
+  const addVideoVisible = usePracticeStore((s) => s.addVideoSheetOpen);
+  const setAddVideoVisible = usePracticeStore((s) => s.setAddVideoSheetOpen);
   const localDay = useLocalDay();
 
   // 道具シート（メトロノーム・タイマー）はpracticeサブタブのPracticeTabが持つため、
