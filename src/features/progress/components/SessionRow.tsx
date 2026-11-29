@@ -1,8 +1,7 @@
 /**
- * セッション一覧の行（Stitch modern_2 風）
+ * セッション一覧の行（1枚のカードの中に区切り線で並べる）
  *
- * - 左: 角丸アイコンタイル（primary 色アイコン）
- * - 中央: タイトル（日付）+ サブ（notes or 種別）
+ * - 左: タイトル（日付）+ サブ（notes or 種別）
  * - 右: 練習時間 +「今日」「昨日」（それ以外の日は見出しの日付と重なるため出さない）
  * - 長押し、またはスクリーンリーダーの「削除」アクションで削除確認ダイアログ
  */
@@ -16,8 +15,7 @@ import {
   StyleSheet,
   type AccessibilityActionEvent,
 } from "react-native";
-import { Icon } from "@/shared/components/atoms/Icon";
-import { colors, shadows } from "@/shared/theme";
+import { colors, spacing } from "@/shared/theme";
 import type { PracticeSession } from "@/shared/types/models";
 import {
   formatDateShort,
@@ -45,9 +43,11 @@ function buildAccessibilityLabel(
 type Props = {
   session: PracticeSession;
   onDelete: (id: string) => void;
+  /** 一覧の先頭行か。先頭以外は上に区切り線を引く */
+  isFirst: boolean;
 };
 
-export function SessionRow({ session, onDelete }: Props) {
+export function SessionRow({ session, onDelete, isFirst }: Props) {
   const dateShort = formatDateShort(session.date);
   const relativeDay = formatRelativeDay(session.date, new Date());
   const namedDay = relativeDay === dateShort ? null : relativeDay;
@@ -74,8 +74,8 @@ export function SessionRow({ session, onDelete }: Props) {
     <Pressable
       onLongPress={confirmDelete}
       delayLongPress={500}
-      className="bg-surface-container-lowest active:opacity-90"
-      style={[styles.row, shadowStyle]}
+      className="active:opacity-80"
+      style={[styles.row, isFirst ? null : styles.divided]}
       accessible
       accessibilityRole="button"
       accessibilityLabel={buildAccessibilityLabel(session, namedDay)}
@@ -83,14 +83,6 @@ export function SessionRow({ session, onDelete }: Props) {
       accessibilityActions={[{ name: DELETE_ACTION, label: "削除" }]}
       onAccessibilityAction={handleAccessibilityAction}
     >
-      <View
-        style={[
-          styles.iconTile,
-          { backgroundColor: colors.surfaceContainerHighest },
-        ]}
-      >
-        <Icon name="music_note" size={20} color={colors.primary} />
-      </View>
       <View style={styles.info}>
         <Text
           className="text-body-lg"
@@ -140,24 +132,17 @@ export function SessionRow({ session, onDelete }: Props) {
   );
 }
 
-const shadowStyle = {
-  ...shadows.layered,
-};
-
 const styles = StyleSheet.create({
   row: {
     flexDirection: "row",
     alignItems: "center",
-    padding: 20,
-    borderRadius: 16,
-    gap: 16,
+    minHeight: 56,
+    paddingVertical: spacing.xs,
+    gap: spacing.md,
   },
-  iconTile: {
-    width: 48,
-    height: 48,
-    borderRadius: 12,
-    alignItems: "center",
-    justifyContent: "center",
+  divided: {
+    borderTopWidth: 1,
+    borderTopColor: colors.divider,
   },
   info: {
     flex: 1,
