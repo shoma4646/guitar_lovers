@@ -65,6 +65,8 @@ export function ProgressScreen() {
   const router = useRouter();
   const startPhrasePractice = usePracticeStore((s) => s.startPhrasePractice);
   const activePractice = usePracticeStore((s) => s.activePhrasePractice);
+  const setPracticeSubTab = usePracticeStore((s) => s.setPracticeSubTab);
+  const setAddVideoSheetOpen = usePracticeStore((s) => s.setAddVideoSheetOpen);
   const confirmSwitch = useConfirmPhraseSwitch();
 
   const sessionsQuery = usePracticeSessions();
@@ -136,6 +138,8 @@ export function ProgressScreen() {
 
   const handleOpenToday = useCallback(() => {
     if (!todayPick) {
+      setPracticeSubTab("practice");
+      setAddVideoSheetOpen(true);
       router.push("/(tabs)/practice");
       return;
     }
@@ -149,7 +153,15 @@ export function ProgressScreen() {
       startPhrasePractice(todayPick.phrase, todayPick.today.targetBeforeToday);
       router.push("/(tabs)/practice");
     });
-  }, [todayPick, activePractice, confirmSwitch, startPhrasePractice, router]);
+  }, [
+    todayPick,
+    activePractice,
+    confirmSwitch,
+    startPhrasePractice,
+    setPracticeSubTab,
+    setAddVideoSheetOpen,
+    router,
+  ]);
 
   const segmentItems: SegmentedItem<PhraseKind>[] = [
     { value: "active", label: "上達中", suffix: `${inProgress.length}` },

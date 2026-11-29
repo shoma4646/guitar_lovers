@@ -61,6 +61,37 @@ describe("TodayPickCard（フレーズ0本の空状態）", () => {
   });
 });
 
+describe("TodayPickCard（全フレーズ卒業済み）", () => {
+  it("「動画を追加」ボタンを出し、押すと動画追加を開く", () => {
+    mockPhrasesQuery.data = [
+      {
+        id: "p1",
+        videoId: "abc123def45",
+        videoTitle: "動画",
+        name: "速弾きのリフ",
+        startSec: 0,
+        endSec: 10,
+        currentBpm: 160,
+        initialBpm: 120,
+        targetBpm: 160,
+        playbackRate: 1,
+        graduatedAt: "2026-09-02T00:00:00.000Z",
+        createdAt: "2026-09-01T00:00:00.000Z",
+        updatedAt: "2026-09-02T00:00:00.000Z",
+      },
+    ];
+    const onOpenAddVideo = jest.fn();
+    render(<TodayPickCard onStartPhrase={jest.fn()} onTryPreset={jest.fn()} onOpenAddVideo={onOpenAddVideo} />);
+
+    expect(screen.getByText("今日の1本は全て目標BPMに到達しました")).toBeTruthy();
+    const addVideo = screen.getByRole("button", { name: "動画を追加" });
+    expect(StyleSheet.flatten(addVideo.props.style).height).toBeGreaterThanOrEqual(44);
+
+    fireEvent.press(addVideo);
+    expect(onOpenAddVideo).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("TodayPickCard（記録の読み出し失敗）", () => {
   it.each([
     ["フレーズ", mockPhrasesQuery],
