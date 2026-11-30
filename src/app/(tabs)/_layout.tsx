@@ -57,7 +57,7 @@ export default function TabLayout() {
         options={{
           title: "進捗",
           tabBarIcon: ({ focused }) => (
-            <TabIcon name="history" focused={focused} />
+            <TabIcon name="insights" focused={focused} />
           ),
         }}
       />
