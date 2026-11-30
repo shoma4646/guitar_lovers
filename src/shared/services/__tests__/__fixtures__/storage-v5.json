@@ -172,5 +172,6 @@
     "enabled": true,
     "timeOverride": { "hour": 21, "minute": 15 },
     "permissionPromptedAt": "2026-10-01T09:05:00.000Z"
-  }
+  },
+  "tunerSettings": { "preset": "halfStepDown" }
 }
