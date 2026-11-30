@@ -6,6 +6,7 @@ import { YOUTUBE_EMBED_ORIGIN } from "@/features/practice/lib/youtubeHtml";
 import { VideoPlayerCard } from "../VideoPlayerCard";
 
 type MockWebViewProps = {
+  thirdPartyCookiesEnabled?: boolean;
   allowsLinkPreview?: boolean;
   onLoadStart?: (event: { nativeEvent: { url: string } }) => void;
 };
@@ -64,6 +65,14 @@ describe("VideoPlayerCard の長押しの守り", () => {
     renderCard();
 
     expect(mockWebView.props?.allowsLinkPreview).toBe(false);
+  });
+});
+
+describe("VideoPlayerCard の Cookie の扱い", () => {
+  it("YouTube・広告のサードパーティ Cookie を受け付けない（Android の既定は受け付けるため）", () => {
+    renderCard();
+
+    expect(mockWebView.props?.thirdPartyCookiesEnabled).toBe(false);
   });
 });
 
