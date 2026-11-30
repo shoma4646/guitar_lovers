@@ -11,15 +11,11 @@ import { Button } from "@/shared/components/atoms/Button";
 import { colors } from "@/shared/theme";
 import { usePracticePhrases } from "@/features/practice/api/usePracticePhrases";
 import { usePhraseAttempts } from "@/features/practice/api/usePhraseAttempts";
-import {
-  pickTodayPick,
-  resolveCurrentBpm,
-  type TodayMenuEntry,
-} from "@/features/practice/lib/progression";
+import { pickTodayPick } from "@/features/practice/lib/progression";
 import { usePhraseLongPressActions } from "@/features/practice/hooks/usePhraseLongPressActions";
 import { useTodayMenu } from "@/features/practice/hooks/useTodayMenu";
 import { PhraseMenuRow, needsLeadingIcon } from "./PhraseMenuRow";
-import type { PhraseAttempt, PracticePhrase } from "@/shared/types/models";
+import type { PracticePhrase } from "@/shared/types/models";
 
 /** カード内に表示する行数。それ以上は「すべてのフレーズ」シートへ */
 const VISIBLE_COUNT = 3;
@@ -31,7 +27,7 @@ type Props = {
 
 export function TodayPhraseRows({ onStartPhrase, onOpenAllPhrases }: Props) {
   const { isLoading: isLoadingPhrases } = usePracticePhrases();
-  const { data: attempts, isLoading: isLoadingAttempts } = usePhraseAttempts();
+  const { isLoading: isLoadingAttempts } = usePhraseAttempts();
   const handleLongPress = usePhraseLongPressActions();
   const menuItems = useTodayMenu();
 
@@ -46,7 +42,6 @@ export function TodayPhraseRows({ onStartPhrase, onOpenAllPhrases }: Props) {
     );
   }
 
-  const allAttempts = attempts ?? [];
   const todayPick = pickTodayPick(menuItems);
 
   const allPhrasesButton = (
@@ -75,16 +70,11 @@ export function TodayPhraseRows({ onStartPhrase, onOpenAllPhrases }: Props) {
   );
   if (rest.length === 0) return null;
 
-  const attemptsOf = (entry: TodayMenuEntry): PhraseAttempt[] =>
-    allAttempts.filter((attempt: PhraseAttempt) => attempt.phraseId === entry.phrase.id);
-  const rows = rest.map((entry) => {
-    const attempts = attemptsOf(entry);
-    return {
-      entry,
-      currentBpm: resolveCurrentBpm(entry.phrase.currentBpm, attempts),
-      status: entry.today,
-    };
-  });
+  const rows = rest.map((entry) => ({
+    entry,
+    currentBpm: entry.resolvedCurrentBpm,
+    status: entry.today,
+  }));
   const completedCount = rows.filter((row) => row.status.reached).length;
   const visibleRows = rows.slice(0, VISIBLE_COUNT);
   const hasVisibleLeadingIcon = visibleRows.some((row) => needsLeadingIcon(row.entry));

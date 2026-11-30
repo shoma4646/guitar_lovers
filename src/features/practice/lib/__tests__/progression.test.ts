@@ -150,6 +150,56 @@ describe("isGraduated", () => {
 });
 
 describe("buildTodayMenu", () => {
+  it("各行の到達BPMは、ok・partial・ngが混ざった記録のうちそのフレーズのokだけを反映する", () => {
+    const phrases = [makePhrase({ id: "p1", currentBpm: 90 }), makePhrase({ id: "p2", currentBpm: 100 })];
+    const attempts = [
+      makeAttempt({ id: "1", phraseId: "p1", result: "ok", bpm: 110, date: "2026-08-02T00:00:00.000Z" }),
+      makeAttempt({ id: "2", phraseId: "p1", result: "partial", bpm: 130 }),
+      makeAttempt({ id: "3", phraseId: "p1", result: "ng", bpm: 140 }),
+      makeAttempt({ id: "4", phraseId: "p2", result: "partial", bpm: 150 }),
+      makeAttempt({ id: "5", phraseId: "p2", result: "ng", bpm: 160 }),
+      makeAttempt({ id: "6", phraseId: "p2", result: "ok", bpm: 95 }),
+    ];
+
+    const menu = buildTodayMenu(phrases, attempts, NOW);
+
+    const byId = new Map(menu.map((entry) => [entry.phrase.id, entry]));
+    expect(byId.get("p1")?.resolvedCurrentBpm).toBe(110);
+    expect(byId.get("p2")?.resolvedCurrentBpm).toBe(100);
+    for (const entry of menu) {
+      const own = attempts.filter((a) => a.phraseId === entry.phrase.id);
+      expect(entry.resolvedCurrentBpm).toBe(resolveCurrentBpm(entry.phrase.currentBpm, own));
+      expect(entry.attempts).toEqual(own);
+    }
+  });
+
+  it("どんな記録でも、各行の到達BPMと記録はそのフレーズの記録だけで求めた値と一致する", () => {
+    const phraseIds = ["p1", "p2", "p3"];
+    const attemptArb = fc.record({
+      id: fc.string(),
+      phraseId: fc.constantFrom(...phraseIds, "deleted"),
+      date: fc
+        .date({ min: new Date("2026-01-01T00:00:00.000Z"), max: new Date("2026-09-29T00:00:00.000Z"), noInvalidDate: true })
+        .map((d) => d.toISOString()),
+      bpm: fc.integer({ min: BPM_MIN, max: BPM_MAX }),
+      result: fc.constantFrom("ok" as const, "partial" as const, "ng" as const),
+    });
+    fc.assert(
+      fc.property(
+        fc.tuple(...phraseIds.map(() => fc.integer({ min: BPM_MIN, max: BPM_MAX }))),
+        fc.array(attemptArb, { maxLength: 30 }),
+        (currentBpms, attempts) => {
+          const phrases = phraseIds.map((id, i) => makePhrase({ id, currentBpm: currentBpms[i] }));
+          for (const entry of buildTodayMenu(phrases, attempts, NOW)) {
+            const own = attempts.filter((a) => a.phraseId === entry.phrase.id);
+            expect(entry.attempts).toEqual(own);
+            expect(entry.resolvedCurrentBpm).toBe(resolveCurrentBpm(entry.phrase.currentBpm, own));
+          }
+        },
+      ),
+    );
+  });
+
   it("アーカイブ済みのフレーズを除く", () => {
     const menu = buildTodayMenu(
       [makePhrase({ id: "p1" }), makePhrase({ id: "p2", archivedAt: "2026-08-05T00:00:00.000Z" })],

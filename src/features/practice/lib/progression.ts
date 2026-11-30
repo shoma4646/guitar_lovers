@@ -21,7 +21,11 @@ export type TodayProgress = {
 /** 今日の練習メニューの1行分 */
 export type TodayMenuEntry = {
   phrase: PracticePhrase;
+  /** このフレーズの練習結果（順不同） */
+  attempts: PhraseAttempt[];
   latest: PhraseAttempt | undefined;
+  /** 練習結果を反映した到達BPM。前回BPMの表示はどの導線でもここを使う */
+  resolvedCurrentBpm: number;
   /** 今日の目標と達成状況。目標BPMはどの導線でもここを使う */
   today: TodayProgress;
   priority: TodayMenuPriority;
@@ -198,7 +202,9 @@ export function buildTodayMenu(
       const resolvedCurrentBpm = resolveCurrentBpm(phrase.currentBpm, phraseAttempts);
       return {
         phrase,
+        attempts: phraseAttempts,
         latest,
+        resolvedCurrentBpm,
         today: resolveTodayProgress(phrase, phraseAttempts, now),
         priority: classifyTodayMenuPriority(latest, resolvedCurrentBpm, phrase.targetBpm),
       };
