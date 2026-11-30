@@ -3,10 +3,11 @@
  *
  * - 左: タイトル（日付）+ サブ（notes or 種別）
  * - 右: 練習時間 +「今日」「昨日」（それ以外の日は見出しの日付と重なるため出さない）
+ * - メモのある行はタップでメモの全文表示と1行表示を切り替える
  * - 長押し、またはスクリーンリーダーの「削除」アクションで削除確認ダイアログ
  */
 
-import { useCallback } from "react";
+import { useCallback, useState } from "react";
 import {
   View,
   Text,
@@ -24,6 +25,12 @@ import {
 import { formatRelativeDay } from "@/features/progress/lib/relativeDay";
 
 const DELETE_ACTION = "delete";
+const DELETE_HINT = "長押し、または操作メニューで削除";
+
+function buildAccessibilityHint(hasNotes: boolean, expanded: boolean): string {
+  if (!hasNotes) return DELETE_HINT;
+  return `${expanded ? "タップでメモを1行に戻す" : "タップでメモを全文表示"}。${DELETE_HINT}`;
+}
 
 function buildAccessibilityLabel(
   session: PracticeSession,
@@ -51,6 +58,9 @@ export function SessionRow({ session, onDelete, isFirst }: Props) {
   const dateShort = formatDateShort(session.date);
   const relativeDay = formatRelativeDay(session.date, new Date());
   const namedDay = relativeDay === dateShort ? null : relativeDay;
+  const hasNotes = Boolean(session.notes);
+  const [notesExpanded, setNotesExpanded] = useState(false);
+  const toggleNotes = useCallback(() => setNotesExpanded((expanded) => !expanded), []);
 
   const confirmDelete = useCallback(() => {
     Alert.alert("削除確認", "この練習記録を削除しますか？", [
@@ -72,14 +82,16 @@ export function SessionRow({ session, onDelete, isFirst }: Props) {
 
   return (
     <Pressable
+      onPress={hasNotes ? toggleNotes : undefined}
       onLongPress={confirmDelete}
       delayLongPress={500}
       className="active:opacity-80"
       style={[styles.row, isFirst ? null : styles.divided]}
       accessible
-      accessibilityRole="button"
+      accessibilityRole={hasNotes ? "button" : undefined}
+      accessibilityState={hasNotes ? { expanded: notesExpanded } : undefined}
       accessibilityLabel={buildAccessibilityLabel(session, namedDay)}
-      accessibilityHint="長押し、または操作メニューで削除"
+      accessibilityHint={buildAccessibilityHint(hasNotes, notesExpanded)}
       accessibilityActions={[{ name: DELETE_ACTION, label: "削除" }]}
       onAccessibilityAction={handleAccessibilityAction}
     >
@@ -95,7 +107,7 @@ export function SessionRow({ session, onDelete, isFirst }: Props) {
           <Text
             className="text-label-sm"
             style={{ color: colors.onSurfaceVariant, fontWeight: "600", marginTop: 2 }}
-            numberOfLines={1}
+            numberOfLines={notesExpanded ? undefined : 1}
           >
             {session.notes}
           </Text>

@@ -55,11 +55,85 @@ describe("SessionRow", () => {
     );
   });
 
-  it("行はボタンとして読み上げられ、ヒントで長押しと操作メニューの削除方法を伝える", () => {
+  it("メモの無い行はタップ操作を持たず、ボタンとして読み上げない。ヒントで削除方法だけを伝える", () => {
     render(<SessionRow session={makeSession()} onDelete={jest.fn()} isFirst />);
     const row = screen.getByLabelText(/10月21日/);
-    expect(row.props.accessibilityRole).toBe("button");
+    const pressables = screen.UNSAFE_getAllByProps({ delayLongPress: 500 });
+    expect(pressables.length).toBeGreaterThan(0);
+    for (const pressable of pressables) expect(pressable.props.onPress).toBeUndefined();
+    expect(row.props.accessibilityRole).not.toBe("button");
+    expect(row.props.accessibilityState?.expanded).toBeUndefined();
     expect(row.props.accessibilityHint).toBe("長押し、または操作メニューで削除");
+  });
+
+  it("メモの無い行は、タップしても何も変わらない", () => {
+    const alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+    render(<SessionRow session={makeSession()} onDelete={jest.fn()} isFirst />);
+
+    fireEvent.press(screen.getByLabelText(/10月21日/));
+
+    expect(alertSpy).not.toHaveBeenCalled();
+    expect(screen.getByText("練習").props.numberOfLines).toBeUndefined();
+  });
+
+  describe("メモの全文表示", () => {
+    const LONG_NOTES = "左手の小指がまだ遅い。メトロノーム80からやり直す。次は16分音符の粒をそろえてから90に上げる。";
+
+    function renderWithNotes() {
+      render(<SessionRow session={makeSession({ notes: LONG_NOTES })} onDelete={jest.fn()} isFirst />);
+      return () => screen.getByLabelText(/10月21日/);
+    }
+
+    it("最初はメモを1行で表示し、閉じた状態のボタンとして読み上げる", () => {
+      const row = renderWithNotes();
+      expect(screen.getByText(LONG_NOTES).props.numberOfLines).toBe(1);
+      expect(row().props.accessibilityRole).toBe("button");
+      expect(row().props.accessibilityState).toEqual(expect.objectContaining({ expanded: false }));
+      expect(row().props.accessibilityHint).toBe("タップでメモを全文表示。長押し、または操作メニューで削除");
+    });
+
+    it("タップで全文を折り返して表示し、もう一度タップで1行に戻す", () => {
+      const row = renderWithNotes();
+
+      fireEvent.press(row());
+      expect(screen.getByText(LONG_NOTES).props.numberOfLines).toBeUndefined();
+      expect(row().props.accessibilityState).toEqual(expect.objectContaining({ expanded: true }));
+      expect(row().props.accessibilityHint).toBe("タップでメモを1行に戻す。長押し、または操作メニューで削除");
+
+      fireEvent.press(row());
+      expect(screen.getByText(LONG_NOTES).props.numberOfLines).toBe(1);
+      expect(row().props.accessibilityState).toEqual(expect.objectContaining({ expanded: false }));
+    });
+
+    it("全文表示で行が伸びるよう、行に固定の高さを付けない", () => {
+      const row = renderWithNotes();
+
+      fireEvent.press(row());
+
+      const style = StyleSheet.flatten(row().props.style);
+      expect(style.height).toBeUndefined();
+      expect(style.maxHeight).toBeUndefined();
+      expect(style.minHeight).toBe(56);
+    });
+
+    it("全文表示中も長押しで削除確認を出す", () => {
+      const alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+      const row = renderWithNotes();
+
+      fireEvent.press(row());
+      fireEvent(row(), "longPress");
+
+      expect(alertSpy).toHaveBeenCalledWith("削除確認", "この練習記録を削除しますか？", expect.any(Array));
+    });
+
+    it("タップしても削除確認は出さない", () => {
+      const alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+      const row = renderWithNotes();
+
+      fireEvent.press(row());
+
+      expect(alertSpy).not.toHaveBeenCalled();
+    });
   });
 
   it("2暦日以上前の記録はラベルに相対日付を重ねない", () => {
