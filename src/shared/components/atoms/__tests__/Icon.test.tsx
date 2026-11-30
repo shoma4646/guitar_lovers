@@ -14,6 +14,7 @@ const EXPECTED: Record<string, ["material" | "community", string]> = {
   equalizer: ["material", "equalizer"],
   error: ["material", "error"],
   history: ["material", "history"],
+  insights: ["material", "insights"],
   mic: ["material", "mic"],
   play_arrow: ["material", "play-arrow"],
   refresh: ["material", "refresh"],

@@ -32,6 +32,7 @@ const ICON_MAP: Record<
   equalizer: { set: "material", name: "equalizer" },
   error: { set: "material", name: "error" },
   history: { set: "material", name: "history" },
+  insights: { set: "material", name: "insights" },
   mic: { set: "material", name: "mic" },
   play_arrow: { set: "material", name: "play-arrow" },
   refresh: { set: "material", name: "refresh" },
