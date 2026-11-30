@@ -9,7 +9,7 @@ import { SKIP_REMINDER_SYNC_META } from "@/features/reminder/services/reminderSy
 import { favoriteVideosQueryKey } from "./useFavoriteVideos";
 
 type ToggleArgs =
-  | { type: "add"; video: FavoriteVideo }
+  | { type: "add"; video: FavoriteVideo; index?: number }
   | { type: "remove"; videoId: string };
 
 /** お気に入り動画の追加/削除を切り替える */
@@ -19,7 +19,7 @@ export function useToggleFavoriteVideo() {
     meta: SKIP_REMINDER_SYNC_META,
     mutationFn: async (args: ToggleArgs) => {
       if (args.type === "add") {
-        await addFavoriteVideo(args.video);
+        await addFavoriteVideo(args.video, args.index);
       } else {
         await removeFavoriteVideo(args.videoId);
       }

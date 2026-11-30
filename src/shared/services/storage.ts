@@ -561,15 +561,16 @@ export function getFavoriteVideos(): Promise<FavoriteVideo[]> {
 }
 
 /**
- * お気に入り動画を追加する
+ * お気に入り動画を追加する。同じ動画が登録済みなら何もしない
  * @param video - 追加する動画
+ * @param index - 入れる位置（省略時は先頭。件数より大きければ末尾）
  */
-export function addFavoriteVideo(video: FavoriteVideo): Promise<void> {
+export function addFavoriteVideo(video: FavoriteVideo, index = 0): Promise<void> {
   return serialized(async () => {
     const valid = parseForWrite(STORAGE_KEYS.FAVORITE_VIDEOS, favoriteVideoSchema, video);
     const favorites = await loadFavoriteVideos();
     if (favorites.some((f) => f.videoId === valid.videoId)) return;
-    favorites.unshift(valid);
+    favorites.splice(index, 0, valid);
     await writeList(STORAGE_KEYS.FAVORITE_VIDEOS, favorites);
   });
 }

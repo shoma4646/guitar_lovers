@@ -40,6 +40,7 @@ const ICON_MAP: Record<
   school: { set: "material", name: "school" },
   settings: { set: "material", name: "settings" },
   star: { set: "material", name: "star" },
+  star_outline: { set: "material", name: "star-outline" },
   timer: { set: "material", name: "timer" },
   tune: { set: "material", name: "tune" },
 
