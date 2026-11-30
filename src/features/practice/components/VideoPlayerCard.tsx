@@ -92,6 +92,8 @@ export const VideoPlayerCard = memo(
           onShouldStartLoadWithRequest={handlePlayerNavigationRequest}
           // iOSの長押しプレビューはonShouldStartLoadWithRequestを通らずにリンク先を読み込む
           allowsLinkPreview={false}
+          // Androidの既定はtrueで、YouTube・広告の追跡用Cookieが端末に残り続ける
+          thirdPartyCookiesEnabled={false}
           // AndroidのWebViewは遷移判定の返事を250msしか待たず、間に合わなければ許可して進むため事後にも止める
           onLoadStart={(event) => {
             if (!isUnexpectedTopNavigation(event.nativeEvent.url)) return;
