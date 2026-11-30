@@ -11,19 +11,43 @@ import {
   getPracticeSessions,
   getRecentVideos,
   getReminderSettings,
+  getTunerSettings,
 } from "../storage";
 
 jest.mock("@react-native-async-storage/async-storage", () => mockAsyncStorage);
 
-type StorageFixture = {
-  schemaVersion: number;
-  practicePhrases: unknown[];
-  phraseAttempts: unknown[];
-  practiceSessions: unknown[];
-  favoriteVideos: unknown[];
-  recentVideos: unknown[];
-  reminderSettings: unknown;
+type DataKeyName = Exclude<keyof typeof STORAGE_KEYS, "SCHEMA_VERSION">;
+
+type CamelTail<S extends string> = S extends `${infer Head}_${infer Rest}`
+  ? `${Capitalize<Lowercase<Head>>}${CamelTail<Rest>}`
+  : Capitalize<Lowercase<S>>;
+
+type SnakeToCamel<S extends string> = S extends `${infer Head}_${infer Rest}`
+  ? `${Lowercase<Head>}${CamelTail<Rest>}`
+  : Lowercase<S>;
+
+type FixtureField = SnakeToCamel<DataKeyName>;
+
+type StorageFixture = { schemaVersion: number } & Record<FixtureField, unknown>;
+
+const READERS: Record<FixtureField, () => Promise<unknown>> = {
+  practiceSessions: getPracticeSessions,
+  favoriteVideos: getFavoriteVideos,
+  recentVideos: getRecentVideos,
+  practicePhrases: getPracticePhrases,
+  phraseAttempts: getPhraseAttempts,
+  reminderSettings: getReminderSettings,
+  tunerSettings: getTunerSettings,
 };
+
+function toFixtureField(keyName: DataKeyName): FixtureField {
+  const [head, ...rest] = keyName.toLowerCase().split("_");
+  return (head + rest.map((part) => part[0].toUpperCase() + part.slice(1)).join("")) as FixtureField;
+}
+
+const DATA_KEYS = (Object.keys(STORAGE_KEYS) as (keyof typeof STORAGE_KEYS)[])
+  .filter((keyName): keyName is DataKeyName => keyName !== "SCHEMA_VERSION")
+  .map((keyName) => ({ storageKey: STORAGE_KEYS[keyName], field: toFixtureField(keyName) }));
 
 const FIXTURE_DIR = path.join(__dirname, "__fixtures__");
 
@@ -38,24 +62,16 @@ const fixtures = fs
 async function seed(fixture: StorageFixture): Promise<void> {
   await AsyncStorage.multiSet([
     [STORAGE_KEYS.SCHEMA_VERSION, String(fixture.schemaVersion)],
-    [STORAGE_KEYS.PRACTICE_PHRASES, JSON.stringify(fixture.practicePhrases)],
-    [STORAGE_KEYS.PHRASE_ATTEMPTS, JSON.stringify(fixture.phraseAttempts)],
-    [STORAGE_KEYS.PRACTICE_SESSIONS, JSON.stringify(fixture.practiceSessions)],
-    [STORAGE_KEYS.FAVORITE_VIDEOS, JSON.stringify(fixture.favoriteVideos)],
-    [STORAGE_KEYS.RECENT_VIDEOS, JSON.stringify(fixture.recentVideos)],
-    [STORAGE_KEYS.REMINDER_SETTINGS, JSON.stringify(fixture.reminderSettings)],
+    ...DATA_KEYS.map(({ storageKey, field }): [string, string] => [storageKey, JSON.stringify(fixture[field])]),
   ]);
 }
 
-async function readAll() {
-  return {
-    practicePhrases: await getPracticePhrases(),
-    phraseAttempts: await getPhraseAttempts(),
-    practiceSessions: await getPracticeSessions(),
-    favoriteVideos: await getFavoriteVideos(),
-    recentVideos: await getRecentVideos(),
-    reminderSettings: await getReminderSettings(),
-  };
+async function readAll(): Promise<Record<string, unknown>> {
+  const loaded: Record<string, unknown> = {};
+  for (const { field } of DATA_KEYS) {
+    loaded[field] = await READERS[field]();
+  }
+  return loaded;
 }
 
 async function quarantinedKeys(): Promise<string[]> {
@@ -72,17 +88,29 @@ describe("過去の版で保存されたデータの見本を今の読み出し�
     expect(fixtures.map(({ fixture }) => fixture.schemaVersion)).toContain(SCHEMA_VERSION);
   });
 
+  it("保存キーごとの読み出し関数がそろっている", () => {
+    expect(Object.keys(READERS).sort()).toEqual(DATA_KEYS.map(({ field }) => field).sort());
+  });
+
+  it.each(fixtures)("$name に保存キーの全種類の値がある", ({ fixture }) => {
+    const missing = DATA_KEYS.map(({ field }) => field).filter(
+      (field) => fixture[field] === undefined || fixture[field] === null,
+    );
+    expect(missing).toEqual([]);
+  });
+
   it.each(fixtures)("$name の全件が残り、退避キーが1つもできない", async ({ fixture }) => {
     await seed(fixture);
 
     const loaded = await readAll();
 
     expect(await quarantinedKeys()).toEqual([]);
-    expect(loaded.practicePhrases).toHaveLength(fixture.practicePhrases.length);
-    expect(loaded.phraseAttempts).toHaveLength(fixture.phraseAttempts.length);
-    expect(loaded.practiceSessions).toHaveLength(fixture.practiceSessions.length);
-    expect(loaded.favoriteVideos).toHaveLength(fixture.favoriteVideos.length);
-    expect(loaded.recentVideos).toHaveLength(fixture.recentVideos.length);
+    for (const { field } of DATA_KEYS) {
+      const stored = fixture[field];
+      if (Array.isArray(stored)) {
+        expect({ field, length: (loaded[field] as unknown[]).length }).toEqual({ field, length: stored.length });
+      }
+    }
   });
 
   it.each(fixtures.filter(({ fixture }) => fixture.schemaVersion === SCHEMA_VERSION))(
