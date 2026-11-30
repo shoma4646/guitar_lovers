@@ -1,0 +1,151 @@
+import mockAsyncStorage from "@react-native-async-storage/async-storage/jest/async-storage-mock";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
+import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
+import { AccessibilityInfo } from "react-native";
+import { createTestQueryClient } from "@/shared/testing/createTestQueryClient";
+import { SCHEMA_VERSION, STORAGE_KEYS, getFavoriteVideos } from "@/shared/services/storage";
+import type { FavoriteVideo, RecentVideo } from "@/shared/types/models";
+import { FavoritesTab } from "../FavoritesTab";
+
+jest.mock("@react-native-async-storage/async-storage", () => mockAsyncStorage);
+jest.mock("expo-crypto", () => ({ randomUUID: () => "new-favorite-id" }));
+jest.mock("@/features/practice/hooks/useConfirmPhraseSwitch", () => ({
+  useConfirmPhraseSwitch: () => jest.fn(),
+}));
+
+const FAVORITES: FavoriteVideo[] = [
+  { id: "f1", videoId: "aaaaaaaaaa1", title: "一本目", addedAt: "2026-09-03T00:00:00.000Z" },
+  { id: "f2", videoId: "bbbbbbbbbb2", title: "二本目", addedAt: "2026-09-02T00:00:00.000Z" },
+  { id: "f3", videoId: "cccccccccc3", title: "三本目", addedAt: "2026-09-01T00:00:00.000Z" },
+];
+
+const RECENTS: RecentVideo[] = [
+  { videoId: "bbbbbbbbbb2", title: "二本目", lastWatchedAt: "2026-09-05T00:00:00.000Z" },
+  { videoId: "dddddddddd4", title: "未登録の動画", lastWatchedAt: "2026-09-04T00:00:00.000Z" },
+];
+
+let client: QueryClient | undefined;
+
+async function renderTab(favorites: FavoriteVideo[], recents: RecentVideo[] = []) {
+  await AsyncStorage.multiSet([
+    [STORAGE_KEYS.SCHEMA_VERSION, String(SCHEMA_VERSION)],
+    [STORAGE_KEYS.FAVORITE_VIDEOS, JSON.stringify(favorites)],
+    [STORAGE_KEYS.RECENT_VIDEOS, JSON.stringify(recents)],
+  ]);
+  client = createTestQueryClient();
+  render(
+    <QueryClientProvider client={client}>
+      <FavoritesTab />
+    </QueryClientProvider>,
+  );
+  await waitFor(() => {
+    expect(screen.queryByTestId("favorites-loading")).toBeNull();
+    expect(screen.queryByTestId("recents-loading")).toBeNull();
+  });
+}
+
+async function flush() {
+  await act(async () => {
+    await new Promise((resolve) => setImmediate(resolve));
+  });
+}
+
+function favoriteCard(title: string) {
+  return screen.getByRole("button", { name: new RegExp(`^${title}を再生`) });
+}
+
+function starIconNames(card: ReturnType<typeof favoriteCard>): string[] {
+  return within(card)
+    .UNSAFE_queryAllByProps({ size: 22 })
+    .map((icon) => icon.props.name)
+    .filter((name): name is string => typeof name === "string");
+}
+
+beforeEach(async () => {
+  await AsyncStorage.clear();
+});
+
+afterEach(() => {
+  client?.clear();
+  client = undefined;
+  jest.useRealTimers();
+  jest.restoreAllMocks();
+});
+
+describe("お気に入りの★の形", () => {
+  it("お気に入りに入っている動画は塗りの星、入っていない動画は輪郭だけの星で区別する", async () => {
+    await renderTab(FAVORITES, RECENTS);
+
+    const recentSection = screen.getAllByRole("button", { name: /^二本目を再生/ })[0];
+    expect(starIconNames(recentSection)).toContain("star");
+    expect(starIconNames(favoriteCard("未登録の動画"))).toContain("star-outline");
+    expect(starIconNames(favoriteCard("未登録の動画"))).not.toContain("star");
+  });
+});
+
+describe("お気に入りが0件のとき", () => {
+  it("空状態に追加の方法を書く", async () => {
+    await renderTab([], RECENTS);
+
+    expect(screen.getByText("最近見た動画の☆を押すとここに追加されます")).toBeTruthy();
+    expect(screen.queryByText("お気に入りはありません")).toBeNull();
+  });
+});
+
+describe("お気に入りから外したときの取り消し", () => {
+  it("外すと「元に戻す」付きの知らせを読み上げ、押すと元の位置に戻る", async () => {
+    const announceSpy = jest.spyOn(AccessibilityInfo, "announceForAccessibility");
+    await renderTab(FAVORITES);
+
+    fireEvent.press(within(favoriteCard("二本目")).getByLabelText("お気に入りから削除"), {
+      stopPropagation: () => {},
+    });
+    await flush();
+
+    expect((await getFavoriteVideos()).map((f) => f.id)).toEqual(["f1", "f3"]);
+    const toast = screen.getByTestId("undo-toast");
+    expect(within(toast).getByText("「二本目」をお気に入りから外しました")).toBeTruthy();
+    expect(announceSpy).toHaveBeenCalledTimes(1);
+    expect(announceSpy).toHaveBeenCalledWith("「二本目」をお気に入りから外しました");
+
+    fireEvent.press(within(toast).getByRole("button", { name: "元に戻す" }));
+    await flush();
+
+    expect(await getFavoriteVideos()).toEqual(FAVORITES);
+    expect(screen.queryByTestId("undo-toast")).toBeNull();
+    expect(
+      screen.getAllByRole("button", { name: /を再生/ }).map((card) => card.props.accessibilityLabel.split("を再生")[0]),
+    ).toEqual(["一本目", "二本目", "三本目"]);
+  });
+
+  it("最近見た動画の★で外したときも、元に戻すと同じお気に入り（追加日時ごと）が元の位置に戻る", async () => {
+    await renderTab(FAVORITES, RECENTS);
+
+    const recentCard = screen.getAllByRole("button", { name: /^二本目を再生/ })[0];
+    fireEvent.press(within(recentCard).getByLabelText("お気に入りから削除"), { stopPropagation: () => {} });
+    await flush();
+    fireEvent.press(within(screen.getByTestId("undo-toast")).getByRole("button", { name: "元に戻す" }));
+    await flush();
+
+    expect(await getFavoriteVideos()).toEqual(FAVORITES);
+  });
+
+  it("元に戻さないまま時間がたつと知らせが消え、外したままになる", async () => {
+    await renderTab(FAVORITES);
+    jest.useFakeTimers({ doNotFake: ["setImmediate", "nextTick", "queueMicrotask"] });
+
+    fireEvent.press(within(favoriteCard("二本目")).getByLabelText("お気に入りから削除"), {
+      stopPropagation: () => {},
+    });
+    await flush();
+    expect(screen.getByTestId("undo-toast")).toBeTruthy();
+
+    act(() => {
+      jest.advanceTimersByTime(6000);
+    });
+
+    expect(screen.queryByTestId("undo-toast")).toBeNull();
+    expect((await getFavoriteVideos()).map((f) => f.id)).toEqual(["f1", "f3"]);
+  });
+});

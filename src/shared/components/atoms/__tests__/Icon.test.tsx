@@ -22,6 +22,7 @@ const EXPECTED: Record<string, ["material" | "community", string]> = {
   school: ["material", "school"],
   settings: ["material", "settings"],
   star: ["material", "star"],
+  star_outline: ["material", "star-outline"],
   timer: ["material", "timer"],
   tune: ["material", "tune"],
   auto_stories: ["material", "auto-stories"],

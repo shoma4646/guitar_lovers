@@ -981,6 +981,22 @@ describe("複数件ある状態での削除・追加・先頭への移動", () =
     ]);
   });
 
+  it.each([
+    [0, [1, 2, 0]],
+    [1, [2, 1, 0]],
+    [2, [2, 0, 1]],
+    [99, [2, 0, 1]],
+  ])("外した1本を位置%iを指定して追加し直すとその位置に入る", async (index, expectedOrder) => {
+    await addFavoriteVideo(makeFavorite(0));
+    await addFavoriteVideo(makeFavorite(2));
+    await addFavoriteVideo(makeFavorite(1));
+    await removeFavoriteVideo(VIDEO_IDS[1]);
+
+    await addFavoriteVideo(makeFavorite(1), index);
+
+    expect((await getFavoriteVideos()).map((f) => f.videoId)).toEqual(expectedOrder.map((i) => VIDEO_IDS[i]));
+  });
+
   it("最近の動画で1本目をもう一度開くと先頭に来て、他の2本は順序を保って残る", async () => {
     await addRecentVideo(makeRecent(0, 1));
     await addRecentVideo(makeRecent(1, 2));
