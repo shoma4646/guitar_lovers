@@ -12,7 +12,6 @@ import { readStatus, refetchAll } from "@/shared/lib/readFailure";
 import { colors } from "@/shared/theme";
 import { usePracticePhrases } from "@/features/practice/api/usePracticePhrases";
 import { usePhraseAttempts } from "@/features/practice/api/usePhraseAttempts";
-import { resolveCurrentBpm } from "@/features/practice/lib/progression";
 import { usePhraseLongPressActions } from "@/features/practice/hooks/usePhraseLongPressActions";
 import { useTodayMenu } from "@/features/practice/hooks/useTodayMenu";
 import { PhraseMenuRow, needsLeadingIcon } from "./PhraseMenuRow";
@@ -27,11 +26,9 @@ type Props = {
 export function AllPhrasesSheet({ visible, onClose, onStartPhrase }: Props) {
   const phrasesQuery = usePracticePhrases();
   const attemptsQuery = usePhraseAttempts();
-  const { data: attempts } = attemptsQuery;
   const handleLongPress = usePhraseLongPressActions();
   const status = readStatus(phrasesQuery, attemptsQuery);
 
-  const allAttempts = attempts ?? [];
   const menuItems = useTodayMenu();
   const hasLeadingIcon = menuItems.some((entry) => needsLeadingIcon(entry));
 
@@ -65,21 +62,18 @@ export function AllPhrasesSheet({ visible, onClose, onStartPhrase }: Props) {
               保存したフレーズはまだありません
             </Text>
           ) : (
-            menuItems.map((entry, index) => {
-              const phraseAttempts = allAttempts.filter((a) => a.phraseId === entry.phrase.id);
-              return (
-                <PhraseMenuRow
-                  key={entry.phrase.id}
-                  entry={entry}
-                  currentBpm={resolveCurrentBpm(entry.phrase.currentBpm, phraseAttempts)}
-                  isFirst={index === 0}
-                  reserveLeadingSlot={hasLeadingIcon}
-                  onPress={() => onStartPhrase(entry.phrase, entry.today.targetBeforeToday)}
-                  onLongPress={() => handleLongPress(entry.phrase)}
-                  onOrganize={(action) => handleLongPress(entry.phrase, action)}
-                />
-              );
-            })
+            menuItems.map((entry, index) => (
+              <PhraseMenuRow
+                key={entry.phrase.id}
+                entry={entry}
+                currentBpm={entry.resolvedCurrentBpm}
+                isFirst={index === 0}
+                reserveLeadingSlot={hasLeadingIcon}
+                onPress={() => onStartPhrase(entry.phrase, entry.today.targetBeforeToday)}
+                onLongPress={() => handleLongPress(entry.phrase)}
+                onOrganize={(action) => handleLongPress(entry.phrase, action)}
+              />
+            ))
           )}
         </View>
       </ScrollView>

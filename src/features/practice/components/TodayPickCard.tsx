@@ -8,6 +8,7 @@
  * 長押しと読み上げ用の操作で、他のフレーズ行と同じ整理（アーカイブ・削除）ができる。
  */
 
+import { useMemo } from "react";
 import { View, Text, ActivityIndicator, Pressable } from "react-native";
 import { Card } from "@/shared/components/molecules/Card";
 import { ReadErrorCard } from "@/shared/components/molecules/ReadErrorCard";
@@ -54,6 +55,11 @@ export function TodayPickCard({ onStartPhrase, onTryPreset, onOpenAddVideo }: Pr
   const { data: attempts } = attemptsQuery;
   const organizePhrase = usePhraseLongPressActions();
   const menuItems = useTodayMenu();
+  const todayPick = pickTodayPick(menuItems);
+  const progress = useMemo(
+    () => (todayPick ? summarizePhraseProgress(todayPick.phrase, todayPick.attempts) : undefined),
+    [todayPick],
+  );
   const isLoading = phrasesQuery.isLoading || attemptsQuery.isLoading;
 
   if (isLoading) {
@@ -75,13 +81,11 @@ export function TodayPickCard({ onStartPhrase, onTryPreset, onOpenAddVideo }: Pr
     );
   }
 
-  const todayPick = pickTodayPick(menuItems);
-
   if (menuItems.length === 0) {
     return <FirstStepsCard onOpenAddVideo={onOpenAddVideo} onTryPreset={onTryPreset} />;
   }
 
-  if (!todayPick) {
+  if (!todayPick || !progress) {
     return (
       <Card style={{ gap: 12 }}>
         <Text style={{ fontSize: 15, fontWeight: "700", color: colors.onSurface }}>
@@ -96,10 +100,8 @@ export function TodayPickCard({ onStartPhrase, onTryPreset, onOpenAddVideo }: Pr
   }
 
   const { phrase, priority } = todayPick;
-  const phraseAttempts = attempts.filter((a) => a.phraseId === phrase.id);
   const rangeWithHours = shouldShowHours(phrase.startSec, phrase.endSec);
   const { targetBeforeToday } = todayPick.today;
-  const progress = summarizePhraseProgress(phrase, phraseAttempts);
   const bpmToGoal = Math.max(0, phrase.targetBpm - targetBeforeToday);
   // pickTodayPickはgraduatedを選ばないため、ここでのpriorityは必ずTODAY_PICK_REASONSに存在する
   const reason = TODAY_PICK_REASONS[priority as Exclude<TodayMenuPriority, "graduated">];

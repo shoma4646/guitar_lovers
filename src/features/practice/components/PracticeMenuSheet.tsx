@@ -19,14 +19,14 @@ import { Divider } from "@/shared/components/atoms/Divider";
 import { colors, radius } from "@/shared/theme";
 import { usePracticePhrases } from "@/features/practice/api/usePracticePhrases";
 import { usePhraseAttempts } from "@/features/practice/api/usePhraseAttempts";
-import { buildTodayMenu, resolveCurrentBpm } from "@/features/practice/lib/progression";
+import { buildTodayMenu } from "@/features/practice/lib/progression";
 import { usePhraseLongPressActions } from "@/features/practice/hooks/usePhraseLongPressActions";
 import { formatDuration, shouldShowHours } from "@/features/practice/lib/formatters";
 import { useLocalDay } from "@/shared/hooks/useLocalDay";
 import { localDayToDate } from "@/shared/lib/localDay";
 import { MetronomeControls } from "./MetronomeControls";
 import { PhraseMenuRow, needsLeadingIcon } from "./PhraseMenuRow";
-import type { Bookmark, PhraseAttempt, PracticePhrase } from "@/shared/types/models";
+import type { Bookmark, PracticePhrase } from "@/shared/types/models";
 
 type Props = {
   visible: boolean;
@@ -97,15 +97,6 @@ export function PracticeMenuSheet({
     () => (visible ? buildTodayMenu(phrases ?? [], attempts ?? [], localDayToDate(localDay)) : []),
     [visible, phrases, attempts, localDay],
   );
-  const attemptsByPhraseId = useMemo(() => {
-    const map = new Map<string, PhraseAttempt[]>();
-    for (const attempt of attempts ?? []) {
-      const list = map.get(attempt.phraseId);
-      if (list) list.push(attempt);
-      else map.set(attempt.phraseId, [attempt]);
-    }
-    return map;
-  }, [attempts]);
   const hasLeadingIcon = menuItems.some((entry) => needsLeadingIcon(entry, entry.phrase.id === activePhraseId));
 
   return (
@@ -187,25 +178,22 @@ export function PracticeMenuSheet({
                 保存したフレーズはまだありません
               </Text>
             ) : (
-              menuItems.map((entry, index) => {
-                const phraseAttempts = attemptsByPhraseId.get(entry.phrase.id) ?? [];
-                return (
-                  <PhraseMenuRow
-                    key={entry.phrase.id}
-                    entry={entry}
-                    currentBpm={resolveCurrentBpm(entry.phrase.currentBpm, phraseAttempts)}
-                    isFirst={index === 0}
-                    active={entry.phrase.id === activePhraseId}
-                    reserveLeadingSlot={hasLeadingIcon}
-                    onPress={() => {
-                      onSelectPhrase(entry.phrase, entry.today.targetBeforeToday);
-                      onClose();
-                    }}
-                    onLongPress={() => handleLongPress(entry.phrase)}
-                    onOrganize={(action) => handleLongPress(entry.phrase, action)}
-                  />
-                );
-              })
+              menuItems.map((entry, index) => (
+                <PhraseMenuRow
+                  key={entry.phrase.id}
+                  entry={entry}
+                  currentBpm={entry.resolvedCurrentBpm}
+                  isFirst={index === 0}
+                  active={entry.phrase.id === activePhraseId}
+                  reserveLeadingSlot={hasLeadingIcon}
+                  onPress={() => {
+                    onSelectPhrase(entry.phrase, entry.today.targetBeforeToday);
+                    onClose();
+                  }}
+                  onLongPress={() => handleLongPress(entry.phrase)}
+                  onOrganize={(action) => handleLongPress(entry.phrase, action)}
+                />
+              ))
             )}
           </View>
 

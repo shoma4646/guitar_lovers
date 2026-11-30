@@ -21,7 +21,9 @@ function entry(
 ): TodayMenuEntry {
   return {
     phrase,
+    attempts: [],
     latest: undefined,
+    resolvedCurrentBpm: phrase.currentBpm,
     priority: "stale",
     ...overrides,
     today: { targetBeforeToday: 117, todayBestOkBpm: undefined, reached: false, ...overrides.today },
