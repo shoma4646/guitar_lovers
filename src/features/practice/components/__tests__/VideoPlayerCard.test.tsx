@@ -9,6 +9,8 @@ type MockWebViewProps = {
   thirdPartyCookiesEnabled?: boolean;
   allowsLinkPreview?: boolean;
   onLoadStart?: (event: { nativeEvent: { url: string } }) => void;
+  onMessage?: (event: { nativeEvent: { data: string; url: string } }) => void;
+  onError?: () => void;
 };
 const mockWebView: { props: MockWebViewProps | null; stopLoading: jest.Mock } = {
   props: null,
@@ -33,25 +35,34 @@ jest.mock("react-native/Libraries/Utilities/useWindowDimensions", () => ({
 }));
 
 function renderCard() {
+  const onTimeUpdate = jest.fn();
+  const onDurationReady = jest.fn();
+  const onPlayerError = jest.fn();
   const onUnexpectedNavigation = jest.fn();
   const ref = createRef<WebView>();
   render(
     <VideoPlayerCard
       ref={ref}
       videoId="abc123def45"
-      onTimeUpdate={jest.fn()}
-      onDurationReady={jest.fn()}
-      onPlayerError={jest.fn()}
+      onTimeUpdate={onTimeUpdate}
+      onDurationReady={onDurationReady}
+      onPlayerError={onPlayerError}
       onUnexpectedNavigation={onUnexpectedNavigation}
     />,
   );
-  return { onUnexpectedNavigation, ref };
+  return { onTimeUpdate, onDurationReady, onPlayerError, onUnexpectedNavigation, ref };
 }
 
 function loadStart(url: string) {
   if (!mockWebView.props?.onLoadStart) throw new Error("WebViewにonLoadStartが渡されていない");
   const { onLoadStart } = mockWebView.props;
   act(() => onLoadStart({ nativeEvent: { url } }));
+}
+
+function receiveMessage(payload: object, url: string = `${YOUTUBE_EMBED_ORIGIN}/`) {
+  if (!mockWebView.props?.onMessage) throw new Error("WebViewにonMessageが渡されていない");
+  const { onMessage } = mockWebView.props;
+  act(() => onMessage({ nativeEvent: { data: JSON.stringify(payload), url } }));
 }
 
 beforeEach(() => {
@@ -128,5 +139,67 @@ describe("VideoPlayerCard の事後の遷移の守り", () => {
     const { ref } = renderCard();
 
     expect(ref.current?.stopLoading).toBe(mockWebView.stopLoading);
+  });
+});
+
+describe("VideoPlayerCard のプレイヤーからの知らせの振り分け", () => {
+  it("再生位置の知らせは、再生位置のコールバックだけにその値を渡す", () => {
+    const { onTimeUpdate, onDurationReady, onPlayerError } = renderCard();
+
+    receiveMessage({ type: "time", currentTime: 12.5 });
+
+    expect(onTimeUpdate).toHaveBeenCalledTimes(1);
+    expect(onTimeUpdate).toHaveBeenCalledWith(12.5);
+    expect(onDurationReady).not.toHaveBeenCalled();
+    expect(onPlayerError).not.toHaveBeenCalled();
+  });
+
+  it("準備完了の知らせは、動画の長さのコールバックだけにその値を渡す", () => {
+    const { onTimeUpdate, onDurationReady, onPlayerError } = renderCard();
+
+    receiveMessage({ type: "ready", duration: 245 });
+
+    expect(onDurationReady).toHaveBeenCalledTimes(1);
+    expect(onDurationReady).toHaveBeenCalledWith(245);
+    expect(onTimeUpdate).not.toHaveBeenCalled();
+    expect(onPlayerError).not.toHaveBeenCalled();
+  });
+
+  it("エラーの知らせは、エラーのコールバックだけにそのコードを渡す", () => {
+    const { onTimeUpdate, onDurationReady, onPlayerError } = renderCard();
+
+    receiveMessage({ type: "error", code: 150 });
+
+    expect(onPlayerError).toHaveBeenCalledTimes(1);
+    expect(onPlayerError).toHaveBeenCalledWith(150);
+    expect(onTimeUpdate).not.toHaveBeenCalled();
+    expect(onDurationReady).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { type: "time", currentTime: 12.5 },
+    { type: "ready", duration: 245 },
+    { type: "error", code: 150 },
+  ])("プレイヤーHTML以外のページ（m.youtube.com）から届いた知らせ（%o）は捨てる", (payload) => {
+    const { onTimeUpdate, onDurationReady, onPlayerError } = renderCard();
+
+    receiveMessage(payload, "https://m.youtube.com/watch?v=abc123def45");
+
+    expect(onTimeUpdate).not.toHaveBeenCalled();
+    expect(onDurationReady).not.toHaveBeenCalled();
+    expect(onPlayerError).not.toHaveBeenCalled();
+  });
+
+  it("WebView自体の読み込みに失敗したら、エラーコード-1を渡す", () => {
+    const { onTimeUpdate, onDurationReady, onPlayerError } = renderCard();
+    if (!mockWebView.props?.onError) throw new Error("WebViewにonErrorが渡されていない");
+    const { onError } = mockWebView.props;
+
+    act(() => onError());
+
+    expect(onPlayerError).toHaveBeenCalledTimes(1);
+    expect(onPlayerError).toHaveBeenCalledWith(-1);
+    expect(onTimeUpdate).not.toHaveBeenCalled();
+    expect(onDurationReady).not.toHaveBeenCalled();
   });
 });
