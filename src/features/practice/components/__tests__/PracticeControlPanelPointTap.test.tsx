@@ -10,6 +10,7 @@ function renderPanel() {
   render(
     <PracticeControlPanel
       abLoop={{ pointA: 10, pointB: 20, enabled: true }}
+      isPlayerReady
       currentTimeShared={{ value: 0 } as never}
       duration={120}
       onToggleLoop={jest.fn()}

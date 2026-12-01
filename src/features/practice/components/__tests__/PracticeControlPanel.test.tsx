@@ -16,17 +16,22 @@ function renderPanel({
   isAtActivePhraseRange = false,
   onToggleLoop = jest.fn(),
   duration = 120,
+  isPlayerReady = true,
 }: {
   abLoop: ABLoop;
   hasNoPhrases: boolean;
   duration?: number;
+  isPlayerReady?: boolean;
   isAtActivePhraseRange?: boolean;
   onToggleLoop?: () => void;
 }) {
   const onOpenSavePhrase = jest.fn();
+  const onSetPoint = jest.fn();
+  const onAddBookmark = jest.fn();
   render(
     <PracticeControlPanel
       abLoop={abLoop}
+      isPlayerReady={isPlayerReady}
       currentTimeShared={{ value: 0 } as never}
       duration={duration}
       onToggleLoop={onToggleLoop}
@@ -34,12 +39,12 @@ function renderPanel({
       isAtActivePhraseRange={isAtActivePhraseRange}
       onTapPoint={jest.fn()}
       onPressInPoint={jest.fn()}
-      onSetPoint={jest.fn()}
+      onSetPoint={onSetPoint}
       onScrubStart={jest.fn()}
       onScrubEnd={jest.fn()}
       onScrubCancel={jest.fn()}
       bookmarkCount={0}
-      onAddBookmark={jest.fn()}
+      onAddBookmark={onAddBookmark}
       onOpenSavePhrase={onOpenSavePhrase}
       hasNoPhrases={hasNoPhrases}
       metronomeBpm={100}
@@ -50,7 +55,7 @@ function renderPanel({
       phraseProgress={null}
     />,
   );
-  return { onOpenSavePhrase };
+  return { onOpenSavePhrase, onSetPoint, onAddBookmark };
 }
 
 describe("PracticeControlPanel の「フレーズとして保存」の文字ラベル", () => {
@@ -148,5 +153,52 @@ describe("PracticeControlPanel のA/Bボタンの時刻表示", () => {
   it("動画の長さが未取得（0）でも、点が1時間以上なら時の桁付きで揃える", () => {
     renderPanel({ abLoop: { pointA: 485, pointB: 4210, enabled: true }, hasNoPhrases: false, duration: 0 });
     expect(screen.getByText("A 0:08:05")).toBeTruthy();
+  });
+});
+
+describe("PracticeControlPanel のプレイヤー準備前", () => {
+  it("A点・B点・ブックマーク・保存のボタンを無効にし、押しても何も呼ばない", () => {
+    const { onOpenSavePhrase, onSetPoint, onAddBookmark } = renderPanel({
+      abLoop: { pointA: null, pointB: null, enabled: false },
+      hasNoPhrases: false,
+      isPlayerReady: false,
+    });
+    const buttons = [
+      screen.getByRole("button", { name: "A点、未設定" }),
+      screen.getByRole("button", { name: "B点、未設定" }),
+      screen.getByRole("button", { name: /^ブックマークを追加/ }),
+      screen.getByRole("button", { name: "この区間を新しいフレーズにする" }),
+    ];
+
+    for (const button of buttons) {
+      expect(button.props.accessibilityState).toMatchObject({ disabled: true });
+      fireEvent.press(button);
+      fireEvent(button, "longPress");
+    }
+
+    expect(onSetPoint).not.toHaveBeenCalled();
+    expect(onAddBookmark).not.toHaveBeenCalled();
+    expect(onOpenSavePhrase).not.toHaveBeenCalled();
+  });
+
+  it("区間が有効でも準備前は保存の文字ラベルを押せない", () => {
+    const { onOpenSavePhrase } = renderPanel({ abLoop: VALID_LOOP, hasNoPhrases: true, isPlayerReady: false });
+
+    fireEvent.press(screen.getByRole("button", { name: "この区間をフレーズとして保存" }));
+
+    expect(onOpenSavePhrase).not.toHaveBeenCalled();
+  });
+
+  it("準備ができたら、未設定のA点を押すとその場の再生位置で設定を求める", () => {
+    const { onSetPoint, onAddBookmark } = renderPanel({
+      abLoop: { pointA: null, pointB: null, enabled: false },
+      hasNoPhrases: false,
+    });
+
+    fireEvent.press(screen.getByRole("button", { name: "A点、未設定" }));
+    fireEvent.press(screen.getByRole("button", { name: /^ブックマークを追加/ }));
+
+    expect(onSetPoint).toHaveBeenCalledWith("A", "now");
+    expect(onAddBookmark).toHaveBeenCalledTimes(1);
   });
 });

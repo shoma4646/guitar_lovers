@@ -35,6 +35,8 @@ type Props = {
   onScrubEnd: (time: number) => void;
   /** ドラッグが中断されたとき（onPanResponderTerminate）に呼ぶ。シークはせず再生だけ再開する */
   onScrubCancel: () => void;
+  /** 操作を受け付けないか。プレイヤーの準備前はシークできないため */
+  disabled?: boolean;
 };
 
 /** タップ・ドラッグの当たり判定を44pt確保するための外枠の高さ */
@@ -51,6 +53,7 @@ export function PracticeSeekBar({
   onScrubStart,
   onScrubEnd,
   onScrubCancel,
+  disabled = false,
 }: Props) {
   const width = useSharedValue(0);
   const dragRatio = useSharedValue(0);
@@ -144,18 +147,23 @@ export function PracticeSeekBar({
       accessible
       accessibilityRole="adjustable"
       accessibilityLabel="再生位置"
+      accessibilityState={{ disabled }}
       accessibilityValue={{
         min: 0,
         max: Math.round(duration),
         now: a11yNow,
         text: `${formatSpokenDuration(a11yNow)} / ${formatSpokenDuration(duration)}`,
       }}
-      accessibilityActions={[
-        { name: "increment", label: `${A11Y_SEEK_STEP_SEC}秒進める` },
-        { name: "decrement", label: `${A11Y_SEEK_STEP_SEC}秒戻す` },
-      ]}
-      onAccessibilityAction={handleAccessibilityAction}
-      {...panResponder.panHandlers}
+      accessibilityActions={
+        disabled
+          ? []
+          : [
+              { name: "increment", label: `${A11Y_SEEK_STEP_SEC}秒進める` },
+              { name: "decrement", label: `${A11Y_SEEK_STEP_SEC}秒戻す` },
+            ]
+      }
+      onAccessibilityAction={disabled ? undefined : handleAccessibilityAction}
+      {...(disabled ? {} : panResponder.panHandlers)}
     >
       <View
         style={{

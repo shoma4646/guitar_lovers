@@ -61,6 +61,32 @@ describe("PracticeSeekBar のドラッグ", () => {
   });
 });
 
+describe("PracticeSeekBar の無効化", () => {
+  it("無効の間は、ドラッグも読み上げ用の早送り・巻き戻しも受け付けない", () => {
+    const onScrubStart = jest.fn();
+    const onScrubEnd = jest.fn();
+    render(
+      <PracticeSeekBar
+        currentTimeShared={{ value: 0 } as never}
+        duration={0}
+        abLoop={{ pointA: null, pointB: null, enabled: false }}
+        onScrubStart={onScrubStart}
+        onScrubEnd={onScrubEnd}
+        onScrubCancel={jest.fn()}
+        disabled
+      />,
+    );
+    const seekBar = screen.getByRole("adjustable", { name: "再生位置" });
+
+    expect(seekBar.props.accessibilityState).toMatchObject({ disabled: true });
+    expect(seekBar.props.accessibilityActions).toEqual([]);
+    expect(seekBar.props.onStartShouldSetResponder).toBeUndefined();
+    fireEvent(seekBar, "accessibilityAction", { nativeEvent: { actionName: "increment" } });
+    expect(onScrubStart).not.toHaveBeenCalled();
+    expect(onScrubEnd).not.toHaveBeenCalled();
+  });
+});
+
 type Handlers = { onScrubStart: jest.Mock; onScrubEnd: jest.Mock; onScrubCancel: jest.Mock };
 
 let mounted: { view: ReturnType<typeof render>; key: number } | null = null;

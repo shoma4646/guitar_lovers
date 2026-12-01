@@ -7,7 +7,7 @@
  */
 
 import { forwardRef, memo, useCallback, useRef, useState, type ForwardedRef } from "react";
-import { View, StyleSheet, useWindowDimensions } from "react-native";
+import { ActivityIndicator, View, StyleSheet, Text, useWindowDimensions } from "react-native";
 import WebView from "react-native-webview";
 import {
   handlePlayerNavigationRequest,
@@ -18,6 +18,7 @@ import {
 } from "@/features/practice/lib/webViewNavigation";
 import { buildYouTubeHtml, YOUTUBE_EMBED_ORIGIN } from "@/features/practice/lib/youtubeHtml";
 import { SCREEN_HORIZONTAL_PADDING } from "@/shared/constants/layout";
+import { colors } from "@/shared/theme";
 
 type Props = {
   videoId: string;
@@ -25,6 +26,8 @@ type Props = {
   startSeconds?: number;
   /** 初期再生速度。フレーズ練習の再開時にそのフレーズの速度から始めるために使う。マウント時の値だけを使う */
   initialRate?: number;
+  /** プレイヤーの準備ができるまで。枠に読み込み中の表示を重ねる */
+  isLoading: boolean;
   onTimeUpdate: (time: number) => void;
   onDurationReady: (duration: number) => void;
   /** YouTube IFrame APIのエラーコード、またはWebView自体の読み込み失敗時は-1を渡す */
@@ -48,6 +51,7 @@ export const VideoPlayerCard = memo(
       videoId,
       startSeconds = 0,
       initialRate = 1,
+      isLoading,
       onTimeUpdate,
       onDurationReady,
       onPlayerError,
@@ -113,6 +117,18 @@ export const VideoPlayerCard = memo(
           }}
           onError={() => onPlayerError(-1)}
         />
+        {isLoading && (
+          <View
+            accessible
+            accessibilityLabel="動画を読み込み中"
+            accessibilityLiveRegion="polite"
+            pointerEvents="none"
+            style={styles.loading}
+          >
+            <ActivityIndicator color={colors.primary} />
+            <Text style={styles.loadingText}>動画を読み込み中</Text>
+          </View>
+        )}
       </View>
     );
   }),
@@ -121,5 +137,16 @@ export const VideoPlayerCard = memo(
 const styles = StyleSheet.create({
   webView: {
     flex: 1,
+  },
+  loading: {
+    ...StyleSheet.absoluteFillObject,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    backgroundColor: colors.surfaceContainerHighest,
+  },
+  loadingText: {
+    fontSize: 13,
+    color: colors.onSurfaceVariant,
   },
 });

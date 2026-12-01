@@ -98,6 +98,7 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
   const playbackRate = usePracticeStore((s) => s.playbackRate);
   const setDuration = usePracticeStore((s) => s.setDuration);
   const duration = usePracticeStore((s) => s.duration);
+  const isPlayerReady = duration > 0;
 
   const loadVideo = usePracticeStore((s) => s.loadVideo);
   const setABLoop = usePracticeStore((s) => s.setABLoop);
@@ -185,6 +186,13 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
   const currentTimeRef = useRef(0);
   const currentTimeShared = useSharedValue(0);
 
+  // プレイヤーを作り直すと開始位置から再生し直すため、前のプレイヤーの再生位置を持ち越さない
+  useEffect(() => {
+    const { videoStartSeconds: startSeconds } = usePracticeStore.getState();
+    currentTimeRef.current = startSeconds;
+    currentTimeShared.value = startSeconds;
+  }, [videoLoadNonce, currentTimeShared]);
+
   const handleTimeUpdate = useCallback(
     (time: number) => {
       currentTimeRef.current = time;
@@ -212,11 +220,13 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
   useEffect(() => {
     if (videoRetargetNonce === initialRetargetNonceRef.current) return;
     const { videoStartSeconds: startSeconds, videoInitialRate: rate } = usePracticeStore.getState();
+    currentTimeRef.current = startSeconds;
+    currentTimeShared.value = startSeconds;
     resendLoopToPlayer();
     sendToPlayer({ action: "seek", time: startSeconds });
     sendToPlayer({ action: "setRate", rate });
     sendToPlayer({ action: "play" });
-  }, [videoRetargetNonce, resendLoopToPlayer, sendToPlayer]);
+  }, [videoRetargetNonce, resendLoopToPlayer, sendToPlayer, currentTimeShared]);
 
   const handleScrubStart = useCallback(() => {
     sendToPlayer({ action: "pause" });
@@ -646,6 +656,7 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
                 videoId={loadedVideoId}
                 startSeconds={videoStartSeconds}
                 initialRate={videoInitialRate}
+                isLoading={!isPlayerReady}
                 onTimeUpdate={handleTimeUpdate}
                 onDurationReady={handlePlayerReady}
                 onPlayerError={setPlayerError}
@@ -662,6 +673,7 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
 
               <PracticeControlPanel
                 abLoop={abLoop}
+                isPlayerReady={isPlayerReady}
                 currentTimeShared={currentTimeShared}
                 duration={duration}
                 onToggleLoop={handleToggleLoop}

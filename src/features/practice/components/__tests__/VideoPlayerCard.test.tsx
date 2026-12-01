@@ -34,7 +34,7 @@ jest.mock("react-native/Libraries/Utilities/useWindowDimensions", () => ({
   default: () => mockWindow,
 }));
 
-function renderCard() {
+function renderCard({ isLoading = false }: { isLoading?: boolean } = {}) {
   const onTimeUpdate = jest.fn();
   const onDurationReady = jest.fn();
   const onPlayerError = jest.fn();
@@ -44,6 +44,7 @@ function renderCard() {
     <VideoPlayerCard
       ref={ref}
       videoId="abc123def45"
+      isLoading={isLoading}
       onTimeUpdate={onTimeUpdate}
       onDurationReady={onDurationReady}
       onPlayerError={onPlayerError}
@@ -201,5 +202,19 @@ describe("VideoPlayerCard のプレイヤーからの知らせの振り分け", 
     expect(onPlayerError).toHaveBeenCalledWith(-1);
     expect(onTimeUpdate).not.toHaveBeenCalled();
     expect(onDurationReady).not.toHaveBeenCalled();
+  });
+});
+
+describe("VideoPlayerCard の読み込み中の表示", () => {
+  it("準備前は枠に「動画を読み込み中」を重ね、読み上げにも同じ言葉を渡す", () => {
+    renderCard({ isLoading: true });
+
+    expect(screen.getByLabelText("動画を読み込み中")).toBeTruthy();
+  });
+
+  it("準備ができたら読み込み中の表示を出さない", () => {
+    renderCard({ isLoading: false });
+
+    expect(screen.queryByLabelText("動画を読み込み中")).toBeNull();
   });
 });
