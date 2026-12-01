@@ -25,6 +25,8 @@ export type PointTimeSource = "pressIn" | "now";
 
 type Props = {
   abLoop: ABLoop;
+  /** プレイヤーの準備ができたか。準備前は再生位置を使う操作（シーク・A/B点・ブックマーク・保存）を無効にする */
+  isPlayerReady: boolean;
   currentTimeShared: SharedValue<number>;
   duration: number;
   onToggleLoop: () => void;
@@ -59,6 +61,7 @@ type Props = {
 
 export function PracticeControlPanel({
   abLoop,
+  isPlayerReady,
   currentTimeShared,
   duration,
   onToggleLoop,
@@ -82,8 +85,8 @@ export function PracticeControlPanel({
   phraseProgress,
 }: Props) {
   const pointsWithHours = shouldShowHours(duration, abLoop.pointA ?? 0, abLoop.pointB ?? 0);
-  const canSavePhrase = isValidLoopRange(abLoop);
-  const showSavePhraseLabel = hasNoPhrases && canSavePhrase;
+  const canSavePhrase = isPlayerReady && isValidLoopRange(abLoop);
+  const showSavePhraseLabel = hasNoPhrases && isValidLoopRange(abLoop);
   const canToggleLoop = isValidLoopRange(abLoop);
   const showClearLoop = !isAtActivePhraseRange && (abLoop.pointA !== null || abLoop.pointB !== null);
 
@@ -114,6 +117,7 @@ export function PracticeControlPanel({
         onScrubStart={onScrubStart}
         onScrubEnd={onScrubEnd}
         onScrubCancel={onScrubCancel}
+        disabled={!isPlayerReady}
       />
 
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
@@ -124,6 +128,7 @@ export function PracticeControlPanel({
           onTap={() => onTapPoint("A")}
           onPressIn={onPressInPoint}
           onSetPoint={(at) => onSetPoint("A", at)}
+          disabled={!isPlayerReady}
         />
         <PointButton
           label="B"
@@ -132,9 +137,11 @@ export function PracticeControlPanel({
           onTap={() => onTapPoint("B")}
           onPressIn={onPressInPoint}
           onSetPoint={(at) => onSetPoint("B", at)}
+          disabled={!isPlayerReady}
         />
         <Pressable
           onPress={onAddBookmark}
+          disabled={!isPlayerReady}
           style={{
             height: 44,
             paddingHorizontal: 12,
@@ -142,9 +149,11 @@ export function PracticeControlPanel({
             flexDirection: "row",
             alignItems: "center",
             gap: 4,
+            opacity: isPlayerReady ? 1 : 0.4,
             backgroundColor: colors.surfaceContainer,
           }}
           accessibilityRole="button"
+          accessibilityState={{ disabled: !isPlayerReady }}
           accessibilityLabel={`ブックマークを追加。現在${bookmarkCount}件`}
         >
           <Icon name="bookmark" size={18} color={colors.onSurfaceVariant} />
@@ -165,6 +174,7 @@ export function PracticeControlPanel({
             backgroundColor: colors.primaryFixed,
           }}
           accessibilityRole="button"
+          accessibilityState={{ disabled: !canSavePhrase }}
           accessibilityLabel="この区間を新しいフレーズにする"
         >
           <Icon name="content_cut" size={18} color={colors.onPrimaryFixedVariant} />
@@ -174,9 +184,17 @@ export function PracticeControlPanel({
       {showSavePhraseLabel ? (
         <Pressable
           onPress={onOpenSavePhrase}
+          disabled={!canSavePhrase}
           hitSlop={{ top: 12, bottom: 12 }}
-          style={{ flexDirection: "row", alignItems: "center", justifyContent: "flex-end", gap: 4 }}
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "flex-end",
+            gap: 4,
+            opacity: canSavePhrase ? 1 : 0.4,
+          }}
           accessibilityRole="button"
+          accessibilityState={{ disabled: !canSavePhrase }}
           accessibilityLabel="この区間をフレーズとして保存"
         >
           <Icon name="content_cut" size={14} color={colors.primary} />
@@ -214,13 +232,14 @@ type PointButtonProps = {
   onPressIn: () => void;
   /** 長押し（指が触れた時点の位置）、および未設定時のタップ・読み上げ用の操作（呼んだ時点の位置）: 再生位置を設定 */
   onSetPoint: (at: PointTimeSource) => void;
+  disabled: boolean;
 };
 
-function PointButton({ label, time, withHours, onTap, onPressIn, onSetPoint }: PointButtonProps) {
+function PointButton({ label, time, withHours, onTap, onPressIn, onSetPoint, disabled }: PointButtonProps) {
   const set = time !== null;
 
   const handleAccessibilityAction = (event: AccessibilityActionEvent) => {
-    if (event.nativeEvent.actionName === "longpress") onSetPoint("now");
+    if (!disabled && event.nativeEvent.actionName === "longpress") onSetPoint("now");
   };
 
   return (
@@ -228,15 +247,18 @@ function PointButton({ label, time, withHours, onTap, onPressIn, onSetPoint }: P
       onPress={set ? onTap : () => onSetPoint("now")}
       onPressIn={onPressIn}
       onLongPress={() => onSetPoint("pressIn")}
+      disabled={disabled}
       style={{
         flex: 1,
         height: 44,
         borderRadius: radius.md,
         alignItems: "center",
         justifyContent: "center",
+        opacity: disabled ? 0.4 : 1,
         backgroundColor: set ? colors.primaryFixed : colors.surfaceContainer,
       }}
       accessibilityRole="button"
+      accessibilityState={{ disabled }}
       accessibilityLabel={`${label}点${set ? `、${formatDuration(time, { withHours })}へ移動` : "、未設定"}`}
       accessibilityHint={set ? "長押しで現在位置に設定し直す" : "タップでこの位置を設定"}
       accessibilityActions={[{ name: "longpress", label: `${label}点を設定` }]}
