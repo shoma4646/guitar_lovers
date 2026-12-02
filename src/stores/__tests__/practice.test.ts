@@ -1,3 +1,4 @@
+import * as fc from "fast-check";
 import { DEFAULT_TARGET_REPS, extractVideoId, usePracticeStore } from "../practice";
 import type { PracticePhrase } from "@/shared/types/models";
 
@@ -80,6 +81,189 @@ describe("extractVideoId", () => {
     ["動画IDの位置にない11文字", "https://www.youtube.com/channel/dQw4w9WgXcQ"],
   ])("%sはnullを返す", (_label, input) => {
     expect(extractVideoId(input)).toBeNull();
+  });
+});
+
+const ID_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-".split("");
+
+const videoIdArb = fc
+  .array(fc.constantFrom(...ID_CHARS), { minLength: 11, maxLength: 11 })
+  .map((chars) => chars.join(""));
+
+const schemeArb = fc.constantFrom("", "http://", "https://", "Https://", "HTTPS://");
+
+const portArb = fc.option(
+  fc.integer({ min: 0, max: 65535 }).map((port) => `:${port}`),
+  { nil: "" },
+);
+
+const youtubeHostArb = fc.mixedCase(
+  fc.constantFrom("", "www.", "m.", "music.").map((sub) => `${sub}youtube.com`),
+);
+
+const shortHostArb = fc.mixedCase(fc.constant("youtu.be"));
+
+const extraQueryArb = fc.constantFrom("", "?si=AbCd_-12&t=30s");
+
+const fragmentArb = fc.constantFrom("", "#t=30");
+
+const queryParamArb = fc
+  .tuple(
+    fc.oneof(
+      fc.constantFrom("ev", "rev", "app", "feature", "list", "t", "si"),
+      fc.stringMatching(/^[a-z]{1,5}$/),
+    ),
+    fc.stringMatching(/^[A-Za-z0-9_.~-]{0,12}$/),
+  )
+  .filter(([key]) => key !== "v")
+  .map(([key, value]) => `${key}=${value}`);
+
+const watchUrlArb = (idArb: fc.Arbitrary<string>) =>
+  fc
+    .record({
+      scheme: schemeArb,
+      host: youtubeHostArb,
+      port: portArb,
+      before: fc.array(queryParamArb, { maxLength: 3 }),
+      id: idArb,
+      after: fc.array(queryParamArb, { maxLength: 3 }),
+      fragment: fragmentArb,
+    })
+    .map(({ scheme, host, port, before, id, after, fragment }) => ({
+      id,
+      url: `${scheme}${host}${port}/watch?${[...before, `v=${id}`, ...after].join("&")}${fragment}`,
+    }));
+
+const pathUrlArb = (idArb: fc.Arbitrary<string>) =>
+  fc
+    .record({
+      scheme: schemeArb,
+      host: youtubeHostArb,
+      port: portArb,
+      prefix: fc.constantFrom("shorts", "live", "embed"),
+      id: idArb,
+      query: extraQueryArb,
+      fragment: fragmentArb,
+    })
+    .map(({ scheme, host, port, prefix, id, query, fragment }) => ({
+      id,
+      url: `${scheme}${host}${port}/${prefix}/${id}${query}${fragment}`,
+    }));
+
+const shortUrlArb = (idArb: fc.Arbitrary<string>, extraPathArb: fc.Arbitrary<string>) =>
+  fc
+    .record({
+      scheme: schemeArb,
+      host: shortHostArb,
+      port: portArb,
+      id: idArb,
+      extraPath: extraPathArb,
+      query: extraQueryArb,
+      fragment: fragmentArb,
+    })
+    .map(({ scheme, host, port, id, extraPath, query, fragment }) => ({
+      id,
+      url: `${scheme}${host}${port}/${id}${extraPath}${query}${fragment}`,
+    }));
+
+// 末尾のパスが11文字だと「最後のパスをIDとして取る」誤りを見逃しうるため、8文字までに抑える
+const extraPathArb = fc.option(fc.stringMatching(/^(\/[a-z0-9]{1,8}){1,3}$/), { nil: "" });
+
+const validUrlArb = fc.oneof(
+  watchUrlArb(videoIdArb),
+  pathUrlArb(videoIdArb),
+  shortUrlArb(videoIdArb, extraPathArb),
+);
+
+// URLの区切りになる # ? & / を含めると、切り詰められた残りが正しいIDになりうるため除く
+const invalidIdArb = fc.oneof(
+  fc
+    .array(fc.constantFrom(...ID_CHARS), { maxLength: 20 })
+    .filter((chars) => chars.length !== 11)
+    .map((chars) => chars.join("")),
+  fc
+    .tuple(
+      fc.array(fc.constantFrom(...ID_CHARS), { minLength: 10, maxLength: 10 }),
+      fc.constantFrom(..."!$'()*+,;:@%.=~".split("")),
+      fc.nat({ max: 10 }),
+    )
+    .map(([chars, symbol, index]) => {
+      const mixed = [...chars];
+      mixed.splice(index, 0, symbol);
+      return mixed.join("");
+    }),
+);
+
+const foreignHostArb = fc
+  .tuple(
+    fc.constantFrom("", "notyoutube.com.", "youtube.com.", "youtu.be.", "www."),
+    fc.stringMatching(/^[a-z0-9-]{1,10}$/),
+    fc.constantFrom("example", "test", "invalid", "com"),
+  )
+  .map(([prefix, label, tld]) => `${prefix}${label}.${tld}`)
+  .filter((host) => !/(^|\.)(youtube\.com|youtu\.be)$/.test(host));
+
+const foreignUrlArb = fc
+  .record({
+    scheme: schemeArb,
+    host: foreignHostArb,
+    port: portArb,
+    embedded: validUrlArb,
+    placement: fc.constantFrom("query", "userinfo", "path"),
+  })
+  .map(({ scheme, host, port, embedded, placement }) => {
+    const { url } = embedded;
+    if (placement === "query") return `${scheme}${host}${port}/?next=${url}`;
+    if (placement === "path") return `${scheme}${host}${port}/redirect/${url}`;
+    return `${scheme}${url.replace(/^[a-z]*:\/\//i, "").replace(/[/?#].*$/, "")}@${host}${port}/watch?v=${embedded.id}`;
+  });
+
+describe("extractVideoId（URLの書き方の揺れ）", () => {
+  it("スキーム・ホストの大文字小文字・ポート・前後のパラメータ・末尾が揺れても、正しい形のURLならそのIDを返す", () => {
+    fc.assert(
+      fc.property(validUrlArb, ({ id, url }) => {
+        expect(extractVideoId(url)).toBe(id);
+      }),
+    );
+  });
+
+  it("v= で終わる別のパラメータに11文字の値があっても、v= の値をIDとして返す", () => {
+    fc.assert(
+      fc.property(
+        schemeArb,
+        youtubeHostArb,
+        fc.constantFrom("ev", "rev", "dev", "nav"),
+        videoIdArb,
+        videoIdArb,
+        (scheme, host, decoyKey, decoyId, id) => {
+          expect(extractVideoId(`${scheme}${host}/watch?${decoyKey}=${decoyId}&v=${id}`)).toBe(id);
+          expect(extractVideoId(`${scheme}${host}/watch?${decoyKey}=${decoyId}`)).toBeNull();
+        },
+      ),
+    );
+  });
+
+  it("ホストが youtube.com・youtu.be で終わらないURLは、YouTubeのURLを埋め込んでいてもnullを返す", () => {
+    fc.assert(
+      fc.property(foreignUrlArb, (url) => {
+        expect(extractVideoId(url)).toBeNull();
+      }),
+    );
+  });
+
+  it("IDが11文字でない・使えない記号を含むURLはnullを返す", () => {
+    fc.assert(
+      fc.property(
+        fc.oneof(
+          watchUrlArb(invalidIdArb),
+          pathUrlArb(invalidIdArb),
+          shortUrlArb(invalidIdArb, fc.constant("")),
+        ),
+        ({ url }) => {
+          expect(extractVideoId(url)).toBeNull();
+        },
+      ),
+    );
   });
 });
 
