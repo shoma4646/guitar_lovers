@@ -149,3 +149,72 @@ describe("お気に入りから外したときの取り消し", () => {
     expect((await getFavoriteVideos()).map((f) => f.id)).toEqual(["f1", "f3"]);
   });
 });
+
+describe("スクリーンリーダー利用時の取り消し", () => {
+  async function removeSecond() {
+    fireEvent.press(within(favoriteCard("二本目")).getByLabelText("お気に入りから削除"), {
+      stopPropagation: () => {},
+    });
+    await flush();
+  }
+
+  it("スクリーンリーダーが有効なら、時間がたっても「元に戻す」の知らせを消さない", async () => {
+    jest.spyOn(AccessibilityInfo, "isScreenReaderEnabled").mockResolvedValue(true);
+    await renderTab(FAVORITES);
+    jest.useFakeTimers({ doNotFake: ["setImmediate", "nextTick", "queueMicrotask"] });
+
+    await removeSecond();
+    act(() => {
+      jest.advanceTimersByTime(60_000);
+    });
+
+    expect(screen.getByTestId("undo-toast")).toBeTruthy();
+    fireEvent.press(within(screen.getByTestId("undo-toast")).getByRole("button", { name: "元に戻す" }));
+    await flush();
+    expect(await getFavoriteVideos()).toEqual(FAVORITES);
+  });
+
+  it("スクリーンリーダーが無効なら、5秒で知らせを消す", async () => {
+    jest.spyOn(AccessibilityInfo, "isScreenReaderEnabled").mockResolvedValue(false);
+    await renderTab(FAVORITES);
+    jest.useFakeTimers({ doNotFake: ["setImmediate", "nextTick", "queueMicrotask"] });
+
+    await removeSecond();
+    act(() => {
+      jest.advanceTimersByTime(4999);
+    });
+    expect(screen.getByTestId("undo-toast")).toBeTruthy();
+
+    act(() => {
+      jest.advanceTimersByTime(1);
+    });
+    expect(screen.queryByTestId("undo-toast")).toBeNull();
+  });
+
+  it("OSが推奨する待ち時間が5秒より長ければ、その時間まで知らせを残す", async () => {
+    jest.spyOn(AccessibilityInfo, "getRecommendedTimeoutMillis").mockResolvedValue(20_000);
+    await renderTab(FAVORITES);
+    jest.useFakeTimers({ doNotFake: ["setImmediate", "nextTick", "queueMicrotask"] });
+
+    await removeSecond();
+    act(() => {
+      jest.advanceTimersByTime(19_999);
+    });
+    expect(screen.getByTestId("undo-toast")).toBeTruthy();
+
+    act(() => {
+      jest.advanceTimersByTime(1);
+    });
+    expect(screen.queryByTestId("undo-toast")).toBeNull();
+  });
+
+  it("知らせを出したら「元に戻す」へ読み上げのフォーカスを移す", async () => {
+    const focusSpy = jest.spyOn(AccessibilityInfo, "setAccessibilityFocus");
+    await renderTab(FAVORITES);
+    focusSpy.mockClear();
+
+    await removeSecond();
+
+    expect(focusSpy).toHaveBeenCalledTimes(1);
+  });
+});

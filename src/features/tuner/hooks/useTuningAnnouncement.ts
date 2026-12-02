@@ -5,8 +5,9 @@
  * スクリーンリーダーが有効なときだけ告知し、判定の切り替わりは一定時間安定してから読む。
  */
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { AccessibilityInfo } from "react-native";
+import { useScreenReaderEnabled } from "@/shared/hooks/useScreenReaderEnabled";
 import {
   INITIAL_ANNOUNCEMENT_MEMORY,
   nextTuningAnnouncement,
@@ -16,22 +17,6 @@ import {
 
 /** 判定の切り替わりを告知するまでの待ち時間（ミリ秒）。音程の細かい揺れで連続告知しないため */
 const TUNING_ANNOUNCE_DEBOUNCE_MS = 500;
-
-function useScreenReaderEnabled(): boolean {
-  const [enabled, setEnabled] = useState(false);
-  useEffect(() => {
-    let mounted = true;
-    void AccessibilityInfo.isScreenReaderEnabled().then((value) => {
-      if (mounted) setEnabled(value);
-    });
-    const subscription = AccessibilityInfo.addEventListener("screenReaderChanged", setEnabled);
-    return () => {
-      mounted = false;
-      subscription.remove();
-    };
-  }, []);
-  return enabled;
-}
 
 /** 判定が切り替わったとき・弦が合ったときに、スクリーンリーダー有効時だけ読み上げる */
 export function useTuningAnnouncement(judgement: TuningJudgement | null): void {

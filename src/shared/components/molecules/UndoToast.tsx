@@ -5,7 +5,16 @@
  * 表示と消すタイミングは呼び出し側が決める。
  */
 
-import { Pressable, Text, View, type StyleProp, type ViewStyle } from "react-native";
+import { useEffect, useRef } from "react";
+import {
+  AccessibilityInfo,
+  Pressable,
+  Text,
+  View,
+  findNodeHandle,
+  type StyleProp,
+  type ViewStyle,
+} from "react-native";
 import { colors, radius, shadows } from "@/shared/theme";
 import { useAnnounceOnChange } from "@/shared/hooks/useAnnounceOnChange";
 
@@ -16,9 +25,15 @@ type Props = {
   style?: StyleProp<ViewStyle>;
 };
 
-/** 知らせの文言と「元に戻す」ボタンを1行に並べて出す */
+/** 知らせの文言と「元に戻す」ボタンを1行に並べて出し、表示したら「元に戻す」へ読み上げのフォーカスを移す */
 export function UndoToast({ message, onUndo, style }: Props) {
   useAnnounceOnChange(message);
+  const undoButtonRef = useRef<View>(null);
+
+  useEffect(() => {
+    const handle = findNodeHandle(undoButtonRef.current);
+    if (handle !== null) AccessibilityInfo.setAccessibilityFocus(handle);
+  }, [message]);
 
   return (
     <View
@@ -41,6 +56,7 @@ export function UndoToast({ message, onUndo, style }: Props) {
         {message}
       </Text>
       <Pressable
+        ref={undoButtonRef}
         onPress={onUndo}
         accessibilityRole="button"
         accessibilityLabel="元に戻す"
