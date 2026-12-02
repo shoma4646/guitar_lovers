@@ -51,6 +51,7 @@ import { usePausePlayerOnBlur } from "@/features/practice/hooks/usePausePlayerOn
 import type { SendToPlayer } from "@/features/practice/lib/playerFocus";
 import { useSyncPlayerLoop } from "@/features/practice/hooks/useSyncPlayerLoop";
 import { useKeepAwakeWhileFocused } from "@/shared/hooks/useKeepAwakeWhileFocused";
+import { useInactivityTimeout } from "@/shared/hooks/useInactivityTimeout";
 import { useFitsOneScreen } from "@/shared/hooks/useFitsOneScreen";
 import {
   MIN_ONE_SCREEN_BUDGET,
@@ -60,6 +61,7 @@ import {
 import { useTodayMenu } from "@/features/practice/hooks/useTodayMenu";
 import {
   PRACTICE_KEEP_AWAKE_TAG,
+  PRACTICE_IDLE_TIMEOUT_MS,
   shouldKeepAwakeDuringPractice,
 } from "@/features/practice/lib/keepAwake";
 import { VideoPlayerCard } from "./VideoPlayerCard";
@@ -158,8 +160,16 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
   const isPlayerMounted = useCallback(() => webViewRef.current !== null, []);
   const isPlayerHidden = usePausePlayerOnBlur(sendToPlayer, isPlayerMounted);
   const resendLoopToPlayer = useSyncPlayerLoop(abLoop, sendToPlayer);
+  const { isInactive: isPracticeIdle, markActivity } = useInactivityTimeout(
+    PRACTICE_IDLE_TIMEOUT_MS,
+    activePractice !== null,
+  );
   useKeepAwakeWhileFocused(
-    shouldKeepAwakeDuringPractice({ hasActivePhrase: activePractice !== null, metronomeEnabled }),
+    shouldKeepAwakeDuringPractice({
+      hasActivePhrase: activePractice !== null,
+      metronomeEnabled,
+      isIdle: isPracticeIdle,
+    }),
     PRACTICE_KEEP_AWAKE_TAG,
   );
 
@@ -197,8 +207,9 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
     (time: number) => {
       currentTimeRef.current = time;
       currentTimeShared.value = time;
+      markActivity();
     },
-    [currentTimeShared],
+    [currentTimeShared, markActivity],
   );
 
   const handlePlayerReady = useCallback(
@@ -616,7 +627,7 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
   }
 
   return (
-    <View style={{ flex: 1, justifyContent: "space-between" }}>
+    <View style={{ flex: 1, justifyContent: "space-between" }} onTouchStart={markActivity}>
       <ScrollWhenOverflow enabled={!fitsOneScreen}>
         <View style={{ gap: 10 }}>
           <View testID="practice-video-header" style={styles.header}>
