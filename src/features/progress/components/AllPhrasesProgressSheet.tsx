@@ -55,7 +55,7 @@ export function AllPhrasesProgressSheet({
         role="tab"
         accessibilityLabel="進捗の種類"
       />
-      <ScrollView style={styles.scroll} showsVerticalScrollIndicator={false}>
+      <ScrollView testID="all-phrases-progress-scroll" style={styles.scroll} showsVerticalScrollIndicator={false}>
         {kind === "active" ? (
           <PhraseProgressList items={inProgress} />
         ) : (
@@ -68,7 +68,7 @@ export function AllPhrasesProgressSheet({
 
 const styles = StyleSheet.create({
   scroll: {
-    maxHeight: 420,
+    flexShrink: 1,
     marginTop: 12,
   },
 });
