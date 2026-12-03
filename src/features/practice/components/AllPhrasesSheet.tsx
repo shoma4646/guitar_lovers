@@ -39,7 +39,7 @@ export function AllPhrasesSheet({ visible, onClose, onStartPhrase }: Props) {
       scrollable={false}
       title={status === "ready" ? `すべてのフレーズ（${menuItems.length}本）` : "すべてのフレーズ"}
     >
-      <ScrollView style={{ maxHeight: 420 }} showsVerticalScrollIndicator={false}>
+      <ScrollView testID="all-phrases-scroll" style={{ flexShrink: 1 }} showsVerticalScrollIndicator={false}>
         <View style={{ paddingBottom: 16 }}>
           {status === "error" ? (
             <ReadErrorCard
