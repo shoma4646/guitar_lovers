@@ -34,7 +34,8 @@ import { useSavePracticeSession } from "@/features/progress/api/useSavePracticeS
 import { useDeletePracticeSession } from "@/features/progress/api/useDeletePracticeSession";
 import { usePracticePhrases } from "@/features/practice/api/usePracticePhrases";
 import { usePhraseAttempts } from "@/features/practice/api/usePhraseAttempts";
-import { buildTodayMenu, pickTodayPick } from "@/features/practice/lib/progression";
+import { pickTodayPick } from "@/features/practice/lib/progression";
+import { useTodayMenu } from "@/features/practice/hooks/useTodayMenu";
 import { calcStats } from "@/features/progress/lib/calcStats";
 import { fitListRows, legacyListRows } from "@/features/progress/lib/fitListRows";
 import { usePhraseProgressSummaries } from "@/features/progress/hooks/usePhraseProgressSummaries";
@@ -74,7 +75,6 @@ export function ProgressScreen() {
   const phrasesQuery = usePracticePhrases();
   const { data: sessions = [] } = sessionsQuery;
   const { data: attempts = [] } = attemptsQuery;
-  const { data: phrases = [] } = phrasesQuery;
   const { mutateAsync: saveSession } = useSavePracticeSession();
   const { mutate: deleteSession } = useDeletePracticeSession();
   const { inProgress, graduated } = usePhraseProgressSummaries();
@@ -96,10 +96,8 @@ export function ProgressScreen() {
     [sessions, attempts, localDay],
   );
 
-  const todayPick = useMemo(
-    () => pickTodayPick(buildTodayMenu(phrases, attempts, localDayToDate(localDay))),
-    [phrases, attempts, localDay],
-  );
+  const todayMenu = useTodayMenu();
+  const todayPick = useMemo(() => pickTodayPick(todayMenu), [todayMenu]);
 
   const handleDelete = useCallback(
     (id: string) => {

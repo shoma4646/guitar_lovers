@@ -4,6 +4,7 @@ import { AllPhrasesSheet } from "../AllPhrasesSheet";
 import { PracticeMenuSheet } from "../PracticeMenuSheet";
 import { TodayPhraseRows } from "../TodayPhraseRows";
 import { TodayPickCard } from "../TodayPickCard";
+import { clearSharedTodayMenu } from "@/features/practice/hooks/useTodayMenu";
 
 const mockPhrases: PracticePhrase[] = [];
 const mockAttempts: PhraseAttempt[] = [];
@@ -53,9 +54,11 @@ function okYesterday(phraseId: string): PhraseAttempt {
   };
 }
 
+/** 配列を同じ参照のまま書き換えるため、部品をまたいで共有している今日のメニューも捨てて組み直させる */
 function setPhrases(phrases: PracticePhrase[], attempts: PhraseAttempt[]) {
   mockPhrases.splice(0, mockPhrases.length, ...phrases);
   mockAttempts.splice(0, mockAttempts.length, ...attempts);
+  clearSharedTodayMenu();
 }
 
 function phraseRow(name: string) {

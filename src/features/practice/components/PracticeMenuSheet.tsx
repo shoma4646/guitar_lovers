@@ -7,7 +7,6 @@
  * ここで音出しロジックは持たない。
  */
 
-import { useMemo } from "react";
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
 import { BottomSheet } from "@/shared/components/molecules/BottomSheet";
 import { ReadErrorCard } from "@/shared/components/molecules/ReadErrorCard";
@@ -20,11 +19,9 @@ import { Divider } from "@/shared/components/atoms/Divider";
 import { colors, radius } from "@/shared/theme";
 import { usePracticePhrases } from "@/features/practice/api/usePracticePhrases";
 import { usePhraseAttempts } from "@/features/practice/api/usePhraseAttempts";
-import { buildTodayMenu } from "@/features/practice/lib/progression";
+import { useTodayMenu } from "@/features/practice/hooks/useTodayMenu";
 import { usePhraseLongPressActions } from "@/features/practice/hooks/usePhraseLongPressActions";
 import { formatDuration, shouldShowHours } from "@/features/practice/lib/formatters";
-import { useLocalDay } from "@/shared/hooks/useLocalDay";
-import { localDayToDate } from "@/shared/lib/localDay";
 import { MetronomeControls } from "./MetronomeControls";
 import { PhraseMenuRow, needsLeadingIcon } from "./PhraseMenuRow";
 import type { Bookmark, PracticePhrase } from "@/shared/types/models";
@@ -92,19 +89,13 @@ export function PracticeMenuSheet({
 }: Props) {
   const phrasesQuery = usePracticePhrases();
   const attemptsQuery = usePhraseAttempts();
-  const { data: phrases } = phrasesQuery;
-  const { data: attempts } = attemptsQuery;
   const handleLongPress = usePhraseLongPressActions();
   const bookmarksWithHours = shouldShowHours(videoDuration, ...bookmarks.map((bm) => bm.time));
   const bookmarkTime = (time: number) => formatDuration(time, { withHours: bookmarksWithHours });
   const bookmarkName = (bm: Bookmark) => bm.label ?? bookmarkTime(bm.time);
   const status = readStatus(phrasesQuery, attemptsQuery);
 
-  const localDay = useLocalDay();
-  const menuItems = useMemo(
-    () => (visible ? buildTodayMenu(phrases ?? [], attempts ?? [], localDayToDate(localDay)) : []),
-    [visible, phrases, attempts, localDay],
-  );
+  const menuItems = useTodayMenu({ enabled: visible });
   const hasLeadingIcon = menuItems.some((entry) => needsLeadingIcon(entry, entry.phrase.id === activePhraseId));
 
   return (
