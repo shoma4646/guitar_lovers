@@ -23,7 +23,7 @@ import {
   type TodayMenuPriority,
 } from "@/features/practice/lib/progression";
 import { summarizePhraseProgress } from "@/features/progress/lib/phraseProgress";
-import { formatDuration, shouldShowHours } from "@/features/practice/lib/formatters";
+import { formatDuration, formatSpokenDuration, shouldShowHours } from "@/features/practice/lib/formatters";
 import {
   PHRASE_ROW_HINT,
   phraseRowAccessibilityActionProps,
@@ -110,7 +110,11 @@ export function TodayPickCard({ onStartPhrase, onTryPreset, onOpenAddVideo }: Pr
     // 子のボタンを読み上げで個別に辿れるよう、カード全体はまとめず長押しだけを受ける
     <Pressable testID="today-pick-card" accessible={false} onLongPress={() => organizePhrase(phrase)}>
       <Card style={{ gap: 8 }}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+        <View
+          accessible
+          accessibilityLabel={`今日の1本。${reason}。目標まであと${bpmToGoal}BPM`}
+          style={{ flexDirection: "row", alignItems: "center", gap: 8 }}
+        >
           <View
             style={{
               paddingHorizontal: 8,
@@ -133,7 +137,10 @@ export function TodayPickCard({ onStartPhrase, onTryPreset, onOpenAddVideo }: Pr
           </View>
         </View>
 
-        <View>
+        <View
+          accessible
+          accessibilityLabel={`${phrase.name}、${phrase.videoTitle}、${formatSpokenDuration(phrase.startSec)}から${formatSpokenDuration(phrase.endSec)}`}
+        >
           <Text
             testID="today-pick-phrase-name"
             style={{ fontSize: fontSize.headingLg, fontWeight: "800", color: colors.onSurface }}
@@ -152,7 +159,12 @@ export function TodayPickCard({ onStartPhrase, onTryPreset, onOpenAddVideo }: Pr
           </View>
         </View>
 
-        <View testID="today-pick-bpm-row" style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+        <View
+          testID="today-pick-bpm-row"
+          accessible
+          accessibilityLabel={`前回${progress.currentBpm}BPM、今日の目標${targetBeforeToday}BPM`}
+          style={{ flexDirection: "row", alignItems: "center", gap: 12 }}
+        >
           <View>
             <Text style={{ fontSize: 11, color: colors.onSurfaceVariant }}>前回</Text>
             <Text
@@ -190,17 +202,21 @@ export function TodayPickCard({ onStartPhrase, onTryPreset, onOpenAddVideo }: Pr
         </View>
 
         <View testID="today-pick-progress-row" style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-          <Text style={{ fontSize: 10, color: colors.onSurfaceVariant }} numberOfLines={1}>
-            開始 {progress.startBpm}
-          </Text>
+          <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            <Text style={{ fontSize: 10, color: colors.onSurfaceVariant }} numberOfLines={1}>
+              開始 {progress.startBpm}
+            </Text>
+          </View>
           <ProgressBar
             ratio={progress.progressRatio}
             accessibilityLabel={`${phrase.name}の進捗、開始${progress.startBpm}から目標${progress.targetBpm}のうち現在${progress.currentBpm}`}
             style={{ flex: 1 }}
           />
-          <Text style={{ fontSize: 10, color: colors.onSurfaceVariant }} numberOfLines={1}>
-            卒業 {progress.targetBpm}
-          </Text>
+          <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            <Text style={{ fontSize: 10, color: colors.onSurfaceVariant }} numberOfLines={1}>
+              卒業 {progress.targetBpm}
+            </Text>
+          </View>
         </View>
 
         <Button
