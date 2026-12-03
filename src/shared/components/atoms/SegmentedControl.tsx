@@ -59,6 +59,7 @@ export function SegmentedControl<T extends string>({
             style={[
               {
                 flex: 1,
+                paddingHorizontal: 4,
                 borderRadius: radius["2xl"],
                 backgroundColor: selected ? colors.surfaceContainerLowest : "transparent",
                 alignItems: "center",
@@ -71,8 +72,11 @@ export function SegmentedControl<T extends string>({
           >
             <Text
               numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.7}
               maxFontSizeMultiplier={1.3}
               style={{
+                flexShrink: 1,
                 fontSize: 14,
                 fontWeight: selected ? "700" : "500",
                 color: selected ? colors.onSurface : colors.onSurfaceVariant,
@@ -82,8 +86,10 @@ export function SegmentedControl<T extends string>({
             </Text>
             {item.suffix ? (
               <Text
+                numberOfLines={1}
                 maxFontSizeMultiplier={1.3}
                 style={{
+                  flexShrink: 0,
                   fontSize: 13,
                   fontWeight: "700",
                   color: item.suffixColor ?? (selected ? colors.primary : colors.onSurfaceVariant),

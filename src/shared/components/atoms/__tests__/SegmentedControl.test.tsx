@@ -1,4 +1,5 @@
 import { render, fireEvent, screen } from "@testing-library/react-native";
+import { StyleSheet } from "react-native";
 import { SegmentedControl } from "../SegmentedControl";
 
 const items = [
@@ -45,5 +46,50 @@ describe("SegmentedControl", () => {
       />,
     );
     expect(screen.getByRole("radio", { name: "卒業" }).props.accessibilityState.checked).toBe(true);
+  });
+});
+
+describe("SegmentedControl の狭い幅・大きい文字", () => {
+  const tuningItems = [
+    { value: "standard" as const, label: "スタンダード" },
+    { value: "halfDown" as const, label: "半音下げ" },
+    { value: "dropD" as const, label: "ドロップD" },
+  ];
+
+  it("各セグメントに左右4ptの余白があり、隣のラベルとつながって見えない", () => {
+    render(
+      <SegmentedControl items={tuningItems} value="halfDown" onChange={jest.fn()} accessibilityLabel="チューニング" />,
+    );
+
+    for (const item of tuningItems) {
+      const style = StyleSheet.flatten(screen.getByRole("tab", { name: item.label }).props.style);
+      expect(style.paddingHorizontal).toBe(4);
+    }
+  });
+
+  it("入りきらないラベルは「…」で切らず、0.7倍まで縮めて全部見せる", () => {
+    render(
+      <SegmentedControl items={tuningItems} value="halfDown" onChange={jest.fn()} accessibilityLabel="チューニング" />,
+    );
+
+    for (const item of tuningItems) {
+      const label = screen.getByText(item.label);
+      expect(label.props.numberOfLines).toBe(1);
+      expect(label.props.adjustsFontSizeToFit).toBe(true);
+      expect(label.props.minimumFontScale).toBe(0.7);
+      expect(StyleSheet.flatten(label.props.style).flexShrink).toBe(1);
+    }
+  });
+
+  it("数字付きのセグメントでは、ラベルが縮み、数字は1行のまま縮めずに残す", () => {
+    render(<SegmentedControl items={items} value="improving" onChange={jest.fn()} accessibilityLabel="進捗" />);
+
+    const label = screen.getByText("上達中");
+    expect(label.props.adjustsFontSizeToFit).toBe(true);
+    expect(StyleSheet.flatten(label.props.style).flexShrink).toBe(1);
+
+    const suffix = screen.getByText("5");
+    expect(suffix.props.numberOfLines).toBe(1);
+    expect(StyleSheet.flatten(suffix.props.style).flexShrink).toBe(0);
   });
 });
