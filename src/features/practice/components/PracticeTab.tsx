@@ -46,6 +46,8 @@ import { useMetronomeEngine } from "@/features/practice/hooks/useMetronomeEngine
 import { useConfirmPhraseSwitch } from "@/features/practice/hooks/useConfirmPhraseSwitch";
 import { useSaveTimerSession } from "@/features/practice/hooks/useSaveTimerSession";
 import { useCloseVideo } from "@/features/practice/hooks/useCloseVideo";
+import { useBookmarkUndo } from "@/features/practice/hooks/useBookmarkUndo";
+import { nextBookmarkLabel } from "@/features/practice/lib/bookmarkLabel";
 import { useClearLoopWithConfirm } from "@/features/practice/hooks/useClearLoopWithConfirm";
 import { usePausePlayerOnBlur } from "@/features/practice/hooks/usePausePlayerOnBlur";
 import type { SendToPlayer } from "@/features/practice/lib/playerFocus";
@@ -105,7 +107,6 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
   const loadVideo = usePracticeStore((s) => s.loadVideo);
   const setABLoop = usePracticeStore((s) => s.setABLoop);
   const addBookmark = usePracticeStore((s) => s.addBookmark);
-  const removeBookmark = usePracticeStore((s) => s.removeBookmark);
   const setPlaybackRate = usePracticeStore((s) => s.setPlaybackRate);
   const startPhrasePractice = usePracticeStore((s) => s.startPhrasePractice);
   const startPracticeOnLoadedVideo = usePracticeStore((s) => s.startPracticeOnLoadedVideo);
@@ -264,14 +265,17 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
     onSaved: resetPracticeTimer,
   });
 
+  const { removedBookmark, removeBookmark, undoRemoveBookmark } = useBookmarkUndo();
+
   const handleAddBookmark = useCallback(() => {
     addBookmark({
       id: randomUUID(),
       time: Math.floor(currentTimeRef.current),
-      label: `ブックマーク ${bookmarks.length + 1}`,
+      // 取り消し待ちの1件も含めて数え、元に戻したときに名前が重ならないようにする
+      label: nextBookmarkLabel(removedBookmark ? [...bookmarks, removedBookmark] : bookmarks),
       createdAt: new Date().toISOString(),
     });
-  }, [addBookmark, bookmarks.length]);
+  }, [addBookmark, bookmarks, removedBookmark]);
 
   const handleSavePhrase = useCallback(
     async (input: SavePhraseInput) => {
@@ -580,6 +584,8 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
       videoDuration={duration}
       onAddBookmark={handleAddBookmark}
       onRemoveBookmark={removeBookmark}
+      removedBookmark={removedBookmark}
+      onUndoRemoveBookmark={undoRemoveBookmark}
       onSeekBookmark={handleSeekBookmark}
       onOpenAddVideo={() => {
         runAfterMenuDismissed(onOpenAddVideo);

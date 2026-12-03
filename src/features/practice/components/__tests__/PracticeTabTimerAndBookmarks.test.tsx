@@ -1,5 +1,5 @@
-import { act, fireEvent, render, screen } from "@testing-library/react-native";
-import { Alert, type AlertButton } from "react-native";
+import { act, fireEvent, render, screen, within } from "@testing-library/react-native";
+import { AccessibilityInfo, Alert, type AlertButton } from "react-native";
 import { usePracticeStore } from "@/stores/practice";
 import type { PracticeSession } from "@/shared/types/models";
 import { PracticeTab } from "../PracticeTab";
@@ -184,8 +184,169 @@ describe("PracticeTab: ブックマーク", () => {
       screen.getAllByRole("button", { name: /へ移動$/ }).map((el) => el.props.accessibilityLabel as string);
     expect(seekLabels()).toEqual(["ブックマーク 2、00:30へ移動", "ブックマーク 1、01:23へ移動"]);
 
-    fireEvent.press(screen.getAllByRole("button", { name: "ブックマークを削除" })[0]);
+    fireEvent.press(screen.getByRole("button", { name: "ブックマーク 2（00:30）を削除" }));
 
     expect(seekLabels()).toEqual(["ブックマーク 1、01:23へ移動"]);
+  });
+});
+
+describe("PracticeTab: ブックマークの削除と取り消し", () => {
+  let screenReaderSpy: jest.SpyInstance;
+  let timeoutSpy: jest.SpyInstance;
+
+  beforeEach(() => {
+    screenReaderSpy = jest.spyOn(AccessibilityInfo, "isScreenReaderEnabled").mockResolvedValue(false);
+    timeoutSpy = jest.spyOn(AccessibilityInfo, "getRecommendedTimeoutMillis").mockImplementation(async (ms) => ms);
+  });
+
+  afterEach(() => {
+    screenReaderSpy.mockRestore();
+    timeoutSpy.mockRestore();
+  });
+
+  async function flushPromises() {
+    await act(async () => {});
+  }
+
+  async function addBookmarkAt(time: number) {
+    act(() => mockOnTimeUpdate?.(time));
+    fireEvent.press(screen.getByRole("button", { name: "ブックマークを追加" }));
+    await flushPromises();
+  }
+
+  async function renderWithTwoBookmarks() {
+    renderWithVideoAndOpenMenu();
+    await flushPromises();
+    await addBookmarkAt(83);
+    await addBookmarkAt(30);
+  }
+
+  const seekLabels = () =>
+    screen.getAllByRole("button", { name: /へ移動$/ }).map((el) => el.props.accessibilityLabel as string);
+
+  it("削除ボタンは名前と時刻で区別して読み上げる", async () => {
+    await renderWithTwoBookmarks();
+
+    expect(screen.getByRole("button", { name: "ブックマーク 2（00:30）を削除" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "ブックマーク 1（01:23）を削除" })).toBeTruthy();
+  });
+
+  it("削除すると一覧から消えて取り消し表示が出て、知らせを読み上げる", async () => {
+    const announceSpy = jest.spyOn(AccessibilityInfo, "announceForAccessibility");
+    await renderWithTwoBookmarks();
+
+    fireEvent.press(screen.getByRole("button", { name: "ブックマーク 2（00:30）を削除" }));
+    await flushPromises();
+
+    expect(seekLabels()).toEqual(["ブックマーク 1、01:23へ移動"]);
+    expect(screen.getByTestId("undo-toast")).toBeTruthy();
+    expect(announceSpy).toHaveBeenCalledWith("ブックマーク 2を削除しました");
+    announceSpy.mockRestore();
+  });
+
+  it("「元に戻す」で同じ id・位置・名前のまま、位置の順に戻る", async () => {
+    await renderWithTwoBookmarks();
+    const before = usePracticeStore.getState().bookmarks;
+
+    fireEvent.press(screen.getByRole("button", { name: "ブックマーク 2（00:30）を削除" }));
+    await flushPromises();
+    fireEvent.press(within(screen.getByTestId("undo-toast")).getByRole("button", { name: "元に戻す" }));
+    await flushPromises();
+
+    expect(usePracticeStore.getState().bookmarks).toEqual(before);
+    expect(seekLabels()).toEqual(["ブックマーク 2、00:30へ移動", "ブックマーク 1、01:23へ移動"]);
+    expect(screen.queryByTestId("undo-toast")).toBeNull();
+  });
+
+  it("スクリーンリーダー無効なら5秒で取り消し表示が消える", async () => {
+    await renderWithTwoBookmarks();
+
+    fireEvent.press(screen.getByRole("button", { name: "ブックマーク 2（00:30）を削除" }));
+    await flushPromises();
+    act(() => {
+      jest.advanceTimersByTime(4999);
+    });
+    expect(screen.getByTestId("undo-toast")).toBeTruthy();
+
+    act(() => {
+      jest.advanceTimersByTime(1);
+    });
+    expect(screen.queryByTestId("undo-toast")).toBeNull();
+  });
+
+  it("OSの推奨時間が5秒より長ければ、その時間まで残す", async () => {
+    timeoutSpy.mockResolvedValue(20_000);
+    await renderWithTwoBookmarks();
+
+    fireEvent.press(screen.getByRole("button", { name: "ブックマーク 2（00:30）を削除" }));
+    await flushPromises();
+    act(() => {
+      jest.advanceTimersByTime(19_999);
+    });
+    expect(screen.getByTestId("undo-toast")).toBeTruthy();
+
+    act(() => {
+      jest.advanceTimersByTime(1);
+    });
+    expect(screen.queryByTestId("undo-toast")).toBeNull();
+  });
+
+  it("スクリーンリーダー有効なら時間では消えず、シートを閉じると消える", async () => {
+    screenReaderSpy.mockResolvedValue(true);
+    await renderWithTwoBookmarks();
+
+    fireEvent.press(screen.getByRole("button", { name: "ブックマーク 2（00:30）を削除" }));
+    await flushPromises();
+    act(() => {
+      jest.advanceTimersByTime(60_000);
+    });
+    expect(screen.getByTestId("undo-toast")).toBeTruthy();
+
+    act(() => usePracticeStore.getState().setToolsSheetOpen(false));
+    act(() => usePracticeStore.getState().setToolsSheetOpen(true));
+    expect(screen.queryByTestId("undo-toast")).toBeNull();
+  });
+
+  it("動画を切り替えると取り消し表示が消え、前の動画のブックマークは戻せない", async () => {
+    screenReaderSpy.mockResolvedValue(true);
+    await renderWithTwoBookmarks();
+
+    fireEvent.press(screen.getByRole("button", { name: "ブックマーク 2（00:30）を削除" }));
+    await flushPromises();
+    act(() => usePracticeStore.getState().loadVideo("zzzzzzzzzz9", "別の動画"));
+
+    expect(screen.queryByTestId("undo-toast")).toBeNull();
+    expect(usePracticeStore.getState().bookmarks).toEqual([]);
+  });
+
+  it("1/2/3を作って1を消してから足すと「ブックマーク 4」になり、名前が重ならない", async () => {
+    renderWithVideoAndOpenMenu();
+    await flushPromises();
+    await addBookmarkAt(10);
+    await addBookmarkAt(20);
+    await addBookmarkAt(30);
+
+    fireEvent.press(screen.getByRole("button", { name: "ブックマーク 1（00:10）を削除" }));
+    await flushPromises();
+    await addBookmarkAt(40);
+
+    const labels = usePracticeStore.getState().bookmarks.map((b) => b.label);
+    expect(labels).toEqual(["ブックマーク 2", "ブックマーク 3", "ブックマーク 4"]);
+  });
+
+  it("取り消し待ちの間に足しても、元に戻した名前と重ならない", async () => {
+    renderWithVideoAndOpenMenu();
+    await flushPromises();
+    await addBookmarkAt(10);
+    await addBookmarkAt(20);
+
+    fireEvent.press(screen.getByRole("button", { name: "ブックマーク 2（00:20）を削除" }));
+    await flushPromises();
+    await addBookmarkAt(30);
+    fireEvent.press(within(screen.getByTestId("undo-toast")).getByRole("button", { name: "元に戻す" }));
+    await flushPromises();
+
+    const labels = usePracticeStore.getState().bookmarks.map((b) => b.label);
+    expect(new Set(labels).size).toBe(labels.length);
   });
 });
