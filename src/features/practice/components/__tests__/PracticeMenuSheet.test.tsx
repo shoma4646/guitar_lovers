@@ -89,7 +89,7 @@ describe("PracticeMenuSheet のブックマーク", () => {
   it("×を押したときは削除だけが呼ばれ、移動しない", () => {
     const { onSeekBookmark, onRemoveBookmark, onClose } = setupBookmarks();
 
-    fireEvent.press(screen.getByRole("button", { name: "ブックマークを削除" }));
+    fireEvent.press(screen.getByRole("button", { name: "ブックマーク 1（01:23）を削除" }));
 
     expect(onRemoveBookmark).toHaveBeenCalledWith("bm1");
     expect(onSeekBookmark).not.toHaveBeenCalled();

@@ -6,9 +6,8 @@
  * - お気に入りから外した直後は「元に戻す」付きの知らせを出し、元の位置へ戻せる
  */
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import {
-  AccessibilityInfo,
   View,
   Text,
   Pressable,
@@ -34,12 +33,10 @@ import { formatRelativeVideoDate } from "@/features/practice/lib/relativeVideoDa
 import { youtubeThumbnail } from "@/features/practice/lib/youtubeThumbnail";
 import { useVideoCardMetrics } from "@/features/practice/hooks/useVideoCardMetrics";
 import { useLocalDay } from "@/shared/hooks/useLocalDay";
-import { useScreenReaderEnabled } from "@/shared/hooks/useScreenReaderEnabled";
+import { useUndoExpiry } from "@/shared/hooks/useUndoExpiry";
 import { localDayToDate } from "@/shared/lib/localDay";
 
 const TOGGLE_FAVORITE_ACTION = "toggleFavorite";
-/** 外したお気に入りを元に戻せる時間 */
-const UNDO_DURATION_MS = 5000;
 
 /** カードの読み上げ用カスタムアクション（お気に入りの追加・削除） */
 function favoriteActions(isFav: boolean) {
@@ -66,22 +63,8 @@ export function FavoritesTab() {
   const today = useMemo(() => localDayToDate(localDay), [localDay]);
   const [removed, setRemoved] = useState<{ video: FavoriteVideo; index: number } | null>(null);
 
-  const screenReaderEnabled = useScreenReaderEnabled();
-
-  // 読み上げ利用者はトーストまでフォーカスを運ぶ速さが人によって違うため、時間では消さない
-  useEffect(() => {
-    if (!removed || screenReaderEnabled) return;
-    let cancelled = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    void AccessibilityInfo.getRecommendedTimeoutMillis(UNDO_DURATION_MS).then((recommendedMs) => {
-      if (cancelled) return;
-      timer = setTimeout(() => setRemoved(null), Math.max(UNDO_DURATION_MS, recommendedMs));
-    });
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [removed, screenReaderEnabled]);
+  const clearRemoved = useCallback(() => setRemoved(null), []);
+  useUndoExpiry(removed, clearRemoved);
 
   const removeFavorite = useCallback(
     (videoId: string) => {

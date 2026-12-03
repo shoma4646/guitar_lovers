@@ -158,6 +158,8 @@ interface PracticeState {
   clearABLoop: () => void;
   addBookmark: (bookmark: Bookmark) => void;
   removeBookmark: (id: string) => void;
+  /** 削除したブックマークを同じ id・位置・名前のまま一覧へ戻す（同じ id が既にあれば何もしない） */
+  restoreBookmark: (bookmark: Bookmark) => void;
   setMetronomeBpm: (bpm: number) => void;
   setMetronomeEnabled: (enabled: boolean) => void;
   setToolsSheetOpen: (open: boolean) => void;
@@ -373,6 +375,13 @@ export const usePracticeStore = create<PracticeState>((set, get) => ({
     set((state) => ({
       bookmarks: state.bookmarks.filter((b) => b.id !== id),
     })),
+
+  restoreBookmark: (bookmark) =>
+    set((state) =>
+      state.bookmarks.some((b) => b.id === bookmark.id)
+        ? state
+        : { bookmarks: [...state.bookmarks, bookmark].sort((a, b) => a.time - b.time) },
+    ),
 
   setMetronomeBpm: (bpm) => set({ metronomeBpm: clampBpm(bpm) }),
   setMetronomeEnabled: (enabled) => set({ metronomeEnabled: enabled }),

@@ -11,6 +11,7 @@ import { useMemo } from "react";
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
 import { BottomSheet } from "@/shared/components/molecules/BottomSheet";
 import { ReadErrorCard } from "@/shared/components/molecules/ReadErrorCard";
+import { UndoToast } from "@/shared/components/molecules/UndoToast";
 import { readStatus, refetchAll } from "@/shared/lib/readFailure";
 import { Button } from "@/shared/components/atoms/Button";
 import { IconButton } from "@/shared/components/atoms/IconButton";
@@ -51,6 +52,9 @@ type Props = {
   videoDuration: number;
   onAddBookmark: () => void;
   onRemoveBookmark: (id: string) => void;
+  /** 直前に削除し、まだ元に戻せるブックマーク。あれば一覧の下に取り消し表示を出す */
+  removedBookmark?: Bookmark | null;
+  onUndoRemoveBookmark?: () => void;
   /** ブックマークの位置（秒）へ動画を移動する */
   onSeekBookmark: (time: number) => void;
   onOpenAddVideo: () => void;
@@ -79,6 +83,8 @@ export function PracticeMenuSheet({
   videoDuration,
   onAddBookmark,
   onRemoveBookmark,
+  removedBookmark = null,
+  onUndoRemoveBookmark,
   onSeekBookmark,
   onOpenAddVideo,
   onCloseVideo,
@@ -90,6 +96,8 @@ export function PracticeMenuSheet({
   const { data: attempts } = attemptsQuery;
   const handleLongPress = usePhraseLongPressActions();
   const bookmarksWithHours = shouldShowHours(videoDuration, ...bookmarks.map((bm) => bm.time));
+  const bookmarkTime = (time: number) => formatDuration(time, { withHours: bookmarksWithHours });
+  const bookmarkName = (bm: Bookmark) => bm.label ?? bookmarkTime(bm.time);
   const status = readStatus(phrasesQuery, attemptsQuery);
 
   const localDay = useLocalDay();
@@ -249,12 +257,18 @@ export function PracticeMenuSheet({
                       <IconButton
                         name="close"
                         size={16}
-                        accessibilityLabel="ブックマークを削除"
+                        accessibilityLabel={`${bookmarkName(bm)}（${bookmarkTime(bm.time)}）を削除`}
                         onPress={() => onRemoveBookmark(bm.id)}
                       />
                     </View>
                   ))
                 )}
+                {removedBookmark && onUndoRemoveBookmark ? (
+                  <UndoToast
+                    message={`${bookmarkName(removedBookmark)}を削除しました`}
+                    onUndo={onUndoRemoveBookmark}
+                  />
+                ) : null}
               </View>
             </>
           )}
