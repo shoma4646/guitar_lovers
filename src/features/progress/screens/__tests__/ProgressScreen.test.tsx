@@ -84,7 +84,7 @@ describe("ProgressScreen: 最近の記録から手動で記録を追加する", 
     renderScreen();
 
     fireEvent.press(await screen.findByLabelText(/^最近の記録/));
-    fireEvent.press(screen.getAllByLabelText("閉じる")[0]);
+    fireEvent.press(screen.getAllByTestId("bottom-sheet-backdrop", { includeHiddenElements: true })[0]);
     for (const modal of screen.UNSAFE_getAllByType(Modal)) {
       if (modal.props.onDismiss) act(() => modal.props.onDismiss());
     }

@@ -115,10 +115,12 @@ export function BottomSheet({
         <Animated.View
           style={[StyleSheet.absoluteFill, { backgroundColor: colors.inverseSurface }, backdropStyle]}
         >
+          {/* 全画面の背景を読み上げ対象にすると、開いた直後のフォーカスが見出しより先にここへ当たるため外す */}
           <Pressable
             testID="bottom-sheet-backdrop"
-            accessibilityRole="button"
-            accessibilityLabel="閉じる"
+            accessible={false}
+            importantForAccessibility="no"
+            accessibilityElementsHidden
             onPress={handleBackdropPress}
             style={{ flex: 1 }}
           />
