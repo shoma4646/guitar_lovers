@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react-native";
+import { fireEvent, isHiddenFromAccessibility, render, screen, within } from "@testing-library/react-native";
 import { StyleSheet } from "react-native";
 import { fontSize } from "@/shared/theme";
 import { NUMERIC_MAX_FONT_SIZE_MULTIPLIER } from "@/shared/constants/layout";
@@ -22,6 +22,8 @@ jest.mock("@/features/practice/api/useArchivePracticePhrase", () => ({
 jest.mock("@/features/practice/api/useDeletePracticePhrase", () => ({
   useDeletePracticePhrase: () => ({ mutate: jest.fn() }),
 }));
+
+type ReactTestInstance = ReturnType<typeof screen.getByTestId>;
 
 beforeEach(() => {
   mockPhrasesQuery.data = [];
@@ -132,8 +134,8 @@ describe("TodayPickCard（今日の1本の進捗バー）", () => {
   });
 
   it("「開始 N」「卒業 N」は1行に固定する", () => {
-    expect(screen.getByText("開始 120").props.numberOfLines).toBe(1);
-    expect(screen.getByText("卒業 240").props.numberOfLines).toBe(1);
+    expect(screen.getByText("開始 120", { includeHiddenElements: true }).props.numberOfLines).toBe(1);
+    expect(screen.getByText("卒業 240", { includeHiddenElements: true }).props.numberOfLines).toBe(1);
   });
 
   it("進捗バーの行は前回BPMと今日の目標を並べた行の外に置く", () => {
@@ -141,10 +143,10 @@ describe("TodayPickCard（今日の1本の進捗バー）", () => {
     const progressRow = screen.getByTestId("today-pick-progress-row");
 
     expect(within(bpmRow).queryByRole("progressbar")).toBeNull();
-    expect(within(bpmRow).queryByText("開始 120")).toBeNull();
+    expect(within(bpmRow).queryByText("開始 120", { includeHiddenElements: true })).toBeNull();
     expect(within(progressRow).getByRole("progressbar")).toBeTruthy();
-    expect(within(progressRow).getByText("開始 120")).toBeTruthy();
-    expect(within(progressRow).getByText("卒業 240")).toBeTruthy();
+    expect(within(progressRow).getByText("開始 120", { includeHiddenElements: true })).toBeTruthy();
+    expect(within(progressRow).getByText("卒業 240", { includeHiddenElements: true })).toBeTruthy();
   });
 
   it("フレーズ名はプリセットのタイトルと同じ fontSize.headingLg を使う", () => {
@@ -244,5 +246,90 @@ describe("TodayPickCard（理由の行と区間時刻が切れない）", () => 
     render(<TodayPickCard onStartPhrase={jest.fn()} onTryPreset={jest.fn()} onOpenAddVideo={jest.fn()} />);
 
     expect(screen.getByText("0:08:05-1:10:10")).toBeTruthy();
+  });
+});
+
+/**
+ * 読み上げで1回のスワイプごとに止まる要素を集める。
+ * iOS の Text は既定で読み上げ要素になるため、まとめた要素の外にある Text も数える
+ */
+function collectReadableElements(root: ReactTestInstance): ReactTestInstance[] {
+  const found: ReactTestInstance[] = [];
+  const visit = (node: ReactTestInstance) => {
+    if (isHiddenFromAccessibility(node)) return;
+    const isHost = typeof node.type === "string";
+    const props = node.props as { accessible?: boolean; accessibilityRole?: string };
+    const isReadable =
+      isHost &&
+      props.accessible !== false &&
+      (props.accessible === true || props.accessibilityRole != null || node.type === "Text");
+    if (isReadable) {
+      found.push(node);
+      return;
+    }
+    for (const child of node.children) {
+      if (typeof child !== "string") visit(child);
+    }
+  };
+  visit(root);
+  return found;
+}
+
+describe("TodayPickCard（読み上げのまとまり）", () => {
+  beforeEach(() => {
+    mockPhrasesQuery.data = [
+      {
+        id: "p1",
+        videoId: "abc123def45",
+        videoTitle: "練習動画",
+        name: "速弾きのリフ",
+        startSec: 12,
+        endSec: 80,
+        currentBpm: 100,
+        initialBpm: 80,
+        targetBpm: 120,
+        playbackRate: 1,
+        createdAt: "2026-09-01T00:00:00.000Z",
+        updatedAt: "2026-09-01T00:00:00.000Z",
+      },
+    ];
+    mockAttemptsQuery.data = [];
+    render(<TodayPickCard onStartPhrase={jest.fn()} onTryPreset={jest.fn()} onOpenAddVideo={jest.fn()} />);
+  });
+
+  it("読み上げ要素は見出し・フレーズ・BPM・進捗バー・開始ボタンの5つ", () => {
+    const readable = collectReadableElements(screen.getByTestId("today-pick-card"));
+    expect(readable.map((node) => node.props.accessibilityLabel ?? node.props.accessibilityRole)).toEqual([
+      "今日の1本。まだ記録がありません。目標まであと40BPM",
+      "速弾きのリフ、練習動画、12秒から1分20秒",
+      "前回100BPM、今日の目標80BPM",
+      "速弾きのリフの進捗、開始80から目標120のうち現在100",
+      "この1本から始める",
+    ]);
+  });
+
+  it("BPM行は1つの要素で、ラベルに数値を含み「→」を含まない", () => {
+    const bpmRow = screen.getByTestId("today-pick-bpm-row");
+
+    expect(bpmRow.props.accessible).toBe(true);
+    expect(bpmRow.props.accessibilityLabel).toBe("前回100BPM、今日の目標80BPM");
+    expect(bpmRow.props.accessibilityLabel).not.toContain("→");
+  });
+
+  it("「開始 N」「卒業 N」は親ごと読み上げから隠れている", () => {
+    for (const label of ["開始 80", "卒業 120"]) {
+      let parent = screen.getByText(label, { includeHiddenElements: true }).parent;
+      while (parent && parent.type !== "View") parent = parent.parent;
+      if (!parent) throw new Error(`${label}の親Viewが無い`);
+      expect(parent.props.accessibilityElementsHidden).toBe(true);
+      expect(parent.props.importantForAccessibility).toBe("no-hide-descendants");
+    }
+    expect(screen.queryByText("開始 80")).toBeNull();
+    expect(screen.getByRole("progressbar")).toBeTruthy();
+  });
+
+  it("開始ボタンは単独のボタンのまま、整理の操作を持つ", () => {
+    const button = screen.getByRole("button", { name: "この1本から始める" });
+    expect(button.props.accessibilityActions?.length).toBeGreaterThan(0);
   });
 });
