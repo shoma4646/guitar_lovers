@@ -1,6 +1,9 @@
-import { Linking, Text } from "react-native";
+import { readFileSync } from "fs";
+import { join } from "path";
+import { Linking, StyleSheet, Text } from "react-native";
 import { render, screen, fireEvent } from "@testing-library/react-native";
 import { SUPPORT_URL } from "@/shared/constants/links";
+import { radius } from "@/shared/theme";
 import { ErrorBoundary } from "../ErrorBoundary";
 
 const mockWindow = { width: 393, height: 852, scale: 3, fontScale: 1 };
@@ -96,5 +99,27 @@ describe("ErrorBoundary", () => {
     );
     fireEvent.press(screen.getByText("もう一度試す"));
     expect(screen.getByText("safe")).toBeTruthy();
+  });
+
+  describe("ボタンの作り", () => {
+    it("「もう一度試す」と「サポートに問い合わせる」は高さ52・角丸pillでそろう", () => {
+      renderCrashed();
+      for (const name of ["もう一度試す", "サポートに問い合わせる"]) {
+        const style = StyleSheet.flatten(screen.getByRole("button", { name }).props.style);
+        expect(style.height).toBe(52);
+        expect(style.borderRadius).toBe(radius.pill);
+      }
+    });
+
+    it("「もう一度試す」の文字は共通ボタンと同じく1.4倍までしか拡大しない", () => {
+      renderCrashed();
+      expect(screen.getByText("もう一度試す").props.maxFontSizeMultiplier).toBe(1.4);
+    });
+
+    it("手作りのボタン（TouchableOpacity・borderRadius: 999）を使っていない", () => {
+      const source = readFileSync(join(__dirname, "..", "ErrorBoundary.tsx"), "utf8");
+      expect(source).not.toContain("TouchableOpacity");
+      expect(source).not.toContain("borderRadius: 999");
+    });
   });
 });

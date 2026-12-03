@@ -1,5 +1,5 @@
 import { Component, ReactNode } from "react";
-import { View, Text, TouchableOpacity, ScrollView, Linking } from "react-native";
+import { View, Text, ScrollView, Linking } from "react-native";
 import { colors } from "@/shared/theme/colors";
 import { SUPPORT_URL } from "@/shared/constants/links";
 import { Button } from "@/shared/components/atoms/Button";
@@ -68,27 +68,18 @@ export class ErrorBoundary extends Component<Props, State> {
           表示中にエラーが起きました。保存した記録は消えていません。『もう一度試す』で直らないときは、アプリを終了して開き直してください。
         </Text>
 
-        <TouchableOpacity
-          accessibilityRole="button"
-          style={{
-            marginTop: 32,
-            alignItems: "center",
-            borderRadius: 999,
-            paddingHorizontal: 32,
-            paddingVertical: 16,
-            backgroundColor: colors.primary,
-          }}
+        <Button
+          label="もう一度試す"
+          variant="primary"
+          size="lg"
           onPress={this.reset}
-          activeOpacity={0.8}
-        >
-          <Text style={{ color: colors.onPrimary, fontSize: 16, fontWeight: "600" }}>
-            もう一度試す
-          </Text>
-        </TouchableOpacity>
+          style={{ marginTop: 32 }}
+        />
 
         <Button
           label="サポートに問い合わせる"
           variant="outline"
+          size="lg"
           onPress={this.openSupport}
           style={{ marginTop: 12 }}
         />
