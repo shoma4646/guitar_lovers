@@ -35,8 +35,26 @@ describe("BottomSheet", () => {
 
   it("背景をタップするとonCloseを呼ぶ", () => {
     const { onClose } = setup(true);
-    fireEvent.press(screen.getAllByLabelText("閉じる")[0]);
+    fireEvent.press(screen.getByTestId("bottom-sheet-backdrop", { includeHiddenElements: true }));
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  describe("読み上げ", () => {
+    it("「閉じる」として読まれるのは右上のボタン1つだけ", () => {
+      setup(true);
+      expect(screen.getAllByLabelText("閉じる")).toHaveLength(1);
+      expect(screen.getByRole("button", { name: "閉じる" })).toBeTruthy();
+    });
+
+    it("背景は読み上げの対象から外れている", () => {
+      setup(true);
+      const backdrop = screen.getByTestId("bottom-sheet-backdrop", { includeHiddenElements: true });
+      expect(backdrop.props.accessible).toBe(false);
+      expect(backdrop.props.importantForAccessibility).toBe("no");
+      expect(backdrop.props.accessibilityElementsHidden).toBe(true);
+      expect(backdrop.props.accessibilityRole).toBeUndefined();
+      expect(backdrop.props.accessibilityLabel).toBeUndefined();
+    });
   });
 
   describe("キーボード表示中の背景タップ", () => {
@@ -57,7 +75,7 @@ describe("BottomSheet", () => {
       isVisibleSpy.mockReturnValue(true);
       const { onClose } = setup(true);
 
-      fireEvent.press(screen.getByTestId("bottom-sheet-backdrop"));
+      fireEvent.press(screen.getByTestId("bottom-sheet-backdrop", { includeHiddenElements: true }));
 
       expect(dismissSpy).toHaveBeenCalledTimes(1);
       expect(onClose).not.toHaveBeenCalled();
@@ -67,7 +85,7 @@ describe("BottomSheet", () => {
       isVisibleSpy.mockReturnValue(false);
       const { onClose } = setup(true);
 
-      fireEvent.press(screen.getByTestId("bottom-sheet-backdrop"));
+      fireEvent.press(screen.getByTestId("bottom-sheet-backdrop", { includeHiddenElements: true }));
 
       expect(onClose).toHaveBeenCalledTimes(1);
       expect(dismissSpy).not.toHaveBeenCalled();
@@ -76,9 +94,7 @@ describe("BottomSheet", () => {
     it("右上の閉じるボタンは、キーボード表示中でもonCloseを呼ぶ", () => {
       isVisibleSpy.mockReturnValue(true);
       const { onClose } = setup(true);
-      const closers = screen.getAllByLabelText("閉じる");
-
-      fireEvent.press(closers[closers.length - 1]);
+      fireEvent.press(screen.getByLabelText("閉じる"));
 
       expect(onClose).toHaveBeenCalledTimes(1);
     });
@@ -110,8 +126,7 @@ describe("BottomSheet", () => {
 
   it("閉じるボタンからもonCloseを呼べる", () => {
     const { onClose } = setup(true);
-    const closers = screen.getAllByLabelText("閉じる");
-    fireEvent.press(closers[closers.length - 1]);
+    fireEvent.press(screen.getByLabelText("閉じる"));
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 

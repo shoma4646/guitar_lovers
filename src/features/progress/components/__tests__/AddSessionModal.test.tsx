@@ -24,9 +24,9 @@ describe("AddSessionModal", () => {
   it("背景と右上の「閉じる」のどちらを押しても onClose が呼ばれる", () => {
     const { onClose } = renderSheet();
 
-    const closeButtons = screen.getAllByRole("button", { name: "閉じる" });
-    expect(closeButtons).toHaveLength(2);
-    closeButtons.forEach((button) => fireEvent.press(button));
+    expect(screen.getAllByRole("button", { name: "閉じる" })).toHaveLength(1);
+    fireEvent.press(screen.getByRole("button", { name: "閉じる" }));
+    fireEvent.press(screen.getByTestId("bottom-sheet-backdrop", { includeHiddenElements: true }));
 
     expect(onClose).toHaveBeenCalledTimes(2);
   });
@@ -37,7 +37,7 @@ describe("AddSessionModal", () => {
     const { onClose } = renderSheet();
     fireEvent.changeText(screen.getByLabelText("メモ入力"), "Aメロのカッティング");
 
-    fireEvent.press(screen.getByTestId("bottom-sheet-backdrop"));
+    fireEvent.press(screen.getByTestId("bottom-sheet-backdrop", { includeHiddenElements: true }));
 
     expect(onClose).not.toHaveBeenCalled();
     expect(screen.getByLabelText("メモ入力").props.value).toBe("Aメロのカッティング");

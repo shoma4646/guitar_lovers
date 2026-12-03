@@ -115,7 +115,7 @@ describe("SavePhraseSheet", () => {
       fireEvent.changeText(screen.getByLabelText("フレーズ名入力"), "サビのソロ");
       fireEvent.changeText(screen.getByLabelText("目標BPM入力"), "140");
 
-      fireEvent.press(screen.getByTestId("bottom-sheet-backdrop"));
+      fireEvent.press(screen.getByTestId("bottom-sheet-backdrop", { includeHiddenElements: true }));
 
       expect(dismissSpy).toHaveBeenCalledTimes(1);
       expect(screen.getByLabelText("フレーズ名入力").props.value).toBe("サビのソロ");
