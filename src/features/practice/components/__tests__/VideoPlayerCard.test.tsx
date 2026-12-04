@@ -11,6 +11,7 @@ type MockWebViewProps = {
   onLoadStart?: (event: { nativeEvent: { url: string } }) => void;
   onMessage?: (event: { nativeEvent: { data: string; url: string } }) => void;
   onError?: () => void;
+  mediaCapturePermissionGrantType?: string;
 };
 const mockWebView: { props: MockWebViewProps | null; stopLoading: jest.Mock } = {
   props: null,
@@ -216,5 +217,13 @@ describe("VideoPlayerCard の読み込み中の表示", () => {
     renderCard({ isLoading: false });
 
     expect(screen.queryByLabelText("動画を読み込み中")).toBeNull();
+  });
+});
+
+describe("VideoPlayerCard の端末機能の権限", () => {
+  it("プレイヤーのページからのマイク・カメラ要求を確認なしで拒否する", () => {
+    renderCard();
+
+    expect(mockWebView.props?.mediaCapturePermissionGrantType).toBe("deny");
   });
 });
