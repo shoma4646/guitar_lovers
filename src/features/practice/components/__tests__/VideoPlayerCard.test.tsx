@@ -1,5 +1,5 @@
 import { createRef } from "react";
-import { StyleSheet } from "react-native";
+import { Linking, StyleSheet } from "react-native";
 import { act, render, screen } from "@testing-library/react-native";
 import type WebView from "react-native-webview";
 import { YOUTUBE_EMBED_ORIGIN } from "@/features/practice/lib/youtubeHtml";
@@ -12,6 +12,10 @@ type MockWebViewProps = {
   onMessage?: (event: { nativeEvent: { data: string; url: string } }) => void;
   onError?: () => void;
   mediaCapturePermissionGrantType?: string;
+  source?: { html?: string; baseUrl?: string };
+  originWhitelist?: string[];
+  onShouldStartLoadWithRequest?: (req: { url: string; isTopFrame?: boolean }) => boolean;
+  onOpenWindow?: (event: { nativeEvent: { targetUrl: string } }) => void;
 };
 const mockWebView: { props: MockWebViewProps | null; stopLoading: jest.Mock } = {
   props: null,
@@ -225,5 +229,86 @@ describe("VideoPlayerCard の端末機能の権限", () => {
     renderCard();
 
     expect(mockWebView.props?.mediaCapturePermissionGrantType).toBe("deny");
+  });
+});
+
+describe("VideoPlayerCard の外部リンクの守りの配線", () => {
+  let openURL: jest.SpyInstance;
+
+  beforeEach(() => {
+    // jest-expo では Linking.openURL が元から jest.fn のため、spyOn は同じ関数を返し呼び出し記録が前のテストから残る
+    openURL = jest.spyOn(Linking, "openURL").mockClear().mockResolvedValue(true);
+    jest.spyOn(console, "warn").mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  function shouldStartLoad(url: string): boolean {
+    if (!mockWebView.props?.onShouldStartLoadWithRequest) {
+      throw new Error("WebViewにonShouldStartLoadWithRequestが渡されていない");
+    }
+    return mockWebView.props.onShouldStartLoadWithRequest({ url, isTopFrame: true });
+  }
+
+  function openWindow(targetUrl: string) {
+    if (!mockWebView.props?.onOpenWindow) throw new Error("WebViewにonOpenWindowが渡されていない");
+    const { onOpenWindow } = mockWebView.props;
+    act(() => onOpenWindow({ nativeEvent: { targetUrl } }));
+  }
+
+  it.each(["about:blank", `${YOUTUBE_EMBED_ORIGIN}/`])("プレイヤーHTMLの読み込み（%s）は枠の中で許可する", (url) => {
+    renderCard();
+
+    expect(shouldStartLoad(url)).toBe(true);
+    expect(openURL).not.toHaveBeenCalled();
+  });
+
+  it("YouTubeの動画ページへの遷移は枠の中では読み込まず、外部で1回だけ開く", () => {
+    renderCard();
+
+    expect(shouldStartLoad("https://www.youtube.com/watch?v=abc123def45")).toBe(false);
+    expect(openURL).toHaveBeenCalledTimes(1);
+    expect(openURL).toHaveBeenCalledWith("https://www.youtube.com/watch?v=abc123def45");
+  });
+
+  it("許可していないサイトへの遷移は枠の中でも外部でも開かない", () => {
+    renderCard();
+
+    expect(shouldStartLoad("https://example.com")).toBe(false);
+    expect(openURL).not.toHaveBeenCalled();
+  });
+
+  it("すべてのURLを遷移の判定に回す（許可リストを外れたURLはライブラリが判定を通さず外部アプリで開くため）", () => {
+    renderCard();
+
+    expect(mockWebView.props?.originWhitelist).toEqual(["*"]);
+  });
+
+  it("新しいウインドウで開くリンクは、許可リスト内のURLなら外部で開く", () => {
+    renderCard();
+
+    openWindow("https://www.youtube.com/watch?v=abc123def45");
+
+    expect(openURL).toHaveBeenCalledTimes(1);
+    expect(openURL).toHaveBeenCalledWith("https://www.youtube.com/watch?v=abc123def45");
+  });
+
+  it.each(["https://example.com", "tel:0120000000"])("新しいウインドウで開くリンクでも、%s は開かない", (url) => {
+    renderCard();
+
+    openWindow(url);
+
+    expect(openURL).not.toHaveBeenCalled();
+  });
+
+  it("プレイヤーHTMLを埋め込みのoriginを基準URLにして読み込む（無いとYouTubeが埋め込みを拒否するため）", () => {
+    renderCard();
+
+    expect(mockWebView.props?.source).toEqual({
+      html: expect.stringContaining("iframe_api"),
+      baseUrl: YOUTUBE_EMBED_ORIGIN,
+    });
   });
 });
