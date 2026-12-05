@@ -57,7 +57,7 @@
       "typedRoutes": true
     },
     "plugins": [
-      "expo-router",
+      ["expo-router", { "sitemap": false }],
       [
         "react-native-audio-api",
         {
