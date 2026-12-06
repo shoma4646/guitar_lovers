@@ -1,3 +1,4 @@
+import * as fc from "fast-check";
 import { createPitchSmoother } from "../smoothing";
 
 describe("createPitchSmoother", () => {
@@ -68,6 +69,38 @@ describe("createPitchSmoother", () => {
     expect(smoother.push(392, 1)).toBe(196);
     expect(smoother.push(391, 1)).toBe(196);
     expect(smoother.push(393, 1)).toBeNull();
+  });
+
+  it("直前の中央値からちょうど1オクターブ下へ飛んだ値も無効として直前値を保持する", () => {
+    const smoother = createPitchSmoother({ maxMisses: 3, windowSize: 3 });
+    smoother.push(147, 1);
+    smoother.push(147, 1);
+    expect(smoother.push(73.5, 1)).toBe(147);
+    expect(smoother.push(73.5, 1)).toBe(147);
+    expect(smoother.push(73.5, 1)).toBeNull();
+  });
+
+  it("有効と外れが交互に来る間（減衰中の弦）は無音に落とさない", () => {
+    const smoother = createPitchSmoother();
+    const results = Array.from({ length: 16 }, (_, i) => smoother.push(82.41, i % 2 === 0 ? 0.95 : 0.85));
+    expect(results).toEqual(Array(16).fill(82.41));
+  });
+
+  it("外れが maxMisses 回連続しない限り、最初の有効値の後は null を返さない", () => {
+    fc.assert(
+      fc.property(
+        fc.integer({ min: 1, max: 5 }),
+        fc.array(fc.tuple(fc.double({ min: 100, max: 190, noNaN: true }), fc.nat()), { minLength: 1, maxLength: 50 }),
+        (maxMisses, chunks) => {
+          const smoother = createPitchSmoother({ maxMisses });
+          return chunks.every(([hz, missSeed]) => {
+            if (smoother.push(hz, 1) === null) return false;
+            const misses = missSeed % maxMisses;
+            return Array.from({ length: misses }).every(() => smoother.push(0, 0) !== null);
+          });
+        },
+      ),
+    );
   });
 
   it("オクターブ以外の跳躍（別の弦へ移った）は通常どおり採用する", () => {
