@@ -22,6 +22,7 @@ import { PracticeTab } from "@/features/practice/components/PracticeTab";
 import { PresetsTab } from "@/features/practice/components/PresetsTab";
 import { FavoritesTab } from "@/features/practice/components/FavoritesTab";
 import { AddVideoSheet } from "@/features/practice/components/AddVideoSheet";
+import { PracticeTimerIndicator } from "@/features/practice/components/PracticeTimerIndicator";
 import { useLocalDay } from "@/shared/hooks/useLocalDay";
 import { localDayToDate } from "@/shared/lib/localDay";
 
@@ -99,6 +100,8 @@ export function PracticeScreen() {
                 />
               </View>
             </View>
+
+            <PracticeTimerIndicator onPress={openToolsSheet} />
 
             <SegmentedControl
               items={TABS.map(({ key, label }) => ({ value: key, label }))}

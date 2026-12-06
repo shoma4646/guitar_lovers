@@ -6,6 +6,8 @@ import type { PracticeSession } from "@/shared/types/models";
 
 /** これ未満の練習時間は記録前に確認する */
 const SHORT_SESSION_SECONDS = 30;
+/** これ以上の練習時間はタイマーの止め忘れを疑い、記録前に確認する */
+const LONG_SESSION_SECONDS = 3 * 60 * 60;
 
 type Params = {
   /** 練習タイマーの計測秒数 */
@@ -13,13 +15,16 @@ type Params = {
   videoId: string | null;
   /** 保存に成功したときに呼ぶ（タイマーのリセット等） */
   onSaved: () => void;
+  /** 長時間の確認で「記録しない」を選んだときに呼ぶ（タイマーのリセット等） */
+  onDiscard: () => void;
 };
 
 /**
  * 練習タイマーの計測時間を練習セッションとして記録する。
- * 0秒は記録せず案内し、保存中・30秒未満の確認中の再実行は無視する。保存失敗は外へ投げない
+ * 0秒は記録せず案内し、30秒未満と3時間以上は確認してから記録する。
+ * 保存中・確認中の再実行は無視する。保存失敗は外へ投げない
  */
-export function useSaveTimerSession({ seconds, videoId, onSaved }: Params) {
+export function useSaveTimerSession({ seconds, videoId, onSaved, onDiscard }: Params) {
   const { mutateAsync: saveSession } = useSavePracticeSession();
   const [isSaving, setIsSaving] = useState(false);
   const isBusyRef = useRef(false);
@@ -54,14 +59,27 @@ export function useSaveTimerSession({ seconds, videoId, onSaved }: Params) {
       duration: seconds,
       videoId: videoId ?? undefined,
     };
+    const release = () => {
+      isBusyRef.current = false;
+    };
     if (seconds < SHORT_SESSION_SECONDS) {
       isBusyRef.current = true;
       Alert.alert("確認", "練習時間が30秒未満です。記録しますか？", [
+        { text: "キャンセル", style: "cancel", onPress: release },
+        { text: "記録する", onPress: () => void commit(session) },
+      ]);
+      return;
+    }
+    if (seconds >= LONG_SESSION_SECONDS) {
+      isBusyRef.current = true;
+      Alert.alert("確認", "タイマーが3時間以上動いていました。記録しますか？", [
+        { text: "キャンセル", style: "cancel", onPress: release },
         {
-          text: "キャンセル",
-          style: "cancel",
+          text: "記録しない",
+          style: "destructive",
           onPress: () => {
-            isBusyRef.current = false;
+            release();
+            onDiscard();
           },
         },
         { text: "記録する", onPress: () => void commit(session) },
@@ -69,7 +87,7 @@ export function useSaveTimerSession({ seconds, videoId, onSaved }: Params) {
       return;
     }
     await commit(session);
-  }, [commit, seconds, videoId]);
+  }, [commit, onDiscard, seconds, videoId]);
 
   return { saveTimerSession, isSaving };
 }
