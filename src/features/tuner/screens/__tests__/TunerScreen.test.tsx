@@ -51,6 +51,7 @@ function detector(hz: number | null): PitchDetectorState {
     hz,
     inputLevelDb: -30,
     pausedByUser: false,
+    pausedForSilence: false,
     pause: jest.fn(),
     resume: jest.fn(),
   };
@@ -117,6 +118,26 @@ describe("TunerScreen の一時停止・エラーからの再開", () => {
 
     expect(mockDetector.resume).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole("button", { name: "もう一度試す" })).toBeNull();
+  });
+
+  it("無音で自動停止したときは、その理由をバッジに出して読み上げ、「再開する」で resume を呼ぶ", () => {
+    mockDetector = { ...detector(null), status: "idle", pausedByUser: true, pausedForSilence: true };
+    render(<TunerScreen />);
+
+    const badge = screen.getByText("しばらく音が無いので一時停止しました");
+    expect(badge.props.accessibilityLiveRegion).toBe("polite");
+    expect(screen.getByRole("button", { name: "一時停止中" })).toBeTruthy();
+
+    fireEvent.press(screen.getByRole("button", { name: "再開する" }));
+    expect(mockDetector.resume).toHaveBeenCalledTimes(1);
+  });
+
+  it("手動で一時停止したときは「一時停止中です」のまま", () => {
+    mockDetector = { ...detector(null), status: "idle", pausedByUser: true };
+    render(<TunerScreen />);
+
+    expect(screen.getByText("一時停止中です")).toBeTruthy();
+    expect(screen.queryByText("しばらく音が無いので一時停止しました")).toBeNull();
   });
 
   it("マイクエラーのときは「もう一度試す」ボタンを出し、押すと resume を呼ぶ", () => {

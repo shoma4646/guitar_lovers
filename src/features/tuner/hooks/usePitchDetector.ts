@@ -6,7 +6,8 @@
  *
  * チューナータブを開いている間だけ検出する設計とし、開始/停止ボタンは持たない。
  * タブのフォーカスとアプリのフォアグラウンド/バックグラウンドに連動して自動的に
- * start/stopし、ユーザーが明示的に一時停止した場合（pausedByUser）だけ自動再開を止める。
+ * start/stopし、一時停止した場合（pausedByUser）だけ自動再開を止める。
+ * 一時停止は手動のほか、無音が一定時間続いたときにも自動で行う（pausedForSilence）。
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -18,6 +19,7 @@ import { createPitchSmoother } from "@/features/tuner/lib/smoothing";
 import { computeRms, rmsToDbfs } from "@/features/tuner/lib/inputLevel";
 import { decimateByAverage, PITCH_DECIMATION_FACTOR } from "@/features/tuner/lib/decimate";
 import { hzDisplayDigits, inputLevelDisplayDigits } from "@/features/tuner/lib/displayDigits";
+import { shouldAutoPause } from "@/features/tuner/lib/silenceAutoPause";
 import { usePracticeStore } from "@/stores/practice";
 
 export type PitchDetectorStatus =
@@ -33,8 +35,10 @@ export interface PitchDetectorState {
   hz: number | null;
   /** 直近フレームのマイク入力レベル（dBFS）。停止中はnull。整数部が変わったときだけ更新される */
   inputLevelDb: number | null;
-  /** ユーザーが明示的に一時停止しているか（未開始とは区別する） */
+  /** 一時停止しているか（手動と無音による自動停止の両方。未開始とは区別する）。再開は resume からだけ行う */
   pausedByUser: boolean;
+  /** 今の一時停止が、無音が続いたことによる自動停止か */
+  pausedForSilence: boolean;
   /** マイク入力を一時停止する */
   pause: () => void;
   /** マイク入力を再開する（権限が無ければ確認ダイアログを出す） */
@@ -77,6 +81,7 @@ export function usePitchDetector(
   const [hz, setHz] = useState<number | null>(null);
   const [inputLevelDb, setInputLevelDb] = useState<number | null>(null);
   const [pausedByUser, setPausedByUser] = useState(false);
+  const [pausedForSilence, setPausedForSilence] = useState(false);
 
   const recorderRef = useRef<AudioRecorder | null>(null);
   // 権限確認のawait中に再度startが呼ばれてレコーダーが二重生成されないよう、同期的に占有する
@@ -95,6 +100,7 @@ export function usePitchDetector(
   // pause()/resume()と同時に更新する。effect側は再購読を避けるためstateでなくこちらを読む
   const pausedByUserRef = useRef(false);
   const isFocusedRef = useRef(false);
+  const lastSignalAtRef = useRef(0);
 
   /** 録音リソースを解放し、再度startできる状態に戻す */
   const releaseRecorder = useCallback(async () => {
@@ -122,6 +128,16 @@ export function usePitchDetector(
     setStatus("idle");
   }, [releaseRecorder]);
 
+  const pauseWithReason = useCallback(
+    (reason: "user" | "silence") => {
+      pausedByUserRef.current = true;
+      setPausedByUser(true);
+      setPausedForSilence(reason === "silence");
+      void stop();
+    },
+    [stop],
+  );
+
   /** 権限が granted である前提で録音を開始する */
   const start = useCallback(async () => {
     if (recorderRef.current || startingRef.current) return;
@@ -141,6 +157,7 @@ export function usePitchDetector(
 
       const recorder = new AudioRecorder();
       recorderRef.current = recorder;
+      lastSignalAtRef.current = Date.now();
       recorder.onError((error) => {
         console.error("[tuner] 録音エラー", error);
         void releaseRecorder().finally(() => setStatus("error"));
@@ -152,6 +169,8 @@ export function usePitchDetector(
           channelCount: 1,
         },
         (event) => {
+          // 一時停止の直後、録音の解放が終わるまでに届いたフレームは捨てる
+          if (pausedByUserRef.current) return;
           const pcm = event.buffer.getChannelData(0);
           const decimated = decimateByAverage(pcm, PITCH_DECIMATION_FACTOR);
           // 端末によって希望と異なる長さで届くため、実際の長さに合わせて検出器を作り直す
@@ -168,6 +187,12 @@ export function usePitchDetector(
           const smoothed = smootherRef.current.push(detectedHz, detectedClarity);
 
           const now = Date.now();
+          if (smoothed !== null) {
+            lastSignalAtRef.current = now;
+          } else if (shouldAutoPause(lastSignalAtRef.current, now)) {
+            pauseWithReason("silence");
+            return;
+          }
           if (now - lastUiUpdateRef.current < UI_UPDATE_INTERVAL_MS) return;
           lastUiUpdateRef.current = now;
           const hzKey = hzDisplayKeyRef.current(smoothed);
@@ -201,7 +226,7 @@ export function usePitchDetector(
     } finally {
       startingRef.current = false;
     }
-  }, [releaseRecorder]);
+  }, [pauseWithReason, releaseRecorder]);
 
   /** 権限を確認してから開始する。フォーカス復帰・フォアグラウンド復帰・再開ボタンの共通入口 */
   const requestAndStart = useCallback(async () => {
@@ -219,15 +244,12 @@ export function usePitchDetector(
     await start();
   }, [start]);
 
-  const pause = useCallback(() => {
-    pausedByUserRef.current = true;
-    setPausedByUser(true);
-    void stop();
-  }, [stop]);
+  const pause = useCallback(() => pauseWithReason("user"), [pauseWithReason]);
 
   const resume = useCallback(() => {
     pausedByUserRef.current = false;
     setPausedByUser(false);
+    setPausedForSilence(false);
     void requestAndStart();
   }, [requestAndStart]);
 
@@ -265,5 +287,5 @@ export function usePitchDetector(
     };
   }, [stop]);
 
-  return { status, hz, inputLevelDb, pausedByUser, pause, resume };
+  return { status, hz, inputLevelDb, pausedByUser, pausedForSilence, pause, resume };
 }

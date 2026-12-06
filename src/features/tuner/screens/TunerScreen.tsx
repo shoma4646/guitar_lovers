@@ -153,7 +153,7 @@ export function TunerScreen() {
     (detectedHz: number | null) => tunerDisplayKey(detectedHz, preset.notes),
     [preset],
   );
-  const { status, hz: detectedHz, inputLevelDb, pausedByUser, pause, resume } =
+  const { status, hz: detectedHz, inputLevelDb, pausedByUser, pausedForSilence, pause, resume } =
     usePitchDetector(hzDisplayKey);
   // 保存したプリセットを読み終えるまでは、既定のスタンダードで「締める/緩める」を出さない
   const hz = isPresetLoading ? null : detectedHz;
@@ -225,17 +225,19 @@ export function TunerScreen() {
         ? "近い弦が見つかりません"
         : "-- cents";
 
-  const badgeText = pausedByUser
-    ? "一時停止中です"
-    : status === "denied"
-      ? "マイクの利用が許可されていません"
-      : status === "error"
-        ? "マイクを開始できませんでした"
-        : status === "requesting"
-          ? "準備中です"
-          : focusedStringIndex !== null
-            ? describeTuning(currentState, `${STRING_NUMBERS[focusedStringIndex]}弦`)
-            : "弦を1本ずつ鳴らしてください";
+  const badgeText = pausedForSilence
+    ? "しばらく音が無いので一時停止しました"
+    : pausedByUser
+      ? "一時停止中です"
+      : status === "denied"
+        ? "マイクの利用が許可されていません"
+        : status === "error"
+          ? "マイクを開始できませんでした"
+          : status === "requesting"
+            ? "準備中です"
+            : focusedStringIndex !== null
+              ? describeTuning(currentState, `${STRING_NUMBERS[focusedStringIndex]}弦`)
+              : "弦を1本ずつ鳴らしてください";
 
   const badgeTone: BadgeTone = pausedByUser
     ? "idle"
