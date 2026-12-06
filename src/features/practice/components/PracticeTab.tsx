@@ -45,6 +45,7 @@ import { stepBpm } from "@/features/practice/lib/tempo";
 import { useMetronomeEngine } from "@/features/practice/hooks/useMetronomeEngine";
 import { useConfirmPhraseSwitch } from "@/features/practice/hooks/useConfirmPhraseSwitch";
 import { useSaveTimerSession } from "@/features/practice/hooks/useSaveTimerSession";
+import { usePracticeTimerSeconds } from "@/features/practice/hooks/usePracticeTimerSeconds";
 import { useCloseVideo } from "@/features/practice/hooks/useCloseVideo";
 import { useBookmarkUndo } from "@/features/practice/hooks/useBookmarkUndo";
 import { nextBookmarkLabel } from "@/features/practice/lib/bookmarkLabel";
@@ -95,8 +96,6 @@ type Props = {
 export function PracticeTab({ onOpenAddVideo }: Props) {
   const loadedVideoId = usePracticeStore((s) => s.loadedVideoId);
   const videoTitle = usePracticeStore((s) => s.videoTitle);
-  const elapsedSeconds = usePracticeStore((s) => s.elapsedSeconds);
-  const practiceStartTime = usePracticeStore((s) => s.practiceStartTime);
   const abLoop = usePracticeStore((s) => s.abLoop);
   const bookmarks = usePracticeStore((s) => s.bookmarks);
   const playbackRate = usePracticeStore((s) => s.playbackRate);
@@ -174,22 +173,7 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
     PRACTICE_KEEP_AWAKE_TAG,
   );
 
-  const [displaySeconds, setDisplaySeconds] = useState(0);
-  const isTimerRunning = practiceStartTime !== null;
-
-  useEffect(() => {
-    if (!isTimerRunning) {
-      setDisplaySeconds(elapsedSeconds);
-      return;
-    }
-    const timer = setInterval(() => {
-      const additional = Math.floor(
-        (Date.now() - (practiceStartTime ?? 0)) / 1000,
-      );
-      setDisplaySeconds(elapsedSeconds + additional);
-    }, 1000);
-    return () => clearInterval(timer);
-  }, [isTimerRunning, elapsedSeconds, practiceStartTime]);
+  const { seconds: displaySeconds, isRunning: isTimerRunning } = usePracticeTimerSeconds();
 
   // 再生位置の高頻度な値（onTimeUpdateは再生中200msごと）はここに集約する。
   // currentTimeRef=JS側の同期読み取り用、currentTimeShared=シークバー描画用で、
@@ -263,6 +247,7 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
     seconds: displaySeconds,
     videoId: loadedVideoId,
     onSaved: resetPracticeTimer,
+    onDiscard: resetPracticeTimer,
   });
 
   const { removedBookmark, removeBookmark, undoRemoveBookmark } = useBookmarkUndo();
