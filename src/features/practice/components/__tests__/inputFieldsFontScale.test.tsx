@@ -29,7 +29,15 @@ describe("大きな文字サイズで入力中の文字が切れない", () => {
   it.each(["フレーズ名入力", "現在BPM入力", "目標BPM入力"])(
     "フレーズとして保存の「%s」は高さを固定せず44pt以上で、拡大に上限がある",
     (label) => {
-      render(<SavePhraseSheet visible onClose={jest.fn()} defaultBpm={80} onSave={jest.fn()} />);
+      render(
+        <SavePhraseSheet
+          visible
+          onClose={jest.fn()}
+          defaultBpm={80}
+          range={{ pointA: 32, pointB: 45 }}
+          onSave={jest.fn()}
+        />,
+      );
 
       expectGrowsWithFontScale(label);
     },

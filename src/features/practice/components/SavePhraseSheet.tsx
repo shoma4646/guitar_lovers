@@ -6,13 +6,20 @@
  */
 
 import { useEffect, useRef, useState } from "react";
-import { Alert, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import { BottomSheet } from "@/shared/components/molecules/BottomSheet";
 import { Button } from "@/shared/components/atoms/Button";
 import { TextField } from "@/shared/components/atoms/TextField";
 import { colors } from "@/shared/theme";
-import { clampBpm } from "@/shared/constants/bpm";
-import { parsePhraseDraft, type SavePhraseInput } from "@/features/practice/lib/parsePhraseDraft";
+import { useAnnounceOnChange } from "@/shared/hooks/useAnnounceOnChange";
+import {
+  defaultPhraseDraft,
+  parsePhraseDraft,
+  type PhraseDraft,
+  type PhraseDraftField,
+  type SavePhraseInput,
+} from "@/features/practice/lib/parsePhraseDraft";
+import { formatDuration, formatSpokenDuration, shouldShowHours } from "@/features/practice/lib/formatters";
 
 export type { SavePhraseInput };
 
@@ -21,31 +28,39 @@ type Props = {
   onClose: () => void;
   /** シートを開いた時点のBPM初期値（メトロノームの現在BPM） */
   defaultBpm: number;
+  /** 保存する区間（秒）。A点・B点のどちらかが未設定ならnull */
+  range: { pointA: number; pointB: number } | null;
   /** 保存処理。失敗時はrejectする（失敗の通知は呼び出し側が行う） */
   onSave: (input: SavePhraseInput) => Promise<void>;
 };
 
-export function SavePhraseSheet({ visible, onClose, defaultBpm, onSave }: Props) {
+type FieldError = { field: PhraseDraftField; message: string };
+
+export function SavePhraseSheet({ visible, onClose, defaultBpm, range, onSave }: Props) {
   const [isSaving, setIsSaving] = useState(false);
   // 再描画でボタンが無効化される前の連打も弾くため、stateとは別に同期的なフラグを持つ
   const isSavingRef = useRef(false);
-  const [name, setName] = useState("");
-  const [currentBpm, setCurrentBpm] = useState(String(defaultBpm));
-  const [targetBpm, setTargetBpm] = useState(String(clampBpm(defaultBpm + 20)));
+  const [draft, setDraft] = useState<PhraseDraft>(() => defaultPhraseDraft(defaultBpm));
+  const [fieldError, setFieldError] = useState<FieldError | null>(null);
+  useAnnounceOnChange(visible && fieldError !== null ? fieldError.message : null);
 
   useEffect(() => {
     if (visible) {
-      setName("");
-      setCurrentBpm(String(defaultBpm));
-      setTargetBpm(String(clampBpm(defaultBpm + 20)));
+      setDraft(defaultPhraseDraft(defaultBpm));
+      setFieldError(null);
     }
   }, [visible, defaultBpm]);
 
+  const changeField = (field: PhraseDraftField) => (text: string) => {
+    setDraft((prev) => ({ ...prev, [field]: text }));
+    setFieldError(null);
+  };
+
   const handleSave = async () => {
     if (isSavingRef.current) return;
-    const parsed = parsePhraseDraft({ name, currentBpm, targetBpm });
+    const parsed = parsePhraseDraft(draft);
     if (!parsed.ok) {
-      Alert.alert("エラー", parsed.error);
+      setFieldError({ field: parsed.field, message: parsed.error });
       return;
     }
     isSavingRef.current = true;
@@ -60,42 +75,71 @@ export function SavePhraseSheet({ visible, onClose, defaultBpm, onSave }: Props)
     }
   };
 
+  const errorFor = (field: PhraseDraftField) =>
+    fieldError?.field === field ? (
+      <Text
+        testID={`save-phrase-error-${field}`}
+        accessibilityRole="alert"
+        style={{ fontSize: 12, color: colors.error }}
+      >
+        {fieldError.message}
+      </Text>
+    ) : null;
+
   return (
     <BottomSheet visible={visible} onClose={onClose} title="フレーズとして保存">
       <View style={{ gap: 12, paddingTop: 8, paddingBottom: 8 }}>
+        {range !== null && <RangeLabel pointA={range.pointA} pointB={range.pointB} />}
+
         <View style={{ gap: 4 }}>
           <Text style={{ fontSize: 12, fontWeight: "600", color: colors.onSurfaceVariant }}>名前</Text>
           <TextField
-            value={name}
-            onChangeText={setName}
+            value={draft.name}
+            onChangeText={changeField("name")}
             placeholder="例: 速弾きフレーズ1"
             accessibilityLabel="フレーズ名入力"
           />
+          {errorFor("name")}
         </View>
 
         <View style={{ flexDirection: "row", gap: 12 }}>
           <View style={{ flex: 1, gap: 4 }}>
             <Text style={{ fontSize: 12, fontWeight: "600", color: colors.onSurfaceVariant }}>現在BPM</Text>
             <TextField
-              value={currentBpm}
-              onChangeText={setCurrentBpm}
+              value={draft.currentBpm}
+              onChangeText={changeField("currentBpm")}
               keyboardType="number-pad"
               accessibilityLabel="現在BPM入力"
             />
+            {errorFor("currentBpm")}
           </View>
           <View style={{ flex: 1, gap: 4 }}>
             <Text style={{ fontSize: 12, fontWeight: "600", color: colors.onSurfaceVariant }}>目標BPM</Text>
             <TextField
-              value={targetBpm}
-              onChangeText={setTargetBpm}
+              value={draft.targetBpm}
+              onChangeText={changeField("targetBpm")}
               keyboardType="number-pad"
               accessibilityLabel="目標BPM入力"
             />
+            {errorFor("targetBpm")}
           </View>
         </View>
 
         <Button label="保存する" onPress={() => void handleSave()} disabled={isSaving} fullWidth />
       </View>
     </BottomSheet>
+  );
+}
+
+function RangeLabel({ pointA, pointB }: { pointA: number; pointB: number }) {
+  const withHours = shouldShowHours(pointA, pointB);
+  return (
+    <Text
+      testID="save-phrase-range"
+      accessibilityLabel={`区間 ${formatSpokenDuration(pointA)}から${formatSpokenDuration(pointB)}`}
+      style={{ fontSize: 13, color: colors.onSurfaceVariant, fontVariant: ["tabular-nums"] }}
+    >
+      区間 {formatDuration(pointA, { withHours })}〜{formatDuration(pointB, { withHours })}
+    </Text>
   );
 }

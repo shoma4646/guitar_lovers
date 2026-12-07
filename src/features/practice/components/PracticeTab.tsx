@@ -735,6 +735,11 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
         visible={showSavePhrase}
         onClose={() => setShowSavePhrase(false)}
         defaultBpm={metronomeBpm}
+        range={
+          abLoop.pointA !== null && abLoop.pointB !== null
+            ? { pointA: abLoop.pointA, pointB: abLoop.pointB }
+            : null
+        }
         onSave={handleSavePhrase}
       />
     </View>
