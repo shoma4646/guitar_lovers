@@ -13,13 +13,21 @@ describe("practiceSessionsSchema", () => {
         id: "a",
         date: "2026-04-27T12:00:00.000Z",
         duration: 100,
-        videoId: "vid",
-        videoTitle: "曲",
+        videoId: "abc123def45",
         notes: "メモ",
       },
     ];
     const result = practiceSessionsSchema.safeParse(data);
     expect(result.success).toBe(true);
+  });
+
+  it("動画IDがYouTubeの11文字でなければ失敗する", () => {
+    for (const videoId of ["vid", "dQw4w9WgX#t", ""]) {
+      const result = practiceSessionsSchema.safeParse([
+        { id: "a", date: "2026-04-27T12:00:00.000Z", duration: 10, videoId },
+      ]);
+      expect(result.success).toBe(false);
+    }
   });
 
   it("durationが負の値のときは失敗する", () => {

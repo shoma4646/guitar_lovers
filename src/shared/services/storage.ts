@@ -241,8 +241,10 @@ async function writeObject(key: string, value: unknown): Promise<void> {
  * 3: 練習セッションの日時もISO 8601に限定した
  * 4: 練習セッションの練習時間を正の数に限定した
  * 5: 保存データの動画IDをYouTubeの11文字に限定した
+ * 6: お気に入り・最近視聴した動画の日時をISO 8601に、練習セッションの動画IDをYouTubeの11文字に限定し、
+ *    練習セッションの使っていない項目（videoUrl・videoTitle）を除いた
  */
-export const SCHEMA_VERSION = 5;
+export const SCHEMA_VERSION = 6;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -393,6 +395,24 @@ async function migrateToV5(): Promise<void> {
   );
 }
 
+/**
+ * バージョン6への移行: お気に入り・最近視聴した動画の日時をISO 8601へ揃え、
+ * 練習セッションは形式に合わない動画IDと使っていない項目だけを消す（練習時間と練習日を残すため退避しない）
+ */
+async function migrateToV6(): Promise<void> {
+  await rewriteRawList(STORAGE_KEYS.FAVORITE_VIDEOS, (item) =>
+    isRecord(item) ? { ...item, addedAt: normalizeDateTime(item.addedAt) } : item
+  );
+  await rewriteRawList(STORAGE_KEYS.RECENT_VIDEOS, (item) =>
+    isRecord(item) ? { ...item, lastWatchedAt: normalizeDateTime(item.lastWatchedAt) } : item
+  );
+  await rewriteRawList(STORAGE_KEYS.PRACTICE_SESSIONS, (item) => {
+    if (!isRecord(item)) return item;
+    const { videoUrl: _videoUrl, videoTitle: _videoTitle, videoId, ...rest } = item;
+    return typeof videoId === "string" && isYouTubeVideoId(videoId) ? { ...rest, videoId } : rest;
+  });
+}
+
 /** スキーマバージョンを確認し、古ければ移行してバージョンを書く。失敗時は例外を伝播する */
 async function ensureMigratedUnlocked(): Promise<void> {
   const stored = await AsyncStorage.getItem(STORAGE_KEYS.SCHEMA_VERSION);
@@ -410,6 +430,9 @@ async function ensureMigratedUnlocked(): Promise<void> {
   }
   if (version < 5) {
     await migrateToV5();
+  }
+  if (version < 6) {
+    await migrateToV6();
   }
   await AsyncStorage.setItem(STORAGE_KEYS.SCHEMA_VERSION, String(SCHEMA_VERSION));
 }
