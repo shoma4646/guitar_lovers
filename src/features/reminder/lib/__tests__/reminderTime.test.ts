@@ -1,4 +1,5 @@
 import * as fc from "fast-check";
+import type { ReminderTime } from "@/shared/lib/schemas/reminderSettings";
 import {
   clampReminderTime,
   computeNextFireAt,
@@ -228,6 +229,147 @@ describe("computeNextFireAt", () => {
     expect(
       computeNextFireAt({ practiceDates, override: null, now: sepDate(16, 22, 30) }),
     ).toEqual(sepDate(17, 21));
+  });
+});
+
+describe("computeNextFireAt の境界", () => {
+  it("今日の送信時刻ちょうど（20:00:00.000）に開いたら明日にする", () => {
+    expect(
+      computeNextFireAt({ practiceDates: [], override: null, now: sepDate(16, 20) }),
+    ).toEqual(sepDate(17, 20));
+  });
+
+  it("今日の送信時刻の1ms前に開いたら今日にする", () => {
+    const justBefore = new Date(sepDate(16, 20).getTime() - 1);
+
+    expect(computeNextFireAt({ practiceDates: [], override: null, now: justBefore })).toEqual(
+      sepDate(16, 20),
+    );
+  });
+
+  it("未来日時の練習記録は送信時刻の傾向に含めない", () => {
+    const practiceDates = [sep(18, 8), sep(19, 8), sep(20, 8)];
+
+    expect(computeNextFireAt({ practiceDates, override: null, now })).toEqual(sepDate(16, 20));
+  });
+});
+
+describe("computeNextFireAt の性質", () => {
+  const DAY_MS = 24 * 60 * 60 * 1000;
+  const MINUTE_MS = 60 * 1000;
+  const FC_PARAMS = { seed: 462, numRuns: 1000 };
+
+  /** 夏時間の開始と終了を含む、2026年1月〜2027年4月の範囲の暦日 */
+  const dayArb = fc
+    .integer({ min: 0, max: 480 })
+    .map((offset) => new Date(2026, 0, 1 + offset));
+
+  /** 画面から指定できる手動時刻（07:00〜22:00の15分刻み） */
+  const overrideArb = fc.option(
+    fc.integer({ min: 7 * 4, max: 22 * 4 }).map((quarter) => ({
+      hour: Math.floor(quarter / 4),
+      minute: ((quarter % 4) * 15) as 0 | 15 | 30 | 45,
+    })),
+    { nil: null },
+  );
+
+  /**
+   * 現在日時。半分は手動時刻（無ければ既定の20:00）のちょうど〜前後2分に寄せ、「今日の送信時刻ちょうど・直後」の境界を何度も踏ませる。
+   * 残り半分はその日の任意の時刻（ミリ秒の端数あり）
+   */
+  const nowArb = (override: ReminderTime | null) => {
+    const anchor = override ?? { hour: 20, minute: 0 };
+    const nearFireTime = fc
+      .tuple(dayArb, fc.oneof(fc.constant(0), fc.integer({ min: -2 * MINUTE_MS, max: 2 * MINUTE_MS })))
+      .map(
+        ([day, offsetMs]) =>
+          new Date(
+            new Date(day.getFullYear(), day.getMonth(), day.getDate(), anchor.hour, anchor.minute).getTime() +
+              offsetMs,
+          ),
+      );
+    const anyTime = fc
+      .tuple(dayArb, fc.integer({ min: 0, max: DAY_MS - 1 }))
+      .map(([day, offsetMs]) => new Date(day.getTime() + offsetMs));
+    return fc.oneof(nearFireTime, anyTime);
+  };
+
+  /** 現在日時から過去40日以内の日時（ISO 8601） */
+  const pastDatesArb = (now: Date, maxLength: number) =>
+    fc
+      .array(fc.integer({ min: 0, max: 40 * DAY_MS }), { maxLength })
+      .map((offsets) => offsets.map((offset) => new Date(now.getTime() - offset).toISOString()));
+
+  /** 今日の0時から現在までの日時を、半分の確率で練習記録か活動のどちらかに1件足す */
+  const todayEntryArb = (now: Date) => {
+    const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    return fc.option(
+      fc.record({
+        kind: fc.constantFrom("practice" as const, "activity" as const),
+        date: fc.integer({ min: midnight, max: now.getTime() }).map((t) => new Date(t).toISOString()),
+      }),
+      { nil: null, freq: 2 },
+    );
+  };
+
+  const inputArb = overrideArb.chain((override) =>
+    nowArb(override).chain((now) =>
+      fc
+        .tuple(pastDatesArb(now, 20), pastDatesArb(now, 3), todayEntryArb(now))
+        .map(([practiceDates, activityDates, todayEntry]) => ({
+          now,
+          override,
+          practiceDates: todayEntry?.kind === "practice" ? [...practiceDates, todayEntry.date] : practiceDates,
+          activityDates: todayEntry?.kind === "activity" ? [...activityDates, todayEntry.date] : activityDates,
+        })),
+    ),
+  );
+
+  const sameLocalDay = (a: Date, b: Date) =>
+    a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+  const tomorrowOf = (now: Date) => new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+
+  it("次回日時は必ず現在より後になる", () => {
+    fc.assert(
+      fc.property(inputArb, (input) => {
+        expect(computeNextFireAt(input).getTime()).toBeGreaterThan(input.now.getTime());
+      }),
+      FC_PARAMS,
+    );
+  });
+
+  it("次回日時の暦日は今日か明日になる", () => {
+    fc.assert(
+      fc.property(inputArb, (input) => {
+        const next = computeNextFireAt(input);
+        expect(sameLocalDay(next, input.now) || sameLocalDay(next, tomorrowOf(input.now))).toBe(true);
+      }),
+      FC_PARAMS,
+    );
+  });
+
+  it("今日に練習記録か活動があれば明日になる", () => {
+    fc.assert(
+      fc.property(inputArb, (input) => {
+        const practicedToday = [...input.practiceDates, ...input.activityDates].some((date) =>
+          sameLocalDay(new Date(date), input.now),
+        );
+        fc.pre(practicedToday);
+        expect(sameLocalDay(computeNextFireAt(input), tomorrowOf(input.now))).toBe(true);
+      }),
+      FC_PARAMS,
+    );
+  });
+
+  it("手動時刻があれば、次回日時の時と分はその時刻になる", () => {
+    fc.assert(
+      fc.property(inputArb, (input) => {
+        fc.pre(input.override !== null);
+        const next = computeNextFireAt(input);
+        expect({ hour: next.getHours(), minute: next.getMinutes() }).toEqual(input.override);
+      }),
+      FC_PARAMS,
+    );
   });
 });
 
