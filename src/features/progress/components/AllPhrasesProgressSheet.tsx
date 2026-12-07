@@ -35,6 +35,13 @@ export function AllPhrasesProgressSheet({
   initialKind,
 }: Props) {
   const [kind, setKind] = useState<PhraseKind>(initialKind);
+  const [wasVisible, setWasVisible] = useState(visible);
+  // シートは閉じても描画され続けるため、開くたびに画面側の選択へ合わせ直す。
+  // useEffect だと開いた最初の1フレームに前回のタブが映るので、描画中に更新する
+  if (visible !== wasVisible) {
+    setWasVisible(visible);
+    if (visible) setKind(initialKind);
+  }
 
   const items: SegmentedItem<PhraseKind>[] = [
     { value: "active", label: "上達中", suffix: `${inProgress.length}` },
