@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react-native";
+import { fireEvent, render, screen } from "@testing-library/react-native";
 import { StyleSheet } from "react-native";
 import { countNestedVerticalScrolls, isInsideVerticalScroll } from "@/shared/testing/sheetScroll";
 import { AllPhrasesProgressSheet } from "../AllPhrasesProgressSheet";
@@ -28,5 +28,45 @@ describe("AllPhrasesProgressSheet の一覧の高さ", () => {
     expect(style.maxHeight).toBeUndefined();
     expect(style.flexShrink).toBe(1);
     expect(style.marginTop).toBe(12);
+  });
+});
+
+describe("AllPhrasesProgressSheet を開いたときのタブ", () => {
+  function sheet(visible: boolean, initialKind: "active" | "graduated") {
+    return (
+      <AllPhrasesProgressSheet
+        visible={visible}
+        onClose={jest.fn()}
+        inProgress={[]}
+        graduated={[]}
+        initialKind={initialKind}
+      />
+    );
+  }
+
+  function expectGraduatedSelected() {
+    expect(screen.getByRole("tab", { name: /卒業/ })).toBeSelected();
+    expect(screen.getByRole("tab", { name: /上達中/ })).not.toBeSelected();
+    expect(screen.getByText("卒業したフレーズはまだありません")).toBeTruthy();
+  }
+
+  it("閉じた状態で置かれた後、画面で「卒業」を選んでから開くと「卒業」の一覧で開く", () => {
+    const { rerender } = render(sheet(false, "active"));
+
+    rerender(sheet(true, "graduated"));
+
+    expectGraduatedSelected();
+  });
+
+  it("シートの中で「上達中」に切り替えて閉じても、画面が「卒業」のままなら次も「卒業」で開く", () => {
+    const { rerender } = render(sheet(false, "active"));
+    rerender(sheet(true, "graduated"));
+    fireEvent.press(screen.getByRole("tab", { name: /上達中/ }));
+    expect(screen.getByRole("tab", { name: /上達中/ })).toBeSelected();
+
+    rerender(sheet(false, "graduated"));
+    rerender(sheet(true, "graduated"));
+
+    expectGraduatedSelected();
   });
 });
