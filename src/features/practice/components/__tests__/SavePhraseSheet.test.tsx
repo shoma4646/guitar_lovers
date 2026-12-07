@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
-import { Alert, Keyboard } from "react-native";
+import { AccessibilityInfo, Alert, Keyboard } from "react-native";
 import { isInsideVerticalScroll } from "@/shared/testing/sheetScroll";
 import { SavePhraseSheet } from "../SavePhraseSheet";
 
@@ -8,8 +8,10 @@ jest.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
 
-function setup(onSave: jest.Mock) {
-  render(<SavePhraseSheet visible onClose={jest.fn()} defaultBpm={80} onSave={onSave} />);
+const RANGE = { pointA: 32, pointB: 45 };
+
+function setup(onSave: jest.Mock, defaultBpm = 80) {
+  render(<SavePhraseSheet visible onClose={jest.fn()} defaultBpm={defaultBpm} range={RANGE} onSave={onSave} />);
 }
 
 function pressSave() {
@@ -24,13 +26,16 @@ async function flushPromises() {
 
 describe("SavePhraseSheet", () => {
   let alertSpy: jest.SpyInstance;
+  let announceSpy: jest.SpyInstance;
 
   beforeEach(() => {
     alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+    announceSpy = jest.spyOn(AccessibilityInfo, "announceForAccessibility").mockImplementation(() => {});
   });
 
   afterEach(() => {
     alertSpy.mockRestore();
+    announceSpy.mockRestore();
   });
 
   it("名前が空でエラーになった後、名前を入れて押すとonSaveが1回呼ばれる", async () => {
@@ -38,7 +43,7 @@ describe("SavePhraseSheet", () => {
     setup(onSave);
 
     pressSave();
-    expect(alertSpy).toHaveBeenCalledWith("エラー", "フレーズの名前を入力してください");
+    expect(screen.getByText("フレーズの名前を入力してください")).toBeTruthy();
     expect(onSave).not.toHaveBeenCalled();
 
     fireEvent.changeText(screen.getByLabelText("フレーズ名入力"), "速弾き");
@@ -47,6 +52,105 @@ describe("SavePhraseSheet", () => {
 
     expect(onSave).toHaveBeenCalledTimes(1);
     expect(onSave).toHaveBeenCalledWith({ name: "速弾き", currentBpm: 80, targetBpm: 100 });
+  });
+
+  it("メトロノームが240のとき、名前だけ入れれば初期値のまま保存できる", async () => {
+    const onSave = jest.fn().mockResolvedValue(undefined);
+    setup(onSave, 240);
+
+    fireEvent.changeText(screen.getByLabelText("フレーズ名入力"), "速弾き");
+    pressSave();
+    await flushPromises();
+
+    expect(onSave).toHaveBeenCalledWith({ name: "速弾き", currentBpm: 239, targetBpm: 240 });
+  });
+
+  describe("入力の誤りは、該当する欄の下に文字で出して読み上げる", () => {
+    it.each([
+      {
+        case: "名前が空",
+        edits: { name: "", currentBpm: "80", targetBpm: "100" },
+        message: "フレーズの名前を入力してください",
+        testID: "save-phrase-error-name",
+      },
+      {
+        case: "現在BPMが範囲外",
+        edits: { name: "速弾き", currentBpm: "30", targetBpm: "100" },
+        message: "現在のBPMは40〜239の範囲で入力してください",
+        testID: "save-phrase-error-currentBpm",
+      },
+      {
+        case: "目標BPMが範囲外",
+        edits: { name: "速弾き", currentBpm: "80", targetBpm: "300" },
+        message: "目標BPMは40〜240の範囲で入力してください",
+        testID: "save-phrase-error-targetBpm",
+      },
+      {
+        case: "目標が現在以下",
+        edits: { name: "速弾き", currentBpm: "120", targetBpm: "110" },
+        message: "目標BPMは現在のBPMより大きい値にしてください",
+        testID: "save-phrase-error-targetBpm",
+      },
+    ])("$case", ({ edits, message, testID }) => {
+      const onSave = jest.fn();
+      setup(onSave);
+      fireEvent.changeText(screen.getByLabelText("フレーズ名入力"), edits.name);
+      fireEvent.changeText(screen.getByLabelText("現在BPM入力"), edits.currentBpm);
+      fireEvent.changeText(screen.getByLabelText("目標BPM入力"), edits.targetBpm);
+
+      pressSave();
+
+      expect(alertSpy).not.toHaveBeenCalled();
+      expect(onSave).not.toHaveBeenCalled();
+      const error = screen.getByTestId(testID);
+      expect(error).toHaveTextContent(message);
+      expect(error.props.accessibilityRole).toBe("alert");
+      expect(announceSpy).toHaveBeenCalledWith(message);
+    });
+
+    it("現在BPMに240を入れたときは、受け付ける範囲40〜239を示す", () => {
+      setup(jest.fn());
+      fireEvent.changeText(screen.getByLabelText("フレーズ名入力"), "速弾き");
+      fireEvent.changeText(screen.getByLabelText("現在BPM入力"), "240");
+
+      pressSave();
+
+      expect(screen.getByTestId("save-phrase-error-currentBpm")).toHaveTextContent(
+        "現在のBPMは40〜239の範囲で入力してください",
+      );
+    });
+
+    it("入力を直すとエラーの文字は消える", () => {
+      setup(jest.fn());
+      pressSave();
+      expect(screen.getByTestId("save-phrase-error-name")).toBeTruthy();
+
+      fireEvent.changeText(screen.getByLabelText("フレーズ名入力"), "速弾き");
+
+      expect(screen.queryByTestId("save-phrase-error-name")).toBeNull();
+    });
+  });
+
+  it("保存する区間をA点・B点の時刻で表示する", () => {
+    setup(jest.fn());
+
+    const range = screen.getByTestId("save-phrase-range");
+    expect(range).toHaveTextContent(/0:32/);
+    expect(range).toHaveTextContent(/0:45/);
+  });
+
+  it("1時間を超える区間は時の桁を揃えて表示する", () => {
+    render(
+      <SavePhraseSheet
+        visible
+        onClose={jest.fn()}
+        defaultBpm={80}
+        range={{ pointA: 3590, pointB: 3605 }}
+        onSave={jest.fn()}
+      />,
+    );
+
+    expect(screen.getByTestId("save-phrase-range")).toHaveTextContent("区間 0:59:50〜1:00:05");
   });
 
   it("onSaveがrejectした後も、もう一度押すとonSaveが呼ばれる", async () => {
@@ -105,6 +209,7 @@ describe("SavePhraseSheet", () => {
           visible={visible}
           onClose={() => setVisible(false)}
           defaultBpm={80}
+          range={RANGE}
           onSave={jest.fn()}
         />
       );
