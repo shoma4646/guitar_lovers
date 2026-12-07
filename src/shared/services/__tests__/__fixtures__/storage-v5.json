@@ -146,6 +146,12 @@
       "id": "session-minimal",
       "date": "2026-10-22T12:00:00.000Z",
       "duration": 60
+    },
+    {
+      "id": "session-invalid-video-id",
+      "date": "2026-10-23T12:00:00.000Z",
+      "duration": 300,
+      "videoId": "abc"
     }
   ],
   "favoriteVideos": [
@@ -154,6 +160,12 @@
       "videoId": "dQw4w9WgXcQ",
       "title": "練習中の動画",
       "addedAt": "2026-10-01T09:00:00.000Z"
+    },
+    {
+      "id": "favorite-space-date",
+      "videoId": "abc123def45",
+      "title": "空白区切りの日時で追加",
+      "addedAt": "2026-01-01 10:00"
     }
   ],
   "recentVideos": [
@@ -166,6 +178,11 @@
       "videoId": "Zx_9-Ab3cDe",
       "title": "アーカイブした動画",
       "lastWatchedAt": "2026-08-25T00:00:00.000Z"
+    },
+    {
+      "videoId": "abc123def45",
+      "title": "時差付きの日時で視聴",
+      "lastWatchedAt": "2026-10-20T21:00:00+09:00"
     }
   ],
   "reminderSettings": {

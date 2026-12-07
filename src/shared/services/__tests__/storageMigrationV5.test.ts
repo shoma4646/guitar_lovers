@@ -1,6 +1,7 @@
 import mockAsyncStorage from "@react-native-async-storage/async-storage/jest/async-storage-mock";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
+  SCHEMA_VERSION,
   STORAGE_KEYS,
   getPhraseAttempts,
   getPracticePhrases,
@@ -83,10 +84,10 @@ describe("バージョン5への移行（動画IDが不正なフレーズ）", (
     expect((await getPhraseAttempts()).map((a) => a.id)).toEqual(["a-good"]);
   });
 
-  it("schema_versionが5になる", async () => {
+  it("schema_versionが今の版になる", async () => {
     await migrateIfNeeded();
 
-    expect(await AsyncStorage.getItem(STORAGE_KEYS.SCHEMA_VERSION)).toBe("5");
+    expect(await AsyncStorage.getItem(STORAGE_KEYS.SCHEMA_VERSION)).toBe(String(SCHEMA_VERSION));
   });
 
   it("不正なIDのフレーズが無ければ退避キーを作らない", async () => {
@@ -97,7 +98,7 @@ describe("バージョン5への移行（動画IDが不正なフレーズ）", (
 
     expect(await droppedKeysFor(STORAGE_KEYS.PRACTICE_PHRASES)).toHaveLength(0);
     expect(await droppedKeysFor(STORAGE_KEYS.PHRASE_ATTEMPTS)).toHaveLength(0);
-    expect(await AsyncStorage.getItem(STORAGE_KEYS.SCHEMA_VERSION)).toBe("5");
+    expect(await AsyncStorage.getItem(STORAGE_KEYS.SCHEMA_VERSION)).toBe(String(SCHEMA_VERSION));
   });
 
   it("フレーズの書き込みに失敗しても、再実行で練習結果を孤立させずに移行を完了する", async () => {
@@ -128,6 +129,6 @@ describe("バージョン5への移行（動画IDが不正なフレーズ）", (
       brokenAttempts[1],
       missingAttempt,
     ]);
-    expect(await AsyncStorage.getItem(STORAGE_KEYS.SCHEMA_VERSION)).toBe("5");
+    expect(await AsyncStorage.getItem(STORAGE_KEYS.SCHEMA_VERSION)).toBe(String(SCHEMA_VERSION));
   });
 });

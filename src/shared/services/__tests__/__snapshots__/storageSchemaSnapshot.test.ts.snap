@@ -1,14 +1,16 @@
 // Jest Snapshot v1, https://goo.gl/fbAQLP
 
-exports[`保存データの形式とスキーマバージョン 形式を変えたときはスキーマバージョンも上がっている: schema v5 1`] = `
+exports[`保存データの形式とスキーマバージョン 形式を変えたときはスキーマバージョンも上がっている: schema v6 1`] = `
 {
-  "SCHEMA_VERSION": 5,
+  "SCHEMA_VERSION": 6,
   "schemas": {
     "favoriteVideo": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false,
       "properties": {
         "addedAt": {
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
           "type": "string",
         },
         "id": {
@@ -197,12 +199,7 @@ exports[`保存データの形式とスキーマバージョン 形式を変え�
           "type": "string",
         },
         "videoId": {
-          "type": "string",
-        },
-        "videoTitle": {
-          "type": "string",
-        },
-        "videoUrl": {
+          "pattern": "^[A-Za-z0-9_-]{11}$",
           "type": "string",
         },
       },
@@ -218,6 +215,8 @@ exports[`保存データの形式とスキーマバージョン 形式を変え�
       "additionalProperties": false,
       "properties": {
         "lastWatchedAt": {
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
           "type": "string",
         },
         "title": {

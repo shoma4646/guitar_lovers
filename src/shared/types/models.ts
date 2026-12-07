@@ -7,6 +7,8 @@ import type { practiceSessionSchema } from "@/shared/lib/schemas/practiceSession
 import type { practicePhraseSchema } from "@/shared/lib/schemas/practicePhrase";
 import type { phraseAttemptSchema } from "@/shared/lib/schemas/phraseAttempt";
 import type { videoPresetSchema } from "@/shared/lib/schemas/videoPreset";
+import type { favoriteVideoSchema } from "@/shared/lib/schemas/favoriteVideo";
+import type { recentVideoSchema } from "@/shared/lib/schemas/recentVideo";
 
 /** 練習セッションの記録 */
 export type PracticeSession = z.infer<typeof practiceSessionSchema>;
@@ -46,26 +48,10 @@ export type VideoPreset = z.infer<typeof videoPresetSchema>;
 export type PresetCategory = VideoPreset["category"];
 
 /** お気に入り動画 */
-export interface FavoriteVideo {
-  /** 一意のID */
-  id: string;
-  /** YouTube動画ID */
-  videoId: string;
-  /** 動画タイトル */
-  title: string;
-  /** 追加日時（ISO 8601形式） */
-  addedAt: string;
-}
+export type FavoriteVideo = z.infer<typeof favoriteVideoSchema>;
 
 /** 最近視聴した動画 */
-export interface RecentVideo {
-  /** YouTube動画ID */
-  videoId: string;
-  /** 動画タイトル */
-  title: string;
-  /** 最終視聴日時（ISO 8601形式） */
-  lastWatchedAt: string;
-}
+export type RecentVideo = z.infer<typeof recentVideoSchema>;
 
 /** 練習統計 */
 export interface PracticeStats {
