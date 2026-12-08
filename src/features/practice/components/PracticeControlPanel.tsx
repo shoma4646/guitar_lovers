@@ -28,7 +28,8 @@ type Props = {
   /** プレイヤーの準備ができたか。準備前は再生位置を使う操作（シーク・A/B点・ブックマーク・保存）を無効にする */
   isPlayerReady: boolean;
   currentTimeShared: SharedValue<number>;
-  duration: number;
+  /** 動画の総時間（秒）。分からない間はnullで、シークバーを操作できない */
+  duration: number | null;
   onToggleLoop: () => void;
   onClearLoop: () => void;
   /** 練習中フレーズの区間のままか。そのままの間は解除ボタンを出さない（誤タップで区間を失わないため） */
@@ -84,7 +85,7 @@ export function PracticeControlPanel({
   onToggleMetronome,
   phraseProgress,
 }: Props) {
-  const pointsWithHours = shouldShowHours(duration, abLoop.pointA ?? 0, abLoop.pointB ?? 0);
+  const pointsWithHours = shouldShowHours(duration ?? 0, abLoop.pointA ?? 0, abLoop.pointB ?? 0);
   const canSavePhrase = isPlayerReady && isValidLoopRange(abLoop);
   const showSavePhraseLabel = hasNoPhrases && isValidLoopRange(abLoop);
   const canToggleLoop = isValidLoopRange(abLoop);
@@ -112,12 +113,12 @@ export function PracticeControlPanel({
 
       <PracticeSeekBar
         currentTimeShared={currentTimeShared}
-        duration={duration}
+        duration={duration ?? 0}
         abLoop={abLoop}
         onScrubStart={onScrubStart}
         onScrubEnd={onScrubEnd}
         onScrubCancel={onScrubCancel}
-        disabled={!isPlayerReady}
+        disabled={!isPlayerReady || duration === null}
       />
 
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>

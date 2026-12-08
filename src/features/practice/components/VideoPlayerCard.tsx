@@ -29,7 +29,10 @@ type Props = {
   /** プレイヤーの準備ができるまで。枠に読み込み中の表示を重ねる */
   isLoading: boolean;
   onTimeUpdate: (time: number) => void;
-  onDurationReady: (duration: number) => void;
+  /** プレイヤーの準備完了。長さがまだ分からなければnull */
+  onPlayerReady: (duration: number | null) => void;
+  /** 準備完了時に分からなかった長さが、後から分かったとき */
+  onDurationKnown: (duration: number) => void;
   /** YouTube IFrame APIのエラーコード、またはWebView自体の読み込み失敗時は-1を渡す */
   onPlayerError: (code: number) => void;
   /** プレイヤー枠がプレイヤーHTML以外のページへ置き換わり始めたとき。読み込みは止めてあり、呼び出し側でプレイヤーを作り直す */
@@ -53,7 +56,8 @@ export const VideoPlayerCard = memo(
       initialRate = 1,
       isLoading,
       onTimeUpdate,
-      onDurationReady,
+      onPlayerReady,
+      onDurationKnown,
       onPlayerError,
       onUnexpectedNavigation,
     },
@@ -111,7 +115,9 @@ export const VideoPlayerCard = memo(
             if (message?.type === "time") {
               onTimeUpdate(message.currentTime);
             } else if (message?.type === "ready") {
-              onDurationReady(message.duration);
+              onPlayerReady(message.duration);
+            } else if (message?.type === "duration") {
+              onDurationKnown(message.duration);
             } else if (message?.type === "error") {
               onPlayerError(message.code);
             }

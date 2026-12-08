@@ -12,7 +12,7 @@ const LOOP_CHECK_INTERVAL_MS = 50;
 /**
  * WebViewに表示するYouTube IFrame APIラッパーHTMLを生成する。
  * マイク・カメラ・位置情報のAPIはYouTubeのスクリプトを読み込む前にページから外す。
- * postMessageで再生中の再生位置・duration・コマンド受信を扱い、ABループのB点判定と
+ * postMessageで再生中の再生位置・duration（準備完了時に0なら、判明した時点で送り直す）・コマンド受信を扱い、ABループのB点判定と
  * A点への巻き戻しはアプリへの往復を待たずプレイヤー内で行う（区間は setLoop コマンドで受け取る）。
  * @param videoId - YouTube動画ID
  * @param startSeconds - 再生開始位置（秒）。フレーズ練習の再開時に、初回シークの
@@ -62,6 +62,7 @@ export function buildYouTubeHtml(
     var wantPlaying = true;
     var pendingSeek = null;
     var desiredRate = ${safeRate};
+    var durationPosted = false;
     var TIME_POST_INTERVAL_MS = ${TIME_POST_INTERVAL_MS};
     var LOOP_CHECK_INTERVAL_MS = ${LOOP_CHECK_INTERVAL_MS};
     var loop = { enabled: false, pointA: null, pointB: null };
@@ -80,6 +81,7 @@ export function buildYouTubeHtml(
       if (player && player.getCurrentTime) {
         post({ type: 'time', currentTime: player.getCurrentTime() });
       }
+      postDurationOnceKnown();
     }
     function checkLoop() {
       if (!player || !player.getCurrentTime) return;
@@ -95,6 +97,13 @@ export function buildYouTubeHtml(
     function stopPolling() {
       if (timeTimer !== null) { clearInterval(timeTimer); timeTimer = null; }
       if (loopTimer !== null) { clearInterval(loopTimer); loopTimer = null; }
+    }
+    function postDurationOnceKnown() {
+      if (durationPosted || !player || !player.getDuration) return;
+      var duration = player.getDuration();
+      if (!(duration > 0)) return;
+      durationPosted = true;
+      post({ type: 'duration', duration: duration });
     }
     function toPoint(value) {
       return typeof value === 'number' && isFinite(value) ? value : null;
@@ -122,9 +131,13 @@ export function buildYouTubeHtml(
               applyPendingSeek();
               e.target.playVideo();
             }
-            post({ type: 'ready', duration: e.target.getDuration() });
+            var duration = e.target.getDuration();
+            durationPosted = duration > 0;
+            post({ type: 'ready', duration: duration });
           },
           onStateChange: function(e) {
+            // getDurationはメタデータの読み込み（通常は再生開始直後）まで0を返し、readyは1回しか届かないため
+            postDurationOnceKnown();
             if (e.data === YT.PlayerState.PLAYING) {
               hasStarted = true;
               applyPendingSeek();

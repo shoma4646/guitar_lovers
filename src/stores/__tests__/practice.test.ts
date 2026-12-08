@@ -320,7 +320,7 @@ describe("startPracticeOnLoadedVideo", () => {
   function prepareLoadedVideo() {
     const store = usePracticeStore.getState();
     store.loadVideo("abc123def45", "テスト動画");
-    store.setDuration(120);
+    store.markPlayerReady(120);
     store.setABLoop({ pointA: 10, pointB: 20, enabled: true });
     store.addBookmark({ id: "b1", time: 15, label: "サビ前", createdAt: "2026-09-01T00:00:00.000Z" });
   }
@@ -360,7 +360,7 @@ describe("startPracticeOnLoadedVideo", () => {
   it("別のフレーズの練習中でも、新しいフレーズの回数0から始め、前の結果記録用IDを持ち越さない", () => {
     const store = usePracticeStore.getState();
     store.startPhrasePractice(makePhrase({ id: "old", videoId: "abc123def45" }), 85);
-    store.setDuration(120);
+    store.markPlayerReady(120);
     store.incrementCompletedReps();
     store.beginResultEntry("attempt-old");
 
@@ -524,7 +524,7 @@ describe("loadVideo のプレイヤー再利用", () => {
     const first = makePhrase({ id: "p1", startSec: 10, endSec: 20 });
     const second = makePhrase({ id: "p2", startSec: 30.9, endSec: 40, playbackRate: 0.75 });
     usePracticeStore.getState().startPhrasePractice(first, 85);
-    usePracticeStore.getState().setDuration(200);
+    usePracticeStore.getState().markPlayerReady(200);
     const before = usePracticeStore.getState();
 
     usePracticeStore.getState().startPhrasePractice(second, 90);
@@ -539,7 +539,7 @@ describe("loadVideo のプレイヤー再利用", () => {
     expect(after.activePhrasePractice?.phrase.id).toBe("p2");
   });
 
-  it("同じ動画でもプレイヤーの準備前（duration 0）なら作り直す", () => {
+  it("同じ動画でもプレイヤーの準備前なら作り直す", () => {
     usePracticeStore.getState().startPhrasePractice(makePhrase({ id: "p1" }), 85);
     const before = usePracticeStore.getState();
 
@@ -550,9 +550,9 @@ describe("loadVideo のプレイヤー再利用", () => {
     expect(after.videoRetargetNonce).toBe(before.videoRetargetNonce);
   });
 
-  it("別の動画なら準備済みでも作り直し、durationを0に戻す", () => {
+  it("別の動画なら準備済みでも作り直し、準備前・長さ不明に戻す", () => {
     usePracticeStore.getState().startPhrasePractice(makePhrase({ id: "p1" }), 85);
-    usePracticeStore.getState().setDuration(200);
+    usePracticeStore.getState().markPlayerReady(200);
     const before = usePracticeStore.getState();
 
     usePracticeStore.getState().startPhrasePractice(makePhrase({ id: "p2", videoId: "zyx987wvu65" }), 85);
@@ -560,12 +560,13 @@ describe("loadVideo のプレイヤー再利用", () => {
     const after = usePracticeStore.getState();
     expect(after.videoLoadNonce).toBe(before.videoLoadNonce + 1);
     expect(after.videoRetargetNonce).toBe(before.videoRetargetNonce);
-    expect(after.duration).toBe(0);
+    expect(after.playerReady).toBe(false);
+    expect(after.duration).toBeNull();
   });
 
   it("読み込みエラー中は同じ動画でも作り直す", () => {
     usePracticeStore.getState().startPhrasePractice(makePhrase({ id: "p1" }), 85);
-    usePracticeStore.getState().setDuration(200);
+    usePracticeStore.getState().markPlayerReady(200);
     usePracticeStore.getState().setPlayerError(150);
     const before = usePracticeStore.getState();
 
@@ -577,7 +578,7 @@ describe("loadVideo のプレイヤー再利用", () => {
 
   it("reloadVideo は準備済みでも従来どおり作り直す", () => {
     usePracticeStore.getState().startPhrasePractice(makePhrase({ id: "p1" }), 85);
-    usePracticeStore.getState().setDuration(200);
+    usePracticeStore.getState().markPlayerReady(200);
     const before = usePracticeStore.getState();
 
     usePracticeStore.getState().reloadVideo();
@@ -585,7 +586,43 @@ describe("loadVideo のプレイヤー再利用", () => {
     const after = usePracticeStore.getState();
     expect(after.videoLoadNonce).toBe(before.videoLoadNonce + 1);
     expect(after.videoRetargetNonce).toBe(before.videoRetargetNonce);
-    expect(after.duration).toBe(0);
+    expect(after.playerReady).toBe(false);
+    expect(after.duration).toBeNull();
+  });
+});
+
+describe("プレイヤーの準備と動画の長さ", () => {
+  it("長さ不明（null）の準備完了でも準備済みになり、同じ動画への切り替えでプレイヤーを作り直さない", () => {
+    usePracticeStore.getState().startPhrasePractice(makePhrase({ id: "p1" }), 85);
+    usePracticeStore.getState().markPlayerReady(null);
+    const before = usePracticeStore.getState();
+
+    usePracticeStore.getState().startPhrasePractice(makePhrase({ id: "p2" }), 85);
+
+    const after = usePracticeStore.getState();
+    expect(before.playerReady).toBe(true);
+    expect(before.duration).toBeNull();
+    expect(after.videoLoadNonce).toBe(before.videoLoadNonce);
+    expect(after.videoRetargetNonce).toBe(before.videoRetargetNonce + 1);
+    expect(after.playerReady).toBe(true);
+  });
+
+  it("後から届いた長さを記録し、長さ不明の準備完了が後に届いても消さない", () => {
+    usePracticeStore.getState().loadVideo("abc123def45");
+    usePracticeStore.getState().setDuration(240);
+
+    usePracticeStore.getState().markPlayerReady(null);
+
+    expect(usePracticeStore.getState()).toMatchObject({ playerReady: true, duration: 240 });
+  });
+
+  it("resetPlayerReady で準備前・長さ不明に戻る", () => {
+    usePracticeStore.getState().loadVideo("abc123def45");
+    usePracticeStore.getState().markPlayerReady(240);
+
+    usePracticeStore.getState().resetPlayerReady();
+
+    expect(usePracticeStore.getState()).toMatchObject({ playerReady: false, duration: null });
   });
 });
 

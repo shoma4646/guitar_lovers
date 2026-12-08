@@ -132,7 +132,7 @@ describe("PracticeTab の練習中の高さ予算（標準の文字サイズ）"
   it("高さ852で準備済みの動画のまま練習を始めて終えても、動画プレイヤーは作り直されない", () => {
     act(() => {
       usePracticeStore.getState().loadVideo(PHRASE.videoId, PHRASE.videoTitle);
-      usePracticeStore.getState().setDuration(120);
+      usePracticeStore.getState().markPlayerReady(120);
     });
     render(<PracticeTab onOpenAddVideo={jest.fn()} />);
     expect(mockPlayerMountCount).toBe(1);

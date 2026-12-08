@@ -88,7 +88,7 @@ function prepareLoopOnLoadedVideo() {
   act(() => {
     const store = usePracticeStore.getState();
     store.loadVideo(PHRASE.videoId, PHRASE.videoTitle);
-    store.setDuration(120);
+    store.markPlayerReady(120);
     store.setABLoop({ pointA: 30, pointB: 40, enabled: true });
     store.addBookmark({ id: "b1", time: 35, label: "目印", createdAt: "2026-09-01T00:00:00.000Z" });
   });
@@ -113,7 +113,7 @@ describe("PracticeTab でフレーズとして保存するデータ", () => {
     act(() => {
       const store = usePracticeStore.getState();
       store.loadVideo(PHRASE.videoId, videoTitle);
-      store.setDuration(120);
+      store.markPlayerReady(120);
       store.setPlaybackRate(0.75);
       store.setABLoop({ pointA: 30.4, pointB: 41.7, enabled: true });
     });
@@ -203,7 +203,7 @@ describe("PracticeTab で区間をフレーズとして保存した直後", () =
       act(() => {
         const store = usePracticeStore.getState();
         store.startPhrasePractice(PHRASE, 85);
-        store.setDuration(120);
+        store.markPlayerReady(120);
         store.incrementCompletedReps();
         store.setABLoop({ pointA: 30, pointB: 40, enabled: true });
       });

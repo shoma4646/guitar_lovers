@@ -75,19 +75,19 @@ jest.mock("@/shared/hooks/useKeepAwakeWhileFocused", () => ({
 }));
 const mockPlayer = {
   posted: [] as Record<string, unknown>[],
-  onDurationReady: null as ((duration: number) => void) | null,
+  onPlayerReady: null as ((duration: number) => void) | null,
 };
 jest.mock("../VideoPlayerCard", () => {
   const React = jest.requireActual<typeof import("react")>("react");
   return {
     VideoPlayerCard: React.forwardRef(function MockPlayer(
-      props: { onDurationReady: (duration: number) => void },
+      props: { onPlayerReady: (duration: number) => void },
       ref: React.Ref<unknown>,
     ) {
       React.useImperativeHandle(ref, () => ({
         postMessage: (data: string) => mockPlayer.posted.push(JSON.parse(data)),
       }));
-      mockPlayer.onDurationReady = props.onDurationReady;
+      mockPlayer.onPlayerReady = props.onPlayerReady;
       return null;
     }),
   };
@@ -120,7 +120,7 @@ beforeEach(() => {
   usePracticeStore.setState(initialState, true);
   mockPhrases = [PHRASE, SECOND];
   mockPlayer.posted = [];
-  mockPlayer.onDurationReady = null;
+  mockPlayer.onPlayerReady = null;
   mockSessionBar.onFinish = null;
   mockResultSheet.props = null;
   mockKeepAwake.active = null;
@@ -139,7 +139,7 @@ function startPracticeAndFinish({ metronomeEnabled }: { metronomeEnabled: boolea
   });
   render(<PracticeTab onOpenAddVideo={jest.fn()} />);
   act(() => {
-    mockPlayer.onDurationReady?.(200);
+    mockPlayer.onPlayerReady?.(200);
   });
   mockPlayer.posted = [];
   act(() => {

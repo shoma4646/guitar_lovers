@@ -99,9 +99,11 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
   const abLoop = usePracticeStore((s) => s.abLoop);
   const bookmarks = usePracticeStore((s) => s.bookmarks);
   const playbackRate = usePracticeStore((s) => s.playbackRate);
+  const markPlayerReady = usePracticeStore((s) => s.markPlayerReady);
   const setDuration = usePracticeStore((s) => s.setDuration);
+  const resetPlayerReady = usePracticeStore((s) => s.resetPlayerReady);
   const duration = usePracticeStore((s) => s.duration);
-  const isPlayerReady = duration > 0;
+  const isPlayerReady = usePracticeStore((s) => s.playerReady);
 
   const loadVideo = usePracticeStore((s) => s.loadVideo);
   const setABLoop = usePracticeStore((s) => s.setABLoop);
@@ -198,19 +200,19 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
   );
 
   const handlePlayerReady = useCallback(
-    (videoDuration: number) => {
-      setDuration(videoDuration);
+    (videoDuration: number | null) => {
+      markPlayerReady(videoDuration);
       resendLoopToPlayer();
       // HTMLへ焼き込む開始位置は秒単位に切り捨てられるため、準備ができた時点で正確なA点へ合わせる
       if (videoStartSeconds > 0) sendToPlayer({ action: "seek", time: videoStartSeconds });
       // 準備中にタブを離れた・裏に回ったときの一時停止が届いていない場合に備え、見えていなければ止め直す
       if (isPlayerHidden()) sendToPlayer({ action: "pause" });
     },
-    [setDuration, resendLoopToPlayer, videoStartSeconds, sendToPlayer, isPlayerHidden],
+    [markPlayerReady, resendLoopToPlayer, videoStartSeconds, sendToPlayer, isPlayerHidden],
   );
 
   // プレイヤーごと画面が外れたら準備済みでなくなるため、次のloadVideoで作り直させる
-  useEffect(() => () => setDuration(0), [setDuration]);
+  useEffect(() => () => resetPlayerReady(), [resetPlayerReady]);
 
   const initialRetargetNonceRef = useRef(videoRetargetNonce);
   useEffect(() => {
@@ -566,7 +568,7 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
       isSavingSession={isSavingSession}
       hasVideo={loadedVideoId !== null}
       bookmarks={bookmarks}
-      videoDuration={duration}
+      videoDuration={duration ?? 0}
       onAddBookmark={handleAddBookmark}
       onRemoveBookmark={removeBookmark}
       removedBookmark={removedBookmark}
@@ -660,7 +662,8 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
                 initialRate={videoInitialRate}
                 isLoading={!isPlayerReady}
                 onTimeUpdate={handleTimeUpdate}
-                onDurationReady={handlePlayerReady}
+                onPlayerReady={handlePlayerReady}
+                onDurationKnown={setDuration}
                 onPlayerError={setPlayerError}
                 onUnexpectedNavigation={reloadVideo}
               />

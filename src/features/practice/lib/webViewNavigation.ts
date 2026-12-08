@@ -134,11 +134,16 @@ export function handlePlayerNavigationRequest(req: { url: string; isTopFrame?: b
   return false;
 }
 
-/** プレイヤーHTMLから届くメッセージ */
+/** プレイヤーHTMLから届くメッセージ。ready の duration は長さがまだ分からなければ null */
 export type PlayerMessage =
   | { type: "time"; currentTime: number }
-  | { type: "ready"; duration: number }
+  | { type: "ready"; duration: number | null }
+  | { type: "duration"; duration: number }
   | { type: "error"; code: number };
+
+function isKnownDuration(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value) && value > 0;
+}
 
 /**
  * WebViewのメッセージを検証して取り出す
@@ -163,8 +168,11 @@ export function parsePlayerMessage(message: { data: string; url?: string }): Pla
   }
   if (record.type === "ready") {
     return Number.isFinite(record.duration)
-      ? { type: "ready", duration: record.duration as number }
+      ? { type: "ready", duration: isKnownDuration(record.duration) ? record.duration : null }
       : null;
+  }
+  if (record.type === "duration") {
+    return isKnownDuration(record.duration) ? { type: "duration", duration: record.duration } : null;
   }
   if (record.type === "error") {
     return { type: "error", code: Number.isFinite(record.code) ? (record.code as number) : -1 };

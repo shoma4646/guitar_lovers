@@ -24,12 +24,12 @@ const STEP_EPSILON = 1e-9;
 
 /**
  * ボタンを押した瞬間の再生位置から、A点・B点として保存する時刻を決める
- * 区間を狭めない向きに丸める（A点は0.1秒単位で切り捨て、B点は切り上げ）。B点は動画の長さを超えない（長さ未取得の0なら上限なし）
+ * 区間を狭めない向きに丸める（A点は0.1秒単位で切り捨て、B点は切り上げ）。B点は動画の長さを超えない（長さが分からなければ上限なし）
  * @param point - 設定する点
  * @param currentTime - 押した瞬間の再生位置（秒）
- * @param duration - 動画の総時間（秒）。未取得なら0
+ * @param duration - 動画の総時間（秒）。分からなければnull
  */
-export function resolvePointTime(point: "A" | "B", currentTime: number, duration: number): number {
+export function resolvePointTime(point: "A" | "B", currentTime: number, duration: number | null): number {
   const steps = currentTime / POINT_STEP_SEC;
   if (point === "A") {
     const a = Math.floor(steps + STEP_EPSILON) * POINT_STEP_SEC;
@@ -37,7 +37,7 @@ export function resolvePointTime(point: "A" | "B", currentTime: number, duration
   }
   const ceiled = Math.ceil(steps - STEP_EPSILON) * POINT_STEP_SEC;
   const b = ceiled < currentTime ? currentTime : ceiled;
-  return duration > 0 ? Math.min(b, Math.max(duration, currentTime)) : b;
+  return duration === null ? b : Math.min(b, Math.max(duration, currentTime));
 }
 
 /**

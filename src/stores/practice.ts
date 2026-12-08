@@ -39,8 +39,10 @@ interface PracticeState {
   loadedVideoId: string | null;
   /** 動画タイトル */
   videoTitle: string;
-  /** 動画の総時間（秒） */
-  duration: number;
+  /** 読み込み中の動画のプレイヤーが準備完了を知らせたか。命令を受け付けるのは準備後だけ */
+  playerReady: boolean;
+  /** 動画の総時間（秒）。準備前、または準備後でもまだ分からなければnull */
+  duration: number | null;
   /** 再生速度 */
   playbackRate: PlaybackRate;
   /**
@@ -149,7 +151,12 @@ interface PracticeState {
    * 弾き終えた回数と開始時刻は保つ。練習中のフレーズと別のフレーズを渡したときは何もしない
    */
   restorePhraseSettings: (phrase: PracticePhrase, goalBpm: number) => void;
+  /** プレイヤーの準備完了を記録する。長さが分からなければnullを渡し、分かっている長さは消さない */
+  markPlayerReady: (duration: number | null) => void;
+  /** 準備後に判明した動画の長さを記録する */
   setDuration: (duration: number) => void;
+  /** プレイヤーが画面から外れたとき、準備前の状態へ戻す */
+  resetPlayerReady: () => void;
   setPlaybackRate: (rate: PlaybackRate) => void;
   startPracticeTimer: () => void;
   stopPracticeTimer: () => void;
@@ -234,7 +241,8 @@ export const usePracticeStore = create<PracticeState>((set, get) => ({
   urlInput: "",
   loadedVideoId: null,
   videoTitle: "",
-  duration: 0,
+  playerReady: false,
+  duration: null,
   playbackRate: 1.0,
   videoStartSeconds: 0,
   videoInitialRate: 1.0,
@@ -265,13 +273,14 @@ export const usePracticeStore = create<PracticeState>((set, get) => ({
     const samePhrase =
       options?.phraseId !== undefined && current?.phrase.id === options.phraseId;
     set((state) => {
-      // 準備前のプレイヤーへ送った命令は無視されるため、作り直さないのは準備済み（durationが判明）のときだけ
+      // 準備前のプレイヤーへ送った命令は無視されるため、作り直さないのは準備済みのときだけ
       const reusePlayer =
-        state.loadedVideoId === id && state.duration > 0 && state.playerError === null;
+        state.loadedVideoId === id && state.playerReady && state.playerError === null;
       return {
         loadedVideoId: id,
         videoTitle: title,
-        duration: reusePlayer ? state.duration : 0,
+        playerReady: reusePlayer,
+        duration: reusePlayer ? state.duration : null,
         videoStartSeconds: options?.abLoop?.pointA ?? 0,
         videoInitialRate: nextPlaybackRate,
         playbackRate: nextPlaybackRate,
@@ -319,7 +328,8 @@ export const usePracticeStore = create<PracticeState>((set, get) => ({
     set({
       loadedVideoId: null,
       videoTitle: "",
-      duration: 0,
+      playerReady: false,
+      duration: null,
       videoStartSeconds: 0,
       videoInitialRate: 1.0,
       playbackRate: 1.0,
@@ -336,14 +346,18 @@ export const usePracticeStore = create<PracticeState>((set, get) => ({
       state.loadedVideoId === null
         ? {}
         : {
-            duration: 0,
+            playerReady: false,
+            duration: null,
             videoInitialRate: state.playbackRate,
             videoLoadNonce: state.videoLoadNonce + 1,
             playerError: null,
           }
     ),
 
+  markPlayerReady: (duration) =>
+    set((state) => ({ playerReady: true, duration: duration ?? state.duration })),
   setDuration: (duration) => set({ duration }),
+  resetPlayerReady: () => set({ playerReady: false, duration: null }),
   setPlaybackRate: (rate) => set({ playbackRate: rate }),
 
   startPracticeTimer: () =>
