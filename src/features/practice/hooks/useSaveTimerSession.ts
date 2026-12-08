@@ -2,12 +2,11 @@ import { useCallback, useRef, useState } from "react";
 import { Alert } from "react-native";
 import { randomUUID } from "expo-crypto";
 import { useSavePracticeSession } from "@/features/progress/api/useSavePracticeSession";
+import { LONG_SESSION_SECONDS } from "@/shared/constants/practiceSession";
 import type { PracticeSession } from "@/shared/types/models";
 
 /** これ未満の練習時間は記録前に確認する */
 const SHORT_SESSION_SECONDS = 30;
-/** これ以上の練習時間はタイマーの止め忘れを疑い、記録前に確認する */
-const LONG_SESSION_SECONDS = 3 * 60 * 60;
 
 type Params = {
   /** 練習タイマーの計測秒数 */
