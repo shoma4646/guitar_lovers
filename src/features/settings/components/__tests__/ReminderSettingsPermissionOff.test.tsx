@@ -9,11 +9,12 @@ const SAVE_TO_SCHEDULE_MESSAGE = "フレーズを保存すると予約されま�
 
 let mockPermission: ReminderPermission = { granted: true, canAskAgain: true, undetermined: false };
 let mockFireAt: Date | null = null;
+let mockEnabled = true;
 const mockRefetchPermission = jest.fn();
 const mockUpdateSettings = jest.fn();
 
 jest.mock("@/features/reminder/api/useReminderSettings", () => ({
-  useReminderSettings: () => ({ data: { enabled: true, timeOverride: null } }),
+  useReminderSettings: () => ({ data: { enabled: mockEnabled, timeOverride: null } }),
 }));
 jest.mock("@/features/reminder/api/useReminderPermission", () => ({
   useReminderPermission: () => ({ data: mockPermission, refetch: mockRefetchPermission }),
@@ -30,6 +31,7 @@ jest.mock("@/features/reminder/services/reminderScheduler", () => ({
 
 beforeEach(() => {
   mockFireAt = null;
+  mockEnabled = true;
   mockRefetchPermission.mockClear();
   mockUpdateSettings.mockClear();
   jest.mocked(ensureReminderPermission).mockReset();
@@ -56,6 +58,27 @@ describe("リマインドON・端末の設定で通知がオフ（もう一度�
     fireEvent.press(screen.getByRole("button", { name: "端末の設定を開く" }));
 
     expect(openSettings).toHaveBeenCalledTimes(1);
+    openSettings.mockRestore();
+  });
+});
+
+describe("リマインドOFF・端末の設定で通知がオフ（もう一度は聞けない）", () => {
+  beforeEach(() => {
+    mockEnabled = false;
+    mockPermission = { granted: false, canAskAgain: false, undetermined: false };
+  });
+
+  it("トグルをONにすると端末の設定アプリを開き、許可の依頼もONへの書き換えもしない", async () => {
+    const openSettings = jest.spyOn(Linking, "openSettings").mockResolvedValue(undefined);
+    render(<ReminderSettingsSection />);
+
+    await act(async () => {
+      fireEvent.press(screen.getByRole("switch", { name: "練習リマインド" }));
+    });
+
+    expect(openSettings).toHaveBeenCalledTimes(1);
+    expect(ensureReminderPermission).not.toHaveBeenCalled();
+    expect(mockUpdateSettings).not.toHaveBeenCalled();
     openSettings.mockRestore();
   });
 });

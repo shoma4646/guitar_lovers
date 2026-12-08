@@ -90,6 +90,21 @@ describe("useReminderPermissionPrompt", () => {
     expect(Alert.alert).toHaveBeenCalledTimes(1);
   });
 
+  it("OSで未決定のまま「通知を受け取る」を押し、OSのダイアログで拒否されたらOFFのまま依頼済みの記録だけ書く", async () => {
+    getPermissionsAsync.mockResolvedValue({ granted: false, canAskAgain: true, status: "undetermined" });
+    requestPermissionsAsync.mockResolvedValue({ granted: false, canAskAgain: false, status: "denied" });
+    const prompt = renderPrompt();
+    await act(() => prompt.current());
+
+    act(() => pressAlertButton("通知を受け取る"));
+
+    await waitFor(() => expect(mockedSyncReminder).toHaveBeenCalledTimes(1));
+    expect(requestPermissionsAsync).toHaveBeenCalledTimes(1);
+    const settings = await getReminderSettings();
+    expect(settings.enabled).toBe(false);
+    expect(settings.permissionPromptedAt).not.toBeNull();
+  });
+
   it.each([
     ["許可済み", { granted: true, canAskAgain: true, status: "granted" }],
     ["未依頼", { granted: false, canAskAgain: true, status: "undetermined" }],
