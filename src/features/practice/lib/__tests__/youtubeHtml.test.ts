@@ -61,6 +61,7 @@ const PLAYER_STATE = { ENDED: 0, PLAYING: 1, PAUSED: 2, BUFFERING: 3, CUED: 5 };
 
 type FakePlayer = {
   currentTime: number;
+  duration: number;
   getCurrentTime: () => number;
   getDuration: () => number;
   seekTo: jest.Mock;
@@ -82,6 +83,8 @@ type BootOptions = {
    */
   ready?: boolean;
   initialRate?: number;
+  /** 準備完了時点で getDuration が返す長さ（既定 120） */
+  duration?: number;
 };
 
 type PlayerScript = {
@@ -111,14 +114,15 @@ function createFakeNavigator(): Record<string, unknown> {
 }
 
 /** 生成HTMLの<script>を、YouTube IFrame APIとWebViewブリッジの偽物の上で実行する */
-function bootPlayerScript({ ready = true, initialRate = 1 }: BootOptions = {}) {
+function bootPlayerScript({ ready = true, initialRate = 1, duration = 120 }: BootOptions = {}) {
   const html = buildYouTubeHtml("abc123def45", 0, initialRate);
   const source = /<script>([\s\S]*)<\/script>/.exec(html)?.[1] ?? "";
   const posted: Record<string, unknown>[] = [];
   const player: FakePlayer = {
     currentTime: 0,
+    duration,
     getCurrentTime: () => player.currentTime,
-    getDuration: () => 120,
+    getDuration: () => player.duration,
     seekTo: jest.fn((time: number) => {
       player.currentTime = time;
     }),
@@ -538,6 +542,56 @@ describe("プレイヤーHTMLが準備完了前に受けた命令", () => {
     send(script, { action: "seek", time: 30 });
 
     expect(player.seekTo).toHaveBeenCalledWith(30, true);
+  });
+});
+
+describe("プレイヤーHTMLからアプリへの動画の長さの知らせ", () => {
+  beforeEach(() => {
+    jest.useFakeTimers();
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  function durationMessages(posted: Record<string, unknown>[]) {
+    return posted.filter((m) => m.type === "duration");
+  }
+
+  it("準備完了時に長さが0なら、再生が始まって長さが分かった時点で1回だけ送り直す", () => {
+    const { player, posted, fire, becomeReady } = bootPlayerScript({ ready: false, duration: 0 });
+    becomeReady();
+    expect(posted).toContainEqual({ type: "ready", duration: 0 });
+
+    fire().onStateChange({ data: PLAYER_STATE.BUFFERING });
+    expect(durationMessages(posted)).toEqual([]);
+
+    player.duration = 245;
+    fire().onStateChange({ data: PLAYER_STATE.PLAYING });
+    fire().onStateChange({ data: PLAYER_STATE.PAUSED });
+    fire().onStateChange({ data: PLAYER_STATE.PLAYING });
+
+    expect(durationMessages(posted)).toEqual([{ type: "duration", duration: 245 }]);
+  });
+
+  it("再生が始まった時点でも長さが0なら、再生中の位置の送信に合わせて分かり次第送る", () => {
+    const { player, posted, fire } = bootPlayerScript({ duration: 0 });
+    fire().onStateChange({ data: PLAYER_STATE.PLAYING });
+    jest.advanceTimersByTime(200);
+    expect(durationMessages(posted)).toEqual([]);
+
+    player.duration = 245;
+    jest.advanceTimersByTime(600);
+
+    expect(durationMessages(posted)).toEqual([{ type: "duration", duration: 245 }]);
+  });
+
+  it("準備完了時に長さが分かっていれば、送り直さない", () => {
+    const { posted, fire } = bootPlayerScript({ duration: 120 });
+
+    fire().onStateChange({ data: PLAYER_STATE.PLAYING });
+
+    expect(durationMessages(posted)).toEqual([]);
   });
 });
 

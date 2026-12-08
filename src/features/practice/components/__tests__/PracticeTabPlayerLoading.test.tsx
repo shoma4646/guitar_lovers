@@ -85,7 +85,13 @@ jest.mock("react-native-reanimated", () => {
     ReducedMotionConfig: () => null,
   };
 });
-jest.mock("../PracticeSeekBar", () => ({ PracticeSeekBar: () => null }));
+const mockSeekBar: { props: { duration: number; disabled?: boolean } | null } = { props: null };
+jest.mock("../PracticeSeekBar", () => ({
+  PracticeSeekBar: (props: { duration: number; disabled?: boolean }) => {
+    mockSeekBar.props = props;
+    return null;
+  },
+}));
 jest.mock("../MetronomeControls", () => ({ MetronomeControls: () => null }));
 jest.mock("../PracticeSessionBar", () => ({ PracticeSessionBar: () => null }));
 jest.mock("../PhraseResultSheet", () => ({ PhraseResultSheet: () => null }));
@@ -97,6 +103,7 @@ let announceSpy: jest.SpyInstance;
 beforeEach(() => {
   usePracticeStore.setState(initialState, true);
   mockWebView.props = null;
+  mockSeekBar.props = null;
   announceSpy = jest.spyOn(AccessibilityInfo, "announceForAccessibility").mockImplementation(() => {});
 });
 
@@ -189,5 +196,48 @@ describe("PracticeTab の動画の読み込み中", () => {
     fireEvent.press(screen.getByRole("button", { name: /^ブックマークを追加/ }));
 
     expect(usePracticeStore.getState().bookmarks.map((b) => b.time)).toEqual([30]);
+  });
+});
+
+describe("PracticeTab で長さ0の準備完了が届いたとき", () => {
+  function openVideoAndBecomeReadyWithoutDuration() {
+    act(() => usePracticeStore.getState().loadVideo("videoAAAAAA", "動画A"));
+    render(<PracticeTab onOpenAddVideo={jest.fn()} />);
+    playerSays({ type: "ready", duration: 0 });
+  }
+
+  it("「動画を読み込み中」が消え、A点・B点を押して設定できる", () => {
+    openVideoAndBecomeReadyWithoutDuration();
+    playerSays({ type: "time", currentTime: 12.34 });
+
+    expect(screen.queryByLabelText("動画を読み込み中")).toBeNull();
+    fireEvent.press(pointButton("A"));
+    playerSays({ type: "time", currentTime: 20.01 });
+    fireEvent.press(pointButton("B"));
+
+    expect(pointButton("A").props.accessibilityState).not.toMatchObject({ disabled: true });
+    expect(usePracticeStore.getState().abLoop).toMatchObject({ pointA: 12.3 });
+    expect(usePracticeStore.getState().abLoop.pointB).toBeCloseTo(20.1);
+  });
+
+  it("長さが分かるまではシークバーを操作できず、B点に上限をかけない", () => {
+    openVideoAndBecomeReadyWithoutDuration();
+    playerSays({ type: "time", currentTime: 59.97 });
+
+    fireEvent.press(pointButton("B"));
+
+    expect(mockSeekBar.props).toMatchObject({ disabled: true });
+    expect(usePracticeStore.getState().abLoop.pointB).toBeCloseTo(60.0);
+  });
+
+  it("長さが後から届くと、シークバーとB点の上限に反映される", () => {
+    openVideoAndBecomeReadyWithoutDuration();
+
+    playerSays({ type: "duration", duration: 59.98 });
+    playerSays({ type: "time", currentTime: 59.97 });
+    fireEvent.press(pointButton("B"));
+
+    expect(mockSeekBar.props).toMatchObject({ duration: 59.98, disabled: false });
+    expect(usePracticeStore.getState().abLoop.pointB).toBe(59.98);
   });
 });

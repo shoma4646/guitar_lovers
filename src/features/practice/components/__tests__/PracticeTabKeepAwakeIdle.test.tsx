@@ -77,18 +77,18 @@ jest.mock("@/features/practice/hooks/useMetronomeEngine", () => {
   };
 });
 const mockPlayer = {
-  onDurationReady: null as ((duration: number) => void) | null,
+  onPlayerReady: null as ((duration: number) => void) | null,
   onTimeUpdate: null as ((time: number) => void) | null,
 };
 jest.mock("../VideoPlayerCard", () => {
   const React = jest.requireActual<typeof import("react")>("react");
   return {
     VideoPlayerCard: React.forwardRef(function MockPlayer(
-      props: { onDurationReady: (duration: number) => void; onTimeUpdate: (time: number) => void },
+      props: { onPlayerReady: (duration: number) => void; onTimeUpdate: (time: number) => void },
       ref: React.Ref<unknown>,
     ) {
       React.useImperativeHandle(ref, () => ({ postMessage: () => {} }));
-      mockPlayer.onDurationReady = props.onDurationReady;
+      mockPlayer.onPlayerReady = props.onPlayerReady;
       mockPlayer.onTimeUpdate = props.onTimeUpdate;
       return null;
     }),
@@ -107,7 +107,7 @@ const initialState = usePracticeStore.getState();
 beforeEach(() => {
   jest.useFakeTimers();
   usePracticeStore.setState(initialState, true);
-  mockPlayer.onDurationReady = null;
+  mockPlayer.onPlayerReady = null;
   mockPlayer.onTimeUpdate = null;
   activate.mockClear();
   deactivate.mockClear();
@@ -123,7 +123,7 @@ function startPractice() {
   });
   render(<PracticeTab onOpenAddVideo={jest.fn()} />);
   act(() => {
-    mockPlayer.onDurationReady?.(200);
+    mockPlayer.onPlayerReady?.(200);
   });
   expect(activate).toHaveBeenCalledWith("practice");
   activate.mockClear();

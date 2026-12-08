@@ -66,14 +66,14 @@ jest.mock("@/shared/hooks/useKeepAwakeWhileFocused", () => ({ useKeepAwakeWhileF
 const mockPlayer = {
   mounts: 0,
   posted: [] as Record<string, unknown>[],
-  onDurationReady: null as ((duration: number) => void) | null,
+  onPlayerReady: null as ((duration: number) => void) | null,
   onUnexpectedNavigation: null as (() => void) | null,
 };
 jest.mock("../VideoPlayerCard", () => {
   const React = jest.requireActual<typeof import("react")>("react");
   return {
     VideoPlayerCard: React.forwardRef(function MockPlayer(
-      props: { onDurationReady: (duration: number) => void; onUnexpectedNavigation: () => void },
+      props: { onPlayerReady: (duration: number) => void; onUnexpectedNavigation: () => void },
       ref: React.Ref<unknown>,
     ) {
       React.useImperativeHandle(ref, () => ({
@@ -82,7 +82,7 @@ jest.mock("../VideoPlayerCard", () => {
       React.useEffect(() => {
         mockPlayer.mounts += 1;
       }, []);
-      mockPlayer.onDurationReady = props.onDurationReady;
+      mockPlayer.onPlayerReady = props.onPlayerReady;
       mockPlayer.onUnexpectedNavigation = props.onUnexpectedNavigation;
       return null;
     }),
@@ -111,7 +111,7 @@ beforeEach(() => {
   mockFocusEffect = null;
   mockPlayer.mounts = 0;
   mockPlayer.posted = [];
-  mockPlayer.onDurationReady = null;
+  mockPlayer.onPlayerReady = null;
   mockPlayer.onUnexpectedNavigation = null;
   setAppState("active");
   jest.spyOn(AppState, "addEventListener").mockImplementation(
@@ -142,7 +142,7 @@ function renderLoadingPlayer(): () => void {
 
 function deliverReady(): void {
   act(() => {
-    mockPlayer.onDurationReady?.(200);
+    mockPlayer.onPlayerReady?.(200);
   });
 }
 

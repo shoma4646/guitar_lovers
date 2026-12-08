@@ -60,14 +60,14 @@ jest.mock("@/shared/hooks/useKeepAwakeWhileFocused", () => ({ useKeepAwakeWhileF
 const mockPlayer = {
   mounts: 0,
   posted: [] as Record<string, unknown>[],
-  onDurationReady: null as ((duration: number) => void) | null,
+  onPlayerReady: null as ((duration: number) => void) | null,
   onUnexpectedNavigation: null as (() => void) | null,
 };
 jest.mock("../VideoPlayerCard", () => {
   const React = jest.requireActual<typeof import("react")>("react");
   return {
     VideoPlayerCard: React.forwardRef(function MockPlayer(
-      props: { onDurationReady: (duration: number) => void; onUnexpectedNavigation: () => void },
+      props: { onPlayerReady: (duration: number) => void; onUnexpectedNavigation: () => void },
       ref: React.Ref<unknown>,
     ) {
       React.useImperativeHandle(ref, () => ({
@@ -76,7 +76,7 @@ jest.mock("../VideoPlayerCard", () => {
       React.useEffect(() => {
         mockPlayer.mounts += 1;
       }, []);
-      mockPlayer.onDurationReady = props.onDurationReady;
+      mockPlayer.onPlayerReady = props.onPlayerReady;
       mockPlayer.onUnexpectedNavigation = props.onUnexpectedNavigation;
       return null;
     }),
@@ -96,7 +96,7 @@ beforeEach(() => {
   usePracticeStore.setState(initialState, true);
   mockPlayer.mounts = 0;
   mockPlayer.posted = [];
-  mockPlayer.onDurationReady = null;
+  mockPlayer.onPlayerReady = null;
   mockPlayer.onUnexpectedNavigation = null;
 });
 
@@ -106,7 +106,7 @@ function renderReadyPlayer(phrase: PracticePhrase) {
   });
   render(<PracticeTab onOpenAddVideo={jest.fn()} />);
   act(() => {
-    mockPlayer.onDurationReady?.(200);
+    mockPlayer.onPlayerReady?.(200);
   });
 }
 
@@ -153,12 +153,12 @@ describe("PracticeTab のプレイヤー再利用", () => {
     });
     const { unmount } = render(<PracticeTab onOpenAddVideo={jest.fn()} />);
     act(() => {
-      mockPlayer.onDurationReady?.(200);
+      mockPlayer.onPlayerReady?.(200);
     });
 
     unmount();
 
-    expect(usePracticeStore.getState().duration).toBe(0);
+    expect(usePracticeStore.getState()).toMatchObject({ playerReady: false, duration: null });
   });
 
   it("プレイヤー枠が別のページへ置き換わり始めたら、練習中のフレーズ・速度を保ったままプレイヤーを作り直す", () => {
@@ -177,7 +177,7 @@ describe("PracticeTab のプレイヤー再利用", () => {
     expect(usePracticeStore.getState().activePhrasePractice?.phrase.id).toBe("p1");
 
     act(() => {
-      mockPlayer.onDurationReady?.(200);
+      mockPlayer.onPlayerReady?.(200);
     });
 
     expect(mockPlayer.posted).toContainEqual({ action: "setLoop", enabled: true, pointA: 10, pointB: 20 });

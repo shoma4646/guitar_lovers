@@ -41,7 +41,8 @@ jest.mock("react-native/Libraries/Utilities/useWindowDimensions", () => ({
 
 function renderCard({ isLoading = false }: { isLoading?: boolean } = {}) {
   const onTimeUpdate = jest.fn();
-  const onDurationReady = jest.fn();
+  const onPlayerReady = jest.fn();
+  const onDurationKnown = jest.fn();
   const onPlayerError = jest.fn();
   const onUnexpectedNavigation = jest.fn();
   const ref = createRef<WebView>();
@@ -51,12 +52,13 @@ function renderCard({ isLoading = false }: { isLoading?: boolean } = {}) {
       videoId="abc123def45"
       isLoading={isLoading}
       onTimeUpdate={onTimeUpdate}
-      onDurationReady={onDurationReady}
+      onPlayerReady={onPlayerReady}
+      onDurationKnown={onDurationKnown}
       onPlayerError={onPlayerError}
       onUnexpectedNavigation={onUnexpectedNavigation}
     />,
   );
-  return { onTimeUpdate, onDurationReady, onPlayerError, onUnexpectedNavigation, ref };
+  return { onTimeUpdate, onPlayerReady, onDurationKnown, onPlayerError, onUnexpectedNavigation, ref };
 }
 
 function loadStart(url: string) {
@@ -150,54 +152,74 @@ describe("VideoPlayerCard の事後の遷移の守り", () => {
 
 describe("VideoPlayerCard のプレイヤーからの知らせの振り分け", () => {
   it("再生位置の知らせは、再生位置のコールバックだけにその値を渡す", () => {
-    const { onTimeUpdate, onDurationReady, onPlayerError } = renderCard();
+    const { onTimeUpdate, onPlayerReady, onPlayerError } = renderCard();
 
     receiveMessage({ type: "time", currentTime: 12.5 });
 
     expect(onTimeUpdate).toHaveBeenCalledTimes(1);
     expect(onTimeUpdate).toHaveBeenCalledWith(12.5);
-    expect(onDurationReady).not.toHaveBeenCalled();
+    expect(onPlayerReady).not.toHaveBeenCalled();
     expect(onPlayerError).not.toHaveBeenCalled();
   });
 
-  it("準備完了の知らせは、動画の長さのコールバックだけにその値を渡す", () => {
-    const { onTimeUpdate, onDurationReady, onPlayerError } = renderCard();
+  it("準備完了の知らせは、準備完了のコールバックだけに動画の長さを渡す", () => {
+    const { onTimeUpdate, onPlayerReady, onPlayerError } = renderCard();
 
     receiveMessage({ type: "ready", duration: 245 });
 
-    expect(onDurationReady).toHaveBeenCalledTimes(1);
-    expect(onDurationReady).toHaveBeenCalledWith(245);
+    expect(onPlayerReady).toHaveBeenCalledTimes(1);
+    expect(onPlayerReady).toHaveBeenCalledWith(245);
     expect(onTimeUpdate).not.toHaveBeenCalled();
     expect(onPlayerError).not.toHaveBeenCalled();
   });
 
+  it("長さ0の準備完了の知らせは、準備完了のコールバックへ長さ不明（null）として渡す", () => {
+    const { onPlayerReady, onDurationKnown } = renderCard();
+
+    receiveMessage({ type: "ready", duration: 0 });
+
+    expect(onPlayerReady).toHaveBeenCalledWith(null);
+    expect(onDurationKnown).not.toHaveBeenCalled();
+  });
+
+  it("後から届いた長さの知らせは、長さのコールバックだけにその値を渡す", () => {
+    const { onPlayerReady, onDurationKnown } = renderCard();
+
+    receiveMessage({ type: "duration", duration: 245 });
+
+    expect(onDurationKnown).toHaveBeenCalledWith(245);
+    expect(onPlayerReady).not.toHaveBeenCalled();
+  });
+
   it("エラーの知らせは、エラーのコールバックだけにそのコードを渡す", () => {
-    const { onTimeUpdate, onDurationReady, onPlayerError } = renderCard();
+    const { onTimeUpdate, onPlayerReady, onPlayerError } = renderCard();
 
     receiveMessage({ type: "error", code: 150 });
 
     expect(onPlayerError).toHaveBeenCalledTimes(1);
     expect(onPlayerError).toHaveBeenCalledWith(150);
     expect(onTimeUpdate).not.toHaveBeenCalled();
-    expect(onDurationReady).not.toHaveBeenCalled();
+    expect(onPlayerReady).not.toHaveBeenCalled();
   });
 
   it.each([
     { type: "time", currentTime: 12.5 },
     { type: "ready", duration: 245 },
+    { type: "duration", duration: 245 },
     { type: "error", code: 150 },
   ])("プレイヤーHTML以外のページ（m.youtube.com）から届いた知らせ（%o）は捨てる", (payload) => {
-    const { onTimeUpdate, onDurationReady, onPlayerError } = renderCard();
+    const { onTimeUpdate, onPlayerReady, onDurationKnown, onPlayerError } = renderCard();
 
     receiveMessage(payload, "https://m.youtube.com/watch?v=abc123def45");
 
     expect(onTimeUpdate).not.toHaveBeenCalled();
-    expect(onDurationReady).not.toHaveBeenCalled();
+    expect(onPlayerReady).not.toHaveBeenCalled();
+    expect(onDurationKnown).not.toHaveBeenCalled();
     expect(onPlayerError).not.toHaveBeenCalled();
   });
 
   it("WebView自体の読み込みに失敗したら、エラーコード-1を渡す", () => {
-    const { onTimeUpdate, onDurationReady, onPlayerError } = renderCard();
+    const { onTimeUpdate, onPlayerReady, onPlayerError } = renderCard();
     if (!mockWebView.props?.onError) throw new Error("WebViewにonErrorが渡されていない");
     const { onError } = mockWebView.props;
 
@@ -206,7 +228,7 @@ describe("VideoPlayerCard のプレイヤーからの知らせの振り分け", 
     expect(onPlayerError).toHaveBeenCalledTimes(1);
     expect(onPlayerError).toHaveBeenCalledWith(-1);
     expect(onTimeUpdate).not.toHaveBeenCalled();
-    expect(onDurationReady).not.toHaveBeenCalled();
+    expect(onPlayerReady).not.toHaveBeenCalled();
   });
 });
 

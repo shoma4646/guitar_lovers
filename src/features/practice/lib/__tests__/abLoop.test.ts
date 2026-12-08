@@ -76,9 +76,18 @@ describe("resolvePointTime", () => {
     expect(resolvePointTime("A", 0.3, 60)).toBeCloseTo(0.3);
   });
 
-  it("B点は動画の長さを超えず、長さ未取得（0）なら上限をかけない", () => {
+  it("B点は動画の長さを超えず、長さが分からない（null）なら上限をかけない", () => {
     expect(resolvePointTime("B", 59.97, 59.98)).toBe(59.98);
-    expect(resolvePointTime("B", 59.97, 0)).toBeCloseTo(60.0);
+    expect(resolvePointTime("B", 59.97, null)).toBeCloseTo(60.0);
+  });
+
+  it("長さが分からない間の任意の位置で、B点は押した位置以上・A点は押した位置以下になる", () => {
+    fc.assert(
+      fc.property(fc.double({ min: 0, max: 36000, noNaN: true }), (t) => {
+        expect(resolvePointTime("B", t, null)).toBeGreaterThanOrEqual(t);
+        expect(resolvePointTime("A", t, null)).toBeLessThanOrEqual(t);
+      }),
+    );
   });
 
   it("A=10.31、B=10.84 の順に設定しても A が消えず区間ができる", () => {

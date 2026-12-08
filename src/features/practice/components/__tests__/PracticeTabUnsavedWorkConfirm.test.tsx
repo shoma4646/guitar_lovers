@@ -98,7 +98,7 @@ function prepareUnsavedWork() {
   act(() => {
     const store = usePracticeStore.getState();
     store.loadVideo(PHRASE.videoId, PHRASE.videoTitle);
-    store.setDuration(300);
+    store.markPlayerReady(300);
     store.setABLoop({ pointA: 83, pointB: 101, enabled: true });
     store.addBookmark({ id: "b1", time: 85, createdAt: "2026-09-01T00:00:00.000Z" });
     store.addBookmark({ id: "b2", time: 95, createdAt: "2026-09-01T00:00:00.000Z" });
@@ -175,7 +175,7 @@ describe("PracticeTab: 保存していない区間・ブックマークがある
     act(() => {
       const store = usePracticeStore.getState();
       store.loadVideo(PHRASE.videoId, PHRASE.videoTitle);
-      store.setDuration(300);
+      store.markPlayerReady(300);
       store.setABLoop({ pointA: 83, pointB: 101, enabled: true });
     });
     render(<PracticeTab onOpenAddVideo={jest.fn()} />);

@@ -147,7 +147,7 @@ describe("同じ動画のまま切り替えたとき", () => {
   it("読み込み済みの同じ動画でフレーズを切り替えても、重複行は増えず記録し直さない", async () => {
     renderWithRecorder();
     usePracticeStore.getState().loadVideo(TARGET, "フレーズの動画");
-    usePracticeStore.getState().setDuration(180);
+    usePracticeStore.getState().markPlayerReady(180);
     await expectRecentHead(TARGET, 0);
     const before = await getRecentVideos();
 

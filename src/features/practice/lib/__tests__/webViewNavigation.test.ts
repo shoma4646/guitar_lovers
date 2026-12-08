@@ -417,6 +417,23 @@ describe("parsePlayerMessage", () => {
     });
   });
 
+  it("長さ0の準備完了は、準備完了・長さ不明（null）として取り出す", () => {
+    expect(parsePlayerMessage({ data: '{"type":"ready","duration":0}', url })).toEqual({
+      type: "ready",
+      duration: null,
+    });
+  });
+
+  it("後から届いた長さを取り出し、0以下・数値でない長さは無視する", () => {
+    expect(parsePlayerMessage({ data: '{"type":"duration","duration":245}', url })).toEqual({
+      type: "duration",
+      duration: 245,
+    });
+    expect(parsePlayerMessage({ data: '{"type":"duration","duration":0}', url })).toBeNull();
+    expect(parsePlayerMessage({ data: '{"type":"duration","duration":-1}', url })).toBeNull();
+    expect(parsePlayerMessage({ data: '{"type":"duration","duration":"245"}', url })).toBeNull();
+  });
+
   it("エラーコードが数値でなければ-1として扱う", () => {
     expect(parsePlayerMessage({ data: '{"type":"error"}', url })).toEqual({
       type: "error",

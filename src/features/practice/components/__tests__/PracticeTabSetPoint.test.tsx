@@ -51,18 +51,18 @@ jest.mock("@/features/practice/hooks/useMetronomeEngine", () => ({
 jest.mock("@/shared/hooks/useKeepAwakeWhileFocused", () => ({ useKeepAwakeWhileFocused: () => {} }));
 const mockPlayer = {
   onTimeUpdate: null as ((time: number) => void) | null,
-  onDurationReady: null as ((duration: number) => void) | null,
+  onPlayerReady: null as ((duration: number) => void) | null,
 };
 jest.mock("../VideoPlayerCard", () => {
   const React = jest.requireActual<typeof import("react")>("react");
   return {
     VideoPlayerCard: React.forwardRef(function MockPlayer(
-      props: { onTimeUpdate: (time: number) => void; onDurationReady: (duration: number) => void },
+      props: { onTimeUpdate: (time: number) => void; onPlayerReady: (duration: number) => void },
       ref: React.Ref<unknown>,
     ) {
       React.useImperativeHandle(ref, () => ({ postMessage: () => {} }));
       mockPlayer.onTimeUpdate = props.onTimeUpdate;
-      mockPlayer.onDurationReady = props.onDurationReady;
+      mockPlayer.onPlayerReady = props.onPlayerReady;
       return null;
     }),
   };
@@ -79,7 +79,7 @@ let announceSpy: jest.SpyInstance;
 beforeEach(() => {
   usePracticeStore.setState(initialState, true);
   mockPlayer.onTimeUpdate = null;
-  mockPlayer.onDurationReady = null;
+  mockPlayer.onPlayerReady = null;
   jest.mocked(Haptics.selectionAsync).mockClear();
   jest.mocked(Haptics.notificationAsync).mockClear();
   announceSpy = jest.spyOn(AccessibilityInfo, "announceForAccessibility").mockImplementation(() => {});
@@ -96,7 +96,7 @@ function renderLoadedVideo(abLoop: { pointA: number | null; pointB: number | nul
   });
   render(<PracticeTab onOpenAddVideo={jest.fn()} />);
   act(() => {
-    mockPlayer.onDurationReady?.(200);
+    mockPlayer.onPlayerReady?.(200);
   });
 }
 

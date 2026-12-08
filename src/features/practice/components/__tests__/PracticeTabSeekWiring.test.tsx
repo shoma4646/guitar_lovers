@@ -53,7 +53,7 @@ type MenuProps = { onSeekBookmark: (time: number) => void };
 
 const mockPlayer = {
   posted: [] as Record<string, unknown>[],
-  onDurationReady: null as ((duration: number) => void) | null,
+  onPlayerReady: null as ((duration: number) => void) | null,
 };
 const mockChildren = { panel: null as PanelProps | null, menu: null as MenuProps | null };
 
@@ -61,13 +61,13 @@ jest.mock("../VideoPlayerCard", () => {
   const React = jest.requireActual<typeof import("react")>("react");
   return {
     VideoPlayerCard: React.forwardRef(function MockPlayer(
-      props: { onDurationReady: (duration: number) => void },
+      props: { onPlayerReady: (duration: number) => void },
       ref: React.Ref<unknown>,
     ) {
       React.useImperativeHandle(ref, () => ({
         postMessage: (data: string) => mockPlayer.posted.push(JSON.parse(data)),
       }));
-      mockPlayer.onDurationReady = props.onDurationReady;
+      mockPlayer.onPlayerReady = props.onPlayerReady;
       return null;
     }),
   };
@@ -93,7 +93,7 @@ const initialState = usePracticeStore.getState();
 beforeEach(() => {
   usePracticeStore.setState(initialState, true);
   mockPlayer.posted = [];
-  mockPlayer.onDurationReady = null;
+  mockPlayer.onPlayerReady = null;
   mockChildren.panel = null;
   mockChildren.menu = null;
 });
@@ -106,7 +106,7 @@ function renderReadyVideo(abLoop: { pointA: number | null; pointB: number | null
   });
   render(<PracticeTab onOpenAddVideo={jest.fn()} />);
   act(() => {
-    mockPlayer.onDurationReady?.(200);
+    mockPlayer.onPlayerReady?.(200);
   });
   mockPlayer.posted = [];
   const panel = mockChildren.panel;
