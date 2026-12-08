@@ -1,4 +1,5 @@
-import { AccessibilityInfo, Alert, Keyboard } from "react-native";
+import { useState } from "react";
+import { AccessibilityInfo, Alert, Keyboard, Modal, type AlertButton } from "react-native";
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import { isInsideVerticalScroll } from "@/shared/testing/sheetScroll";
 import { AddSessionModal } from "../AddSessionModal";
@@ -124,6 +125,187 @@ describe("AddSessionModal", () => {
     expect(onSave).toHaveBeenCalledTimes(1);
     expect(screen.getByRole("button", { name: "記録する" })).toBeDisabled();
     await act(async () => finishSave());
+  });
+});
+
+describe("AddSessionModal の練習時間の検査", () => {
+  let alertSpy: jest.SpyInstance;
+
+  beforeEach(() => {
+    alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    alertSpy.mockRestore();
+  });
+
+  const lastAlertButton = (text: string): AlertButton | undefined =>
+    (alertSpy.mock.calls.at(-1)?.[2] as AlertButton[] | undefined)?.find((b) => b.text === text);
+
+  it.each([
+    ["1.5", "小数は入力できません。分単位の整数で入力してください"],
+    ["0.5", "小数は入力できません。分単位の整数で入力してください"],
+    ["30.5", "小数は入力できません。分単位の整数で入力してください"],
+    ["90分", "数字だけを入力してください（「分」などの単位は不要です）"],
+    ["1441", "1日（1440分）を超える練習時間は記録できません"],
+  ])("「%s」では保存せず、内容に合ったエラーを出して読み上げる", (input, message) => {
+    const announceSpy = jest.spyOn(AccessibilityInfo, "announceForAccessibility").mockImplementation(() => {});
+    const { onSave, onClose } = renderSheet();
+
+    fireEvent.changeText(screen.getByLabelText("練習時間入力"), input);
+    fireEvent.press(screen.getByRole("button", { name: "記録する" }));
+
+    expect(screen.getByRole("alert")).toHaveTextContent(message);
+    expect(announceSpy).toHaveBeenCalledWith(message);
+    expect(alertSpy).not.toHaveBeenCalled();
+    expect(onSave).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+    announceSpy.mockRestore();
+  });
+
+  it("全角数字は半角として保存する", async () => {
+    const { onSave } = renderSheet();
+
+    fireEvent.changeText(screen.getByLabelText("練習時間入力"), "１５");
+    await act(async () => {
+      fireEvent.press(screen.getByRole("button", { name: "記録する" }));
+    });
+
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ duration: 900 }));
+  });
+
+  it("179分は確認せずに保存する", async () => {
+    const { onSave } = renderSheet();
+
+    fireEvent.changeText(screen.getByLabelText("練習時間入力"), "179");
+    await act(async () => {
+      fireEvent.press(screen.getByRole("button", { name: "記録する" }));
+    });
+
+    expect(alertSpy).not.toHaveBeenCalledWith("確認", expect.anything(), expect.anything());
+    expect(onSave).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(["180", "900", "1440"])("「%s」では確認を出し、「キャンセル」なら保存せず入力を残す", (input) => {
+    const { onSave, onClose } = renderSheet();
+
+    fireEvent.changeText(screen.getByLabelText("練習時間入力"), input);
+    fireEvent.press(screen.getByRole("button", { name: "記録する" }));
+
+    expect(alertSpy).toHaveBeenCalledWith("確認", "練習時間が3時間以上です。記録しますか？", expect.any(Array));
+    act(() => lastAlertButton("キャンセル")?.onPress?.());
+
+    expect(onSave).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByLabelText("練習時間入力").props.value).toBe(input);
+  });
+
+  it("確認で「キャンセル」した後にもう一度押すと、改めて確認を出す", () => {
+    renderSheet();
+    fireEvent.changeText(screen.getByLabelText("練習時間入力"), "900");
+    fireEvent.press(screen.getByRole("button", { name: "記録する" }));
+    act(() => lastAlertButton("キャンセル")?.onPress?.());
+
+    fireEvent.press(screen.getByRole("button", { name: "記録する" }));
+
+    expect(alertSpy).toHaveBeenCalledTimes(2);
+  });
+
+  it("確認を出している間にもう一度押しても、確認は1回だけ", () => {
+    renderSheet();
+    fireEvent.changeText(screen.getByLabelText("練習時間入力"), "900");
+
+    fireEvent.press(screen.getByRole("button", { name: "記録する" }));
+    fireEvent.press(screen.getByRole("button", { name: "記録する" }));
+
+    expect(alertSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it("確認で「記録する」を選ぶと、その分数で保存する", async () => {
+    const { onSave, onClose } = renderSheet();
+    fireEvent.changeText(screen.getByLabelText("練習時間入力"), "200");
+    fireEvent.press(screen.getByRole("button", { name: "記録する" }));
+
+    await act(async () => lastAlertButton("記録する")?.onPress?.());
+
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ duration: 200 * 60 }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("AddSessionModal の保存完了の知らせ", () => {
+  let alertSpy: jest.SpyInstance;
+
+  beforeEach(() => {
+    alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    alertSpy.mockRestore();
+  });
+
+  function StatefulSheet({ onSave }: { onSave: (s: unknown) => Promise<void> }) {
+    const [visible, setVisible] = useState(true);
+    return <AddSessionModal visible={visible} onClose={() => setVisible(false)} onSave={onSave} />;
+  }
+
+  it("保存できたら、シートを閉じ終わってから「練習を記録しました（N分）」を1回だけ出す", async () => {
+    render(<StatefulSheet onSave={jest.fn(async () => undefined)} />);
+
+    fireEvent.changeText(screen.getByLabelText("練習時間入力"), "45");
+    await act(async () => {
+      fireEvent.press(screen.getByRole("button", { name: "記録する" }));
+    });
+    expect(alertSpy).not.toHaveBeenCalled();
+
+    act(() => screen.UNSAFE_getByType(Modal).props.onDismiss());
+    act(() => screen.UNSAFE_getByType(Modal).props.onDismiss());
+
+    expect(alertSpy).toHaveBeenCalledTimes(1);
+    expect(alertSpy).toHaveBeenCalledWith("記録完了", "練習を記録しました（45分）");
+  });
+
+  it("保存に失敗したら完了を知らせない", async () => {
+    const onSave = jest.fn(async () => Promise.reject(new Error("disk full")));
+    render(<StatefulSheet onSave={onSave} />);
+
+    fireEvent.changeText(screen.getByLabelText("練習時間入力"), "45");
+    await act(async () => {
+      fireEvent.press(screen.getByRole("button", { name: "記録する" }));
+    });
+    act(() => screen.UNSAFE_getByType(Modal).props.onDismiss?.());
+
+    expect(alertSpy).not.toHaveBeenCalled();
+  });
+
+  it("保存中にシートを閉じたら、保存が終わった時点で完了を1回だけ出し、次に開いて閉じても出さない", async () => {
+    let finishSave: () => void = () => {};
+    const onSave = jest.fn(() => new Promise<void>((resolve) => (finishSave = resolve)));
+    const { rerender } = render(<AddSessionModal visible onClose={jest.fn()} onSave={onSave} />);
+    fireEvent.changeText(screen.getByLabelText("練習時間入力"), "45");
+    fireEvent.press(screen.getByRole("button", { name: "記録する" }));
+
+    rerender(<AddSessionModal visible={false} onClose={jest.fn()} onSave={onSave} />);
+    act(() => screen.UNSAFE_getByType(Modal).props.onDismiss());
+    await act(async () => finishSave());
+
+    expect(alertSpy).toHaveBeenCalledTimes(1);
+    expect(alertSpy).toHaveBeenCalledWith("記録完了", "練習を記録しました（45分）");
+
+    rerender(<AddSessionModal visible onClose={jest.fn()} onSave={onSave} />);
+    rerender(<AddSessionModal visible={false} onClose={jest.fn()} onSave={onSave} />);
+    act(() => screen.UNSAFE_getByType(Modal).props.onDismiss());
+
+    expect(alertSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it("保存せずに閉じたときは完了を知らせない", () => {
+    render(<StatefulSheet onSave={jest.fn(async () => undefined)} />);
+
+    fireEvent.press(screen.getByRole("button", { name: "閉じる" }));
+    act(() => screen.UNSAFE_getByType(Modal).props.onDismiss());
+
+    expect(alertSpy).not.toHaveBeenCalled();
   });
 });
 
