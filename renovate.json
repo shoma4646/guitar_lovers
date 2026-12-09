@@ -1,6 +1,6 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["github>shoma4646/renovate-config"],
+  "extends": ["local>shoma4646/renovate-config"],
   "packageRules": [
     {
       "description": "Expo SDKが版を決めるパッケージは個別に上げず、SDK更新時に`npx expo install --fix`で揃える",
