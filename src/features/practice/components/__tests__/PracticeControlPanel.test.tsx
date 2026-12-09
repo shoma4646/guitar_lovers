@@ -158,15 +158,22 @@ describe("PracticeControlPanel のA/Bボタンの時刻表示", () => {
   it("1時間未満の動画では mm:ss で表示する", () => {
     renderPanel({ abLoop: VALID_LOOP, hasNoPhrases: false });
     expect(screen.getByText("A 00:10")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "A点、00:10へ移動" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "A点、10秒へ移動" })).toBeTruthy();
   });
 
-  it("1時間以上の動画では、1時間未満の点も時の桁付きで揃え、読み上げも同じ表記にする", () => {
+  it("1時間以上の動画では、1時間未満の点も時の桁付きで揃え、読み上げは「時間分秒」で渡す", () => {
     renderPanel({ abLoop: { pointA: 485, pointB: 4210, enabled: true }, hasNoPhrases: false, duration: 4500 });
     expect(screen.getByText("A 0:08:05")).toBeTruthy();
     expect(screen.getByText("B 1:10:10")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "A点、0:08:05へ移動" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "B点、1:10:10へ移動" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "A点、8分5秒へ移動" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "B点、1時間10分10秒へ移動" })).toBeTruthy();
+  });
+
+  it("A点が65秒なら読み上げ名は「A点、1分5秒へ移動」で、時刻と読まれる「:」を含まない", () => {
+    renderPanel({ abLoop: { pointA: 65, pointB: 80, enabled: true }, hasNoPhrases: false });
+    expect(screen.getByText("A 01:05")).toBeTruthy();
+    const button = screen.getByRole("button", { name: "A点、1分5秒へ移動" });
+    expect(button.props.accessibilityLabel).not.toContain(":");
   });
 
   it("動画の長さが未取得（0）でも、点が1時間以上なら時の桁付きで揃える", () => {

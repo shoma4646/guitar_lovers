@@ -21,7 +21,7 @@ import { usePracticePhrases } from "@/features/practice/api/usePracticePhrases";
 import { usePhraseAttempts } from "@/features/practice/api/usePhraseAttempts";
 import { useTodayMenu } from "@/features/practice/hooks/useTodayMenu";
 import { usePhraseLongPressActions } from "@/features/practice/hooks/usePhraseLongPressActions";
-import { formatDuration, shouldShowHours } from "@/features/practice/lib/formatters";
+import { formatDuration, formatSpokenDuration, shouldShowHours } from "@/features/practice/lib/formatters";
 import { MetronomeControls } from "./MetronomeControls";
 import { PhraseMenuRow, needsLeadingIcon } from "./PhraseMenuRow";
 import type { Bookmark, PracticePhrase } from "@/shared/types/models";
@@ -93,6 +93,7 @@ export function PracticeMenuSheet({
   const bookmarksWithHours = shouldShowHours(videoDuration, ...bookmarks.map((bm) => bm.time));
   const bookmarkTime = (time: number) => formatDuration(time, { withHours: bookmarksWithHours });
   const bookmarkName = (bm: Bookmark) => bm.label ?? bookmarkTime(bm.time);
+  const bookmarkSpokenName = (bm: Bookmark) => bm.label ?? formatSpokenDuration(bm.time);
   const status = readStatus(phrasesQuery, attemptsQuery);
 
   const menuItems = useTodayMenu({ enabled: visible });
@@ -134,6 +135,7 @@ export function PracticeMenuSheet({
               </Text>
               <Text
                 style={{ fontSize: 28, fontWeight: "800", color: colors.onSurface, fontVariant: ["tabular-nums"] }}
+                accessibilityLabel={`練習タイマー ${formatSpokenDuration(displaySeconds)}`}
               >
                 {formatDuration(displaySeconds)}
               </Text>
@@ -235,7 +237,7 @@ export function PracticeMenuSheet({
                           paddingHorizontal: 12,
                         }}
                         accessibilityRole="button"
-                        accessibilityLabel={`${bm.label ?? formatDuration(bm.time, { withHours: bookmarksWithHours })}、${formatDuration(bm.time, { withHours: bookmarksWithHours })}へ移動`}
+                        accessibilityLabel={`${bookmarkSpokenName(bm)}、${formatSpokenDuration(bm.time)}へ移動`}
                       >
                         <Icon name="bookmark" size={16} color={colors.primary} />
                         <Text style={{ flex: 1, fontSize: 14, color: colors.onSurface }} numberOfLines={1}>
@@ -248,7 +250,7 @@ export function PracticeMenuSheet({
                       <IconButton
                         name="close"
                         size={16}
-                        accessibilityLabel={`${bookmarkName(bm)}（${bookmarkTime(bm.time)}）を削除`}
+                        accessibilityLabel={`${bookmarkSpokenName(bm)}（${formatSpokenDuration(bm.time)}）を削除`}
                         onPress={() => onRemoveBookmark(bm.id)}
                       />
                     </View>

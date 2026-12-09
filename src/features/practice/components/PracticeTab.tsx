@@ -635,7 +635,13 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
                 </Text>
               )}
             </View>
-            <Text style={styles.headerTimer} maxFontSizeMultiplier={1.3}>{formatDuration(displaySeconds)}</Text>
+            <Text
+              style={styles.headerTimer}
+              maxFontSizeMultiplier={1.3}
+              accessibilityLabel={`練習タイマー ${formatSpokenDuration(displaySeconds)}`}
+            >
+              {formatDuration(displaySeconds)}
+            </Text>
             <IconButton name="tune" accessibilityLabel="チューナーを開く" onPress={() => router.push("/(tabs)/tuner")} />
             <IconButton name="settings" accessibilityLabel="設定を開く" onPress={() => router.push("/settings")} />
           </View>

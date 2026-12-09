@@ -166,6 +166,11 @@ describe("PhraseResultSheet の練習時間", () => {
     setup(jest.fn(), 2, true, 4500);
     expect(screen.getByText(/練習時間 1:15:00/)).toBeTruthy();
   });
+
+  it("読み上げ名は「練習時間 15分」で、表示は mm:ss のまま", () => {
+    setup(jest.fn(), 2, true, 900);
+    expect(screen.getByText(/練習時間 15:00/).props.accessibilityLabel).toBe("練習時間 15分");
+  });
 });
 
 describe("PhraseResultSheet の文字を大きくしたときの記録ボタン", () => {
