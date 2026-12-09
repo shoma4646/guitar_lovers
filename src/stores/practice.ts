@@ -88,8 +88,8 @@ interface PracticeState {
   // --- 練習時間 ---
   /** 練習タイマー開始時刻 */
   practiceStartTime: number | null;
-  /** 経過練習時間（秒） */
-  elapsedSeconds: number;
+  /** 停止済みの区間の経過練習時間の合計（ミリ秒）。秒への切り捨ては読み出し時に1回だけ行う */
+  elapsedMs: number;
 
   // --- ABループ ---
   abLoop: ABLoop;
@@ -234,6 +234,17 @@ function newActivePhrasePractice(phrase: PracticePhrase, goalBpm: number): Activ
 }
 
 /**
+ * 練習タイマーの経過秒（停止済みの合計と計測中の区間を足し、1秒未満を切り捨てる）を返す
+ */
+export function practiceTimerSeconds(
+  timer: Pick<PracticeState, "elapsedMs" | "practiceStartTime">,
+  now: number,
+): number {
+  const runningMs = timer.practiceStartTime === null ? 0 : now - timer.practiceStartTime;
+  return Math.floor((timer.elapsedMs + runningMs) / 1000);
+}
+
+/**
  * 練習画面グローバルストア
  */
 export const usePracticeStore = create<PracticeState>((set, get) => ({
@@ -253,7 +264,7 @@ export const usePracticeStore = create<PracticeState>((set, get) => ({
   pendingAttemptId: null,
   playerError: null,
   practiceStartTime: null,
-  elapsedSeconds: 0,
+  elapsedMs: 0,
   abLoop: { pointA: null, pointB: null, enabled: false },
   bookmarks: [],
   metronomeBpm: 120,
@@ -364,15 +375,14 @@ export const usePracticeStore = create<PracticeState>((set, get) => ({
     set({ practiceStartTime: Date.now() }),
 
   stopPracticeTimer: () => {
-    const { practiceStartTime, elapsedSeconds } = get();
+    const { practiceStartTime, elapsedMs } = get();
     if (practiceStartTime) {
-      const additional = Math.floor((Date.now() - practiceStartTime) / 1000);
-      set({ practiceStartTime: null, elapsedSeconds: elapsedSeconds + additional });
+      set({ practiceStartTime: null, elapsedMs: elapsedMs + (Date.now() - practiceStartTime) });
     }
   },
 
   resetPracticeTimer: () =>
-    set({ practiceStartTime: null, elapsedSeconds: 0 }),
+    set({ practiceStartTime: null, elapsedMs: 0 }),
 
   setABLoop: (loop) =>
     set((state) => ({ abLoop: { ...state.abLoop, ...loop } })),
