@@ -110,6 +110,19 @@ function alertButtons(title: string): AlertButton[] {
   return call[2] as AlertButton[];
 }
 
+describe("PracticeTab: ヘッダーの練習タイマーの読み上げ", () => {
+  it("経過時間に「練習タイマー」を付け、時刻と読まれないよう「分秒」で読み上げる", () => {
+    renderWithVideoAndOpenMenu();
+
+    fireEvent.press(screen.getByRole("button", { name: "タイマーを計測開始" }));
+    advanceSeconds(192);
+
+    const headerTimer = within(screen.getByTestId("practice-video-header")).getByText("03:12");
+    expect(headerTimer.props.accessibilityLabel).toBe("練習タイマー 3分12秒");
+    expect(headerTimer.props.accessibilityLabel).not.toContain(":");
+  });
+});
+
 describe("PracticeTab: 練習タイマーの一時停止・再開・記録", () => {
   it("一時停止で表示が止まり、再開すると続きから数え、記録すると合計秒が保存されて0に戻る", async () => {
     renderWithVideoAndOpenMenu();
@@ -164,10 +177,10 @@ describe("PracticeTab: ブックマーク", () => {
     act(() => mockOnTimeUpdate?.(83.7));
     fireEvent.press(screen.getByRole("button", { name: "ブックマークを追加" }));
 
-    expect(screen.getByRole("button", { name: "ブックマーク 1、01:23へ移動" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "ブックマーク 1、1分23秒へ移動" })).toBeTruthy();
     expect(usePracticeStore.getState().bookmarks.map((b) => b.time)).toEqual([83]);
 
-    fireEvent.press(screen.getByRole("button", { name: "ブックマーク 1、01:23へ移動" }));
+    fireEvent.press(screen.getByRole("button", { name: "ブックマーク 1、1分23秒へ移動" }));
 
     expect(mockPostMessage).toHaveBeenLastCalledWith(JSON.stringify({ action: "seek", time: 83 }));
   });
@@ -182,11 +195,11 @@ describe("PracticeTab: ブックマーク", () => {
 
     const seekLabels = () =>
       screen.getAllByRole("button", { name: /へ移動$/ }).map((el) => el.props.accessibilityLabel as string);
-    expect(seekLabels()).toEqual(["ブックマーク 2、00:30へ移動", "ブックマーク 1、01:23へ移動"]);
+    expect(seekLabels()).toEqual(["ブックマーク 2、30秒へ移動", "ブックマーク 1、1分23秒へ移動"]);
 
-    fireEvent.press(screen.getByRole("button", { name: "ブックマーク 2（00:30）を削除" }));
+    fireEvent.press(screen.getByRole("button", { name: "ブックマーク 2（30秒）を削除" }));
 
-    expect(seekLabels()).toEqual(["ブックマーク 1、01:23へ移動"]);
+    expect(seekLabels()).toEqual(["ブックマーク 1、1分23秒へ移動"]);
   });
 });
 
@@ -227,18 +240,18 @@ describe("PracticeTab: ブックマークの削除と取り消し", () => {
   it("削除ボタンは名前と時刻で区別して読み上げる", async () => {
     await renderWithTwoBookmarks();
 
-    expect(screen.getByRole("button", { name: "ブックマーク 2（00:30）を削除" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "ブックマーク 1（01:23）を削除" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "ブックマーク 2（30秒）を削除" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "ブックマーク 1（1分23秒）を削除" })).toBeTruthy();
   });
 
   it("削除すると一覧から消えて取り消し表示が出て、知らせを読み上げる", async () => {
     const announceSpy = jest.spyOn(AccessibilityInfo, "announceForAccessibility");
     await renderWithTwoBookmarks();
 
-    fireEvent.press(screen.getByRole("button", { name: "ブックマーク 2（00:30）を削除" }));
+    fireEvent.press(screen.getByRole("button", { name: "ブックマーク 2（30秒）を削除" }));
     await flushPromises();
 
-    expect(seekLabels()).toEqual(["ブックマーク 1、01:23へ移動"]);
+    expect(seekLabels()).toEqual(["ブックマーク 1、1分23秒へ移動"]);
     expect(screen.getByTestId("undo-toast")).toBeTruthy();
     expect(announceSpy).toHaveBeenCalledWith("ブックマーク 2を削除しました");
     announceSpy.mockRestore();
@@ -248,20 +261,20 @@ describe("PracticeTab: ブックマークの削除と取り消し", () => {
     await renderWithTwoBookmarks();
     const before = usePracticeStore.getState().bookmarks;
 
-    fireEvent.press(screen.getByRole("button", { name: "ブックマーク 2（00:30）を削除" }));
+    fireEvent.press(screen.getByRole("button", { name: "ブックマーク 2（30秒）を削除" }));
     await flushPromises();
     fireEvent.press(within(screen.getByTestId("undo-toast")).getByRole("button", { name: "元に戻す" }));
     await flushPromises();
 
     expect(usePracticeStore.getState().bookmarks).toEqual(before);
-    expect(seekLabels()).toEqual(["ブックマーク 2、00:30へ移動", "ブックマーク 1、01:23へ移動"]);
+    expect(seekLabels()).toEqual(["ブックマーク 2、30秒へ移動", "ブックマーク 1、1分23秒へ移動"]);
     expect(screen.queryByTestId("undo-toast")).toBeNull();
   });
 
   it("スクリーンリーダー無効なら5秒で取り消し表示が消える", async () => {
     await renderWithTwoBookmarks();
 
-    fireEvent.press(screen.getByRole("button", { name: "ブックマーク 2（00:30）を削除" }));
+    fireEvent.press(screen.getByRole("button", { name: "ブックマーク 2（30秒）を削除" }));
     await flushPromises();
     act(() => {
       jest.advanceTimersByTime(4999);
@@ -278,7 +291,7 @@ describe("PracticeTab: ブックマークの削除と取り消し", () => {
     timeoutSpy.mockResolvedValue(20_000);
     await renderWithTwoBookmarks();
 
-    fireEvent.press(screen.getByRole("button", { name: "ブックマーク 2（00:30）を削除" }));
+    fireEvent.press(screen.getByRole("button", { name: "ブックマーク 2（30秒）を削除" }));
     await flushPromises();
     act(() => {
       jest.advanceTimersByTime(19_999);
@@ -295,7 +308,7 @@ describe("PracticeTab: ブックマークの削除と取り消し", () => {
     screenReaderSpy.mockResolvedValue(true);
     await renderWithTwoBookmarks();
 
-    fireEvent.press(screen.getByRole("button", { name: "ブックマーク 2（00:30）を削除" }));
+    fireEvent.press(screen.getByRole("button", { name: "ブックマーク 2（30秒）を削除" }));
     await flushPromises();
     act(() => {
       jest.advanceTimersByTime(60_000);
@@ -311,7 +324,7 @@ describe("PracticeTab: ブックマークの削除と取り消し", () => {
     screenReaderSpy.mockResolvedValue(true);
     await renderWithTwoBookmarks();
 
-    fireEvent.press(screen.getByRole("button", { name: "ブックマーク 2（00:30）を削除" }));
+    fireEvent.press(screen.getByRole("button", { name: "ブックマーク 2（30秒）を削除" }));
     await flushPromises();
     act(() => usePracticeStore.getState().loadVideo("zzzzzzzzzz9", "別の動画"));
 
@@ -326,7 +339,7 @@ describe("PracticeTab: ブックマークの削除と取り消し", () => {
     await addBookmarkAt(20);
     await addBookmarkAt(30);
 
-    fireEvent.press(screen.getByRole("button", { name: "ブックマーク 1（00:10）を削除" }));
+    fireEvent.press(screen.getByRole("button", { name: "ブックマーク 1（10秒）を削除" }));
     await flushPromises();
     await addBookmarkAt(40);
 
@@ -340,7 +353,7 @@ describe("PracticeTab: ブックマークの削除と取り消し", () => {
     await addBookmarkAt(10);
     await addBookmarkAt(20);
 
-    fireEvent.press(screen.getByRole("button", { name: "ブックマーク 2（00:20）を削除" }));
+    fireEvent.press(screen.getByRole("button", { name: "ブックマーク 2（20秒）を削除" }));
     await flushPromises();
     await addBookmarkAt(30);
     fireEvent.press(within(screen.getByTestId("undo-toast")).getByRole("button", { name: "元に戻す" }));

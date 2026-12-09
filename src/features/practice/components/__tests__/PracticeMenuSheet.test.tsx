@@ -78,7 +78,7 @@ describe("PracticeMenuSheet のブックマーク", () => {
   it("行を押すとその位置へ移動し、シートを閉じる", () => {
     const { onSeekBookmark, onRemoveBookmark, onClose } = setupBookmarks();
 
-    fireEvent.press(screen.getByRole("button", { name: /1:23へ移動/ }));
+    fireEvent.press(screen.getByRole("button", { name: /1分23秒へ移動/ }));
 
     expect(onSeekBookmark).toHaveBeenCalledTimes(1);
     expect(onSeekBookmark).toHaveBeenCalledWith(83);
@@ -89,17 +89,29 @@ describe("PracticeMenuSheet のブックマーク", () => {
   it("×を押したときは削除だけが呼ばれ、移動しない", () => {
     const { onSeekBookmark, onRemoveBookmark, onClose } = setupBookmarks();
 
-    fireEvent.press(screen.getByRole("button", { name: "ブックマーク 1（01:23）を削除" }));
+    fireEvent.press(screen.getByRole("button", { name: "ブックマーク 1（1分23秒）を削除" }));
 
     expect(onRemoveBookmark).toHaveBeenCalledWith("bm1");
     expect(onSeekBookmark).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  it("1時間以上の動画では、1時間未満のブックマークも時の桁付きで表示し、読み上げも揃える", () => {
+  it("1時間以上の動画では、1時間未満のブックマークも時の桁付きで表示し、読み上げは「分秒」で渡す", () => {
     renderSheet(false, { hasVideo: true, bookmarks: [{ ...bookmark, label: undefined }], videoDuration: 4500 });
     expect(screen.getAllByText("0:01:23")).toHaveLength(2);
-    expect(screen.getByRole("button", { name: "0:01:23、0:01:23へ移動" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "1分23秒、1分23秒へ移動" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "1分23秒（1分23秒）を削除" })).toBeTruthy();
+  });
+
+  it("移動・削除の読み上げ名は時刻と読まれないよう「分秒」で渡し、表示は mm:ss のまま", () => {
+    renderSheet(false, { hasVideo: true, bookmarks: [{ ...bookmark, time: 150 }] });
+
+    expect(screen.getByText("02:30")).toBeTruthy();
+    const labels = [
+      screen.getByRole("button", { name: "ブックマーク 1、2分30秒へ移動" }),
+      screen.getByRole("button", { name: "ブックマーク 1（2分30秒）を削除" }),
+    ].map((el) => el.props.accessibilityLabel as string);
+    for (const label of labels) expect(label).not.toContain(":");
   });
 
   it("練習タイマーは60分を超えると時:分:秒で表示する", () => {
@@ -107,9 +119,20 @@ describe("PracticeMenuSheet のブックマーク", () => {
     expect(screen.getByText("1:15:00")).toBeTruthy();
   });
 
+  it.each([
+    [192, "練習タイマー 3分12秒", "03:12"],
+    [3725, "練習タイマー 1時間2分5秒", "1:02:05"],
+  ])("練習タイマー %i 秒の読み上げ名は「%s」で、表示は %s のまま", (seconds, spoken, shown) => {
+    renderSheet(false, { displaySeconds: seconds });
+
+    const timer = screen.getByText(shown);
+    expect(timer.props.accessibilityLabel).toBe(spoken);
+    expect(timer.props.accessibilityLabel).not.toContain(":");
+  });
+
   it("行のタップ領域の高さは44以上", () => {
     setupBookmarks();
-    const row = screen.getByRole("button", { name: /1:23へ移動/ });
+    const row = screen.getByRole("button", { name: /1分23秒へ移動/ });
     expect(row).toHaveStyle({ height: 44 });
   });
 });

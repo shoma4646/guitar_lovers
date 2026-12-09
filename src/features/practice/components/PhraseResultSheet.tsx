@@ -15,7 +15,7 @@ import { ProgressBar } from "@/shared/components/atoms/ProgressBar";
 import { colors, radius } from "@/shared/theme";
 import { semantic } from "@/shared/theme/semantic";
 import { NUMERIC_MAX_FONT_SIZE_MULTIPLIER } from "@/shared/constants/layout";
-import { formatDuration } from "@/features/practice/lib/formatters";
+import { formatDuration, formatSpokenDuration } from "@/features/practice/lib/formatters";
 import { computeTodayTargetBpm } from "@/features/practice/lib/progression";
 import type { PhraseAttempt, PracticePhrase } from "@/shared/types/models";
 import type { PhraseProgressSummary } from "@/features/progress/lib/phraseProgress";
@@ -122,7 +122,10 @@ export function PhraseResultSheet({
             {bpm} BPM × {completedReps}回
           </Text>
           <View style={{ flexDirection: "row", gap: 12 }}>
-            <Text style={{ fontSize: 13, color: colors.onSurfaceVariant }}>
+            <Text
+              style={{ fontSize: 13, color: colors.onSurfaceVariant }}
+              accessibilityLabel={`練習時間 ${formatSpokenDuration(phraseElapsedSeconds)}`}
+            >
               練習時間 {formatDuration(phraseElapsedSeconds)}
             </Text>
             {progress && (

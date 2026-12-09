@@ -14,7 +14,7 @@ import { Icon } from "@/shared/components/atoms/Icon";
 import { IconButton } from "@/shared/components/atoms/IconButton";
 import { Toggle } from "@/shared/components/atoms/Toggle";
 import { colors, radius } from "@/shared/theme";
-import { formatDuration, shouldShowHours } from "@/features/practice/lib/formatters";
+import { formatDuration, formatSpokenDuration, shouldShowHours } from "@/features/practice/lib/formatters";
 import { isValidLoopRange } from "@/features/practice/lib/abLoop";
 import { PracticeSeekBar } from "./PracticeSeekBar";
 import { MetronomeControls } from "./MetronomeControls";
@@ -262,7 +262,7 @@ function PointButton({ label, time, withHours, onTap, onPressIn, onSetPoint, dis
       }}
       accessibilityRole="button"
       accessibilityState={{ disabled }}
-      accessibilityLabel={`${label}点${set ? `、${formatDuration(time, { withHours })}へ移動` : "、未設定"}`}
+      accessibilityLabel={`${label}点${set ? `、${formatSpokenDuration(time)}へ移動` : "、未設定"}`}
       accessibilityHint={set ? "長押しで現在位置に設定し直す" : "タップでこの位置を設定"}
       accessibilityActions={[{ name: "longpress", label: `${label}点を設定` }]}
       onAccessibilityAction={handleAccessibilityAction}
