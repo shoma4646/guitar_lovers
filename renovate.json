@@ -1,0 +1,63 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["local>shoma4646/renovate-config"],
+  "packageRules": [
+    {
+      "description": "Expo SDK管理パッケージの範囲内patchは1つのPRにまとめ、CIの`expo install --check`で確かめてから手でmergeする",
+      "matchPackageNames": [
+        "expo",
+        "expo-*",
+        "@expo/*",
+        "*-expo",
+        "react",
+        "react-dom",
+        "react-native",
+        "react-test-renderer",
+        "@types/react",
+        "typescript",
+        "jest",
+        "@types/jest",
+        "@react-native-async-storage/async-storage",
+        "react-native-gesture-handler",
+        "react-native-reanimated",
+        "react-native-safe-area-context",
+        "react-native-screens",
+        "react-native-webview"
+      ],
+      "groupName": "Expo SDK patch",
+      "groupSlug": "expo-sdk-patch",
+      "automerge": false
+    },
+    {
+      "description": "Expo SDKが版を決めるパッケージのmajor/minorと固定版の更新は止め、SDK更新時に`npx expo install --fix`で揃える",
+      "matchPackageNames": [
+        "expo",
+        "expo-*",
+        "@expo/*",
+        "*-expo",
+        "react",
+        "react-dom",
+        "react-native",
+        "react-test-renderer",
+        "@types/react",
+        "typescript",
+        "jest",
+        "@types/jest",
+        "@react-native-async-storage/async-storage",
+        "react-native-gesture-handler",
+        "react-native-reanimated",
+        "react-native-safe-area-context",
+        "react-native-screens",
+        "react-native-webview"
+      ],
+      "matchJsonata": ["updateType in ['major', 'minor'] or $contains(currentValue, /^[0-9]/)"],
+      "enabled": false
+    },
+    {
+      "description": "react-native-workletsはaudio-apiのためSDK推奨版から外しているが、reanimatedとの互換が崩れないようpatchだけ上げる",
+      "matchPackageNames": ["react-native-worklets"],
+      "matchUpdateTypes": ["major", "minor"],
+      "enabled": false
+    }
+  ]
+}
