@@ -1,5 +1,5 @@
 import * as fc from "fast-check";
-import { DEFAULT_TARGET_REPS, extractVideoId, usePracticeStore } from "../practice";
+import { DEFAULT_TARGET_REPS, extractVideoId, practiceTimerSeconds, usePracticeStore } from "../practice";
 import type { PracticePhrase } from "@/shared/types/models";
 
 const initialState = usePracticeStore.getState();
@@ -627,7 +627,26 @@ describe("プレイヤーの準備と動画の長さ", () => {
 });
 
 describe("練習タイマー", () => {
-  it("開始と停止を繰り返すと、停止ごとの経過秒が足し合わされる", () => {
+  function stoppedSeconds(): number {
+    const state = usePracticeStore.getState();
+    expect(state.practiceStartTime).toBeNull();
+    return practiceTimerSeconds(state, Date.now());
+  }
+
+  function measureSegments(segmentsMs: number[], nowSpy: jest.SpyInstance): void {
+    const { startPracticeTimer, stopPracticeTimer } = usePracticeStore.getState();
+    let now = 1_000_000;
+    for (const ms of segmentsMs) {
+      nowSpy.mockReturnValue(now);
+      startPracticeTimer();
+      now += ms;
+      nowSpy.mockReturnValue(now);
+      stopPracticeTimer();
+      now += 5_000;
+    }
+  }
+
+  it("開始と停止を繰り返すと、停止ごとの経過時間が足し合わされる（10.9秒＋5秒＝15秒）", () => {
     const nowSpy = jest.spyOn(Date, "now");
     const { startPracticeTimer, stopPracticeTimer } = usePracticeStore.getState();
 
@@ -635,31 +654,56 @@ describe("練習タイマー", () => {
     startPracticeTimer();
     nowSpy.mockReturnValue(1_010_900);
     stopPracticeTimer();
-    expect(usePracticeStore.getState()).toMatchObject({ elapsedSeconds: 10, practiceStartTime: null });
+    expect(stoppedSeconds()).toBe(10);
 
     nowSpy.mockReturnValue(2_000_000);
     startPracticeTimer();
     nowSpy.mockReturnValue(2_005_000);
     stopPracticeTimer();
 
-    expect(usePracticeStore.getState()).toMatchObject({ elapsedSeconds: 15, practiceStartTime: null });
+    expect(stoppedSeconds()).toBe(15);
     nowSpy.mockRestore();
   });
 
-  it("計測していないときに停止しても経過秒は変わらない", () => {
-    usePracticeStore.setState({ elapsedSeconds: 12 });
+  it("1.9秒ずつ10回止めては再開すると、端数を捨てずに19秒になる", () => {
+    const nowSpy = jest.spyOn(Date, "now");
+
+    measureSegments(Array(10).fill(1_900), nowSpy);
+
+    expect(stoppedSeconds()).toBe(19);
+    nowSpy.mockRestore();
+  });
+
+  it("何回止めても、停止後の経過秒は区間の合計ミリ秒を1回だけ切り捨てた値になる", () => {
+    const nowSpy = jest.spyOn(Date, "now");
+    fc.assert(
+      fc.property(fc.array(fc.integer({ min: 0, max: 600_000 }), { minLength: 1, maxLength: 20 }), (segmentsMs) => {
+        usePracticeStore.getState().resetPracticeTimer();
+
+        measureSegments(segmentsMs, nowSpy);
+
+        const totalMs = segmentsMs.reduce((sum, ms) => sum + ms, 0);
+        expect(stoppedSeconds()).toBe(Math.floor(totalMs / 1000));
+      }),
+      { numRuns: 300, seed: 482 },
+    );
+    nowSpy.mockRestore();
+  });
+
+  it("計測していないときに停止しても経過時間は変わらない", () => {
+    usePracticeStore.setState({ elapsedMs: 12_000 });
 
     usePracticeStore.getState().stopPracticeTimer();
 
-    expect(usePracticeStore.getState().elapsedSeconds).toBe(12);
+    expect(usePracticeStore.getState().elapsedMs).toBe(12_000);
   });
 
-  it("リセットすると経過秒が0になり、計測も止まる", () => {
-    usePracticeStore.setState({ elapsedSeconds: 30, practiceStartTime: 1_000_000 });
+  it("リセットすると経過時間が0になり、計測も止まる", () => {
+    usePracticeStore.setState({ elapsedMs: 30_000, practiceStartTime: 1_000_000 });
 
     usePracticeStore.getState().resetPracticeTimer();
 
-    expect(usePracticeStore.getState()).toMatchObject({ elapsedSeconds: 0, practiceStartTime: null });
+    expect(usePracticeStore.getState()).toMatchObject({ elapsedMs: 0, practiceStartTime: null });
   });
 });
 

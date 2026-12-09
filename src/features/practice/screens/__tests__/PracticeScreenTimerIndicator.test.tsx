@@ -34,14 +34,14 @@ afterEach(() => {
 
 describe("PracticeScreen の練習タイマー計測中の表示（動画を開く前）", () => {
   it("タイマーが止まっていれば表示しない", () => {
-    usePracticeStore.setState({ elapsedSeconds: 600, practiceStartTime: null });
+    usePracticeStore.setState({ elapsedMs: 600_000, practiceStartTime: null });
     render(<PracticeScreen />);
 
     expect(screen.queryByTestId("practice-timer-indicator")).toBeNull();
   });
 
   it("計測中は開いた直後から経過時間を出し、計測中だと読み上げで分かる", () => {
-    usePracticeStore.setState({ elapsedSeconds: 0, practiceStartTime: NOW - 12 * 60 * 1000 });
+    usePracticeStore.setState({ elapsedMs: 0, practiceStartTime: NOW - 12 * 60 * 1000 });
     render(<PracticeScreen />);
 
     expect(screen.getByText("計測中 12:00")).toBeTruthy();
@@ -49,7 +49,7 @@ describe("PracticeScreen の練習タイマー計測中の表示（動画を開�
   });
 
   it("前回までの計測分も足して数え、1秒ごとに進む", () => {
-    usePracticeStore.setState({ elapsedSeconds: 60, practiceStartTime: NOW - 12 * 60 * 60 * 1000 });
+    usePracticeStore.setState({ elapsedMs: 60_000, practiceStartTime: NOW - 12 * 60 * 60 * 1000 });
     render(<PracticeScreen />);
     expect(screen.getByText("計測中 12:01:00")).toBeTruthy();
 
@@ -60,7 +60,7 @@ describe("PracticeScreen の練習タイマー計測中の表示（動画を開�
   });
 
   it("タイマーを止めると表示が消える", () => {
-    usePracticeStore.setState({ elapsedSeconds: 0, practiceStartTime: NOW - 5000 });
+    usePracticeStore.setState({ elapsedMs: 0, practiceStartTime: NOW - 5000 });
     render(<PracticeScreen />);
     expect(screen.getByTestId("practice-timer-indicator")).toBeTruthy();
 
@@ -73,7 +73,7 @@ describe("PracticeScreen の練習タイマー計測中の表示（動画を開�
 
   it("押すとメトロノーム・タイマーのシートを開き、止める・記録する操作へ進める", () => {
     usePracticeStore.setState({
-      elapsedSeconds: 0,
+      elapsedMs: 0,
       practiceStartTime: NOW - 5000,
       practiceSubTab: "presets",
     });
@@ -85,7 +85,7 @@ describe("PracticeScreen の練習タイマー計測中の表示（動画を開�
   });
 
   it("ヘッダーの1行には入れず別の行に出し、文字の拡大率に上限を付けて1行に収める", () => {
-    usePracticeStore.setState({ elapsedSeconds: 0, practiceStartTime: NOW - 12 * 60 * 60 * 1000 });
+    usePracticeStore.setState({ elapsedMs: 0, practiceStartTime: NOW - 12 * 60 * 60 * 1000 });
     render(<PracticeScreen />);
 
     const header = screen.getByTestId("practice-date-header");
