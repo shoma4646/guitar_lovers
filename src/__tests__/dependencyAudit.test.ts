@@ -5,7 +5,7 @@ import { parse } from "yaml";
 
 const ROOT = path.resolve(__dirname, "../..");
 
-type Dependabot = { updates: { "package-ecosystem": string; directory: string }[] };
+type RenovateConfig = { extends?: string[]; enabledManagers?: string[] };
 type Step = { name?: string; run?: string; "continue-on-error"?: boolean };
 type Workflow = { jobs: Record<string, { steps?: Step[] }> };
 type Lockfile = { packages: Record<string, { version?: string }> };
@@ -30,11 +30,16 @@ function lockedVersions(lock: Lockfile, name: string): string[] {
 }
 
 describe("依存パッケージの既知脆弱性に気付く仕組み", () => {
-  it("Dependabot が npm と GitHub Actions の更新を見ている", () => {
-    const config = readYaml<Dependabot>(".github/dependabot.yml");
-    const ecosystems = config.updates.map((u) => u["package-ecosystem"]);
-    expect(ecosystems).toEqual(expect.arrayContaining(["npm", "github-actions"]));
-    expect(config.updates.every((u) => u.directory === "/")).toBe(true);
+  it("Renovate が共通presetで npm と GitHub Actions の更新を見ている", () => {
+    const config = JSON.parse(fs.readFileSync(path.join(ROOT, "renovate.json"), "utf8")) as RenovateConfig;
+    expect(config.extends).toContain("local>shoma4646/renovate-config");
+    if (config.enabledManagers) {
+      expect(config.enabledManagers).toEqual(expect.arrayContaining(["npm", "github-actions"]));
+    }
+  });
+
+  it("Renovate と重複する Dependabot の version updates を置かない", () => {
+    expect(fs.existsSync(path.join(ROOT, ".github/dependabot.yml"))).toBe(false);
   });
 
   it("CI が依存のインストール後に本番依存の audit を実行し、結果で CI を落とさない", () => {
