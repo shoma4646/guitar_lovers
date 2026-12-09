@@ -25,6 +25,12 @@
         "react-native-webview"
       ],
       "enabled": false
+    },
+    {
+      "description": "react-native-workletsはaudio-apiのためSDK推奨版から外しているが、reanimatedとの互換が崩れないようpatchだけ上げる",
+      "matchPackageNames": ["react-native-worklets"],
+      "matchUpdateTypes": ["major", "minor"],
+      "enabled": false
     }
   ]
 }
