@@ -1,0 +1,30 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["github>shoma4646/renovate-config"],
+  "packageRules": [
+    {
+      "description": "Expo SDKが版を決めるパッケージは個別に上げず、SDK更新時に`npx expo install --fix`で揃える",
+      "matchPackageNames": [
+        "expo",
+        "expo-*",
+        "@expo/*",
+        "*-expo",
+        "react",
+        "react-dom",
+        "react-native",
+        "react-test-renderer",
+        "@types/react",
+        "typescript",
+        "jest",
+        "@types/jest",
+        "@react-native-async-storage/async-storage",
+        "react-native-gesture-handler",
+        "react-native-reanimated",
+        "react-native-safe-area-context",
+        "react-native-screens",
+        "react-native-webview"
+      ],
+      "enabled": false
+    }
+  ]
+}
