@@ -40,6 +40,9 @@ jest.mock("@/features/reminder/api/useNextReminderPlan", () => ({
 jest.mock("@/features/reminder/api/useUpdateReminderSettings", () => ({
   useUpdateReminderSettings: () => ({ mutate: mockUpdateSettings }),
 }));
+jest.mock("@/features/reminder/api/useRetryReminderSync", () => ({
+  useRetryReminderSync: () => ({ mutate: jest.fn(), isPending: false }),
+}));
 jest.mock("@/features/reminder/services/reminderScheduler", () => ({
   ensureReminderPermission: jest.fn(),
 }));
