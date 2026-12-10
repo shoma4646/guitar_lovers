@@ -9,6 +9,7 @@ import { isReminderNotificationData } from "../../lib/planReminder";
 import {
   ensureReminderPermission,
   getLastSyncError,
+  getReminderPermission,
   getScheduledReminderFireAt,
   REMINDER_NOTIFICATION_ID,
   syncReminder,
@@ -231,6 +232,51 @@ describe("getScheduledReminderFireAt", () => {
   });
 });
 
+describe("getReminderPermission", () => {
+  const { NOT_DETERMINED, DENIED, AUTHORIZED, PROVISIONAL } = Notifications.IosAuthorizationStatus;
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  it.each([
+    [
+      "iOS NOT_DETERMINED",
+      { granted: false, canAskAgain: true, status: "undetermined", ios: { status: NOT_DETERMINED } },
+      { granted: false, canAskAgain: true, undetermined: true },
+    ],
+    [
+      "iOS DENIED",
+      { granted: false, canAskAgain: false, status: "denied", ios: { status: DENIED } },
+      { granted: false, canAskAgain: false, undetermined: false },
+    ],
+    [
+      "iOS PROVISIONAL",
+      { granted: false, canAskAgain: true, status: "undetermined", ios: { status: PROVISIONAL } },
+      { granted: true, canAskAgain: true, undetermined: false },
+    ],
+    [
+      "iOS AUTHORIZED",
+      { granted: true, canAskAgain: true, status: "granted", ios: { status: AUTHORIZED } },
+      { granted: true, canAskAgain: true, undetermined: false },
+    ],
+    [
+      "Android でまだ依頼できる",
+      { granted: false, canAskAgain: true, status: "undetermined" },
+      { granted: false, canAskAgain: true, undetermined: true },
+    ],
+    [
+      "Android でもう依頼できない",
+      { granted: false, canAskAgain: false, status: "denied" },
+      { granted: false, canAskAgain: false, undetermined: false },
+    ],
+  ])("%s", async (_label, status, expected) => {
+    getPermissionsAsync.mockResolvedValue(status);
+
+    await expect(getReminderPermission()).resolves.toEqual(expected);
+  });
+});
+
 describe.each(["android", "ios"] as const)("%s での通知許可と予約のチャンネル", (os) => {
   const originalOS = Platform.OS;
 
@@ -259,6 +305,24 @@ describe.each(["android", "ios"] as const)("%s での通知許可と予約のチ
   it("許可済みなら依頼せず true を返す", async () => {
     await expect(ensureReminderPermission()).resolves.toBe(true);
     expect(requestPermissionsAsync).not.toHaveBeenCalled();
+  });
+
+  it("拒否済みでもう依頼できないなら、依頼せず false を返す", async () => {
+    getPermissionsAsync.mockResolvedValue({ ...permission(false), canAskAgain: false });
+
+    await expect(ensureReminderPermission()).resolves.toBe(false);
+    expect(requestPermissionsAsync).not.toHaveBeenCalled();
+  });
+
+  it("許可の依頼ではバナーと音を求める", async () => {
+    getPermissionsAsync.mockResolvedValue(undetermined);
+    requestPermissionsAsync.mockResolvedValue(permission(true));
+
+    await ensureReminderPermission();
+
+    expect(requestPermissionsAsync).toHaveBeenCalledWith({
+      ios: { allowAlert: true, allowSound: true },
+    });
   });
 
   if (os === "android") {
