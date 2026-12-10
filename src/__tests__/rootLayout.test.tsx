@@ -1,0 +1,114 @@
+import { useEffect } from "react";
+import { AppState, type AppStateStatus } from "react-native";
+import { render, screen } from "@testing-library/react-native";
+import { focusManager } from "@tanstack/react-query";
+import * as Notifications from "expo-notifications";
+import RootLayout from "@/app/_layout";
+import { REMINDER_DATA_TYPE } from "@/features/reminder/lib/planReminder";
+
+const mockMounts = { reminderBridge: 0, recentVideoRecorder: 0 };
+let mockStackThrows = false;
+
+function mockMountCounter(key: keyof typeof mockMounts) {
+  return function MountCounter() {
+    useEffect(() => {
+      mockMounts[key] += 1;
+    }, []);
+    return null;
+  };
+}
+
+jest.mock("../../global.css", () => ({}));
+jest.mock("expo-notifications", () => ({
+  setNotificationHandler: jest.fn(),
+}));
+jest.mock("expo-status-bar", () => ({ StatusBar: () => null }));
+jest.mock("expo-router", () => {
+  function Stack() {
+    if (mockStackThrows) throw new Error("stack failed");
+    return null;
+  }
+  Stack.Screen = function StackScreen() {
+    return null;
+  };
+  return { Stack };
+});
+jest.mock("@/features/reminder/components/ReminderBridge", () => ({
+  ReminderBridge: mockMountCounter("reminderBridge"),
+}));
+jest.mock("@/features/practice/components/RecentVideoRecorder", () => ({
+  RecentVideoRecorder: mockMountCounter("recentVideoRecorder"),
+}));
+
+type NotificationHandler = Parameters<typeof Notifications.setNotificationHandler>[0];
+
+// 登録はモジュール読み込み時の1回だけなので、モックのリセットより前に控えておく
+const registeredHandler = (Notifications.setNotificationHandler as jest.Mock).mock
+  .calls[0]?.[0] as NotificationHandler | undefined;
+
+function notificationWith(data: Record<string, unknown> | undefined) {
+  return { request: { content: { data } } } as unknown as Notifications.Notification;
+}
+
+describe("RootLayout の配線", () => {
+  let appStateListener: ((state: AppStateStatus) => void) | undefined;
+  let removeAppStateListener: jest.Mock;
+
+  beforeEach(() => {
+    mockMounts.reminderBridge = 0;
+    mockMounts.recentVideoRecorder = 0;
+    mockStackThrows = false;
+    appStateListener = undefined;
+    removeAppStateListener = jest.fn();
+    jest.spyOn(AppState, "addEventListener").mockImplementation((_type, listener) => {
+      appStateListener = listener;
+      return { remove: removeAppStateListener };
+    });
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it("ReminderBridge と RecentVideoRecorder をそれぞれ1回マウントする", () => {
+    render(<RootLayout />);
+
+    expect(mockMounts).toEqual({ reminderBridge: 1, recentVideoRecorder: 1 });
+  });
+
+  it.each([
+    ["リマインド通知", false, { type: REMINDER_DATA_TYPE }],
+    ["他の通知", true, { type: "other" }],
+    ["data の無い通知", true, undefined],
+  ])("前面で受けた%sはバナー表示=%s、通知一覧には残す", async (_label, banner, data) => {
+    expect(registeredHandler).toBeDefined();
+
+    const behavior = await registeredHandler!.handleNotification(notificationWith(data));
+
+    expect(behavior).toEqual(
+      expect.objectContaining({ shouldShowBanner: banner, shouldShowList: true }),
+    );
+  });
+
+  it("AppState の変化を focusManager に伝え、アンマウントで購読を解除する", () => {
+    const setFocused = jest.spyOn(focusManager, "setFocused");
+    const { unmount } = render(<RootLayout />);
+
+    appStateListener!("background");
+    appStateListener!("active");
+
+    expect(setFocused.mock.calls).toEqual([[false], [true]]);
+    expect(removeAppStateListener).not.toHaveBeenCalled();
+    unmount();
+    expect(removeAppStateListener).toHaveBeenCalledTimes(1);
+  });
+
+  it("画面の描画で例外が出ても ErrorBoundary の画面を出す", () => {
+    jest.spyOn(console, "error").mockImplementation(() => {});
+    mockStackThrows = true;
+
+    render(<RootLayout />);
+
+    expect(screen.getByText("問題が発生しました")).toBeOnTheScreen();
+  });
+});
