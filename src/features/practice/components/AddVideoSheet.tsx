@@ -25,7 +25,7 @@ type Props = {
   onClose: () => void;
 };
 
-type SheetError = { kind: "url" } | { kind: "player"; code: number };
+type SheetError = { kind: "url" } | { kind: "emptyClipboard" } | { kind: "player"; code: number };
 
 /** シート内に表示する最近開いた動画の件数 */
 const RECENT_COUNT = 3;
@@ -35,6 +35,12 @@ function describeSheetError(error: SheetError): { title: string; message: string
     return {
       title: "YouTubeの動画URLではないようです",
       message: "youtube.com または youtu.be から始まるURLを貼り付けてください。",
+    };
+  }
+  if (error.kind === "emptyClipboard") {
+    return {
+      title: "コピーされたURLがありません",
+      message: "YouTubeアプリで動画の［共有］→［コピー］を押してから、もう一度お試しください。",
     };
   }
   return { title: describePlayerErrorTitle(error.code), message: describePlayerError(error.code) };
@@ -86,7 +92,7 @@ export function AddVideoSheet({ visible, onClose }: Props) {
   const handlePastedText = (text: string) => {
     setUrl(text);
     if (!text.trim()) {
-      setError({ kind: "url" });
+      setError({ kind: "emptyClipboard" });
       return;
     }
     handleSubmit(text);
@@ -107,7 +113,9 @@ export function AddVideoSheet({ visible, onClose }: Props) {
               コピーしたURLを貼り付けて読み込む
             </Text>
             <Clipboard.ClipboardPasteButton
-              onPress={(data) => handlePastedText(data.type === "text" ? data.text : "")}
+              onPress={(data) =>
+                data.type === "text" ? handlePastedText(data.text) : setError({ kind: "url" })
+              }
               acceptedContentTypes={["plain-text", "url"]}
               backgroundColor={colors.primaryFixed}
               foregroundColor={colors.onPrimaryFixedVariant}
@@ -143,7 +151,7 @@ export function AddVideoSheet({ visible, onClose }: Props) {
             style={{ flex: 1 }}
             accessibilityLabel="YouTube URL入力"
           />
-          <Button label="読み込む" onPress={() => handleSubmit(url)} />
+          <Button label="読み込む" onPress={() => handleSubmit(url)} disabled={url.trim() === ""} />
         </View>
 
         {shownError !== null && (

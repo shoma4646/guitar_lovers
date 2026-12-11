@@ -73,6 +73,17 @@ describe("AddVideoSheet のクリップボードからの読み込み", () => {
     mockPastePayload = { type: "text", text: "" };
   });
 
+  it("入力欄が空（空白だけを含む）なら「読み込む」は押せず、1文字入れると押せる", () => {
+    render(<AddVideoSheet visible onClose={jest.fn()} />);
+    const loadButton = () => screen.getByRole("button", { name: "読み込む" });
+
+    expect(loadButton().props.accessibilityState).toMatchObject({ disabled: true });
+    fireEvent.changeText(screen.getByLabelText("YouTube URL入力"), "  ");
+    expect(loadButton().props.accessibilityState).toMatchObject({ disabled: true });
+    fireEvent.changeText(screen.getByLabelText("YouTube URL入力"), "h");
+    expect(loadButton().props.accessibilityState).toMatchObject({ disabled: false });
+  });
+
   it("入力欄に自動でカーソルが入る", () => {
     render(<AddVideoSheet visible onClose={onClose} />);
 
@@ -93,8 +104,6 @@ describe("AddVideoSheet のクリップボードからの読み込み", () => {
 
     it.each([
       ["YouTube以外の文字列", "https://example.com/watch?v=dQw4w9WgXcQ"],
-      ["空", ""],
-      ["空白だけ", "   "],
     ])("クリップボードが%sならURLエラーを出し、何も読み込まない", async (_label, text) => {
       mockClipboardText = text;
       render(<AddVideoSheet visible onClose={onClose} />);
@@ -102,6 +111,24 @@ describe("AddVideoSheet のクリップボードからの読み込み", () => {
       fireEvent.press(screen.getByRole("button", { name: "コピーしたURLを貼り付けて読み込む" }));
 
       expect(await screen.findByText("YouTubeの動画URLではないようです")).toBeTruthy();
+      expect(usePracticeStore.getState().loadedVideoId).toBeNull();
+      expect(onClose).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ["空", ""],
+      ["空白だけ", "   "],
+    ])("クリップボードが%sなら、URLのコピー方法を案内し、何も読み込まない", async (_label, text) => {
+      mockClipboardText = text;
+      render(<AddVideoSheet visible onClose={onClose} />);
+
+      fireEvent.press(screen.getByRole("button", { name: "コピーしたURLを貼り付けて読み込む" }));
+
+      expect(await screen.findByText("コピーされたURLがありません")).toBeTruthy();
+      expect(
+        screen.getByText("YouTubeアプリで動画の［共有］→［コピー］を押してから、もう一度お試しください。"),
+      ).toBeTruthy();
+      expect(screen.queryByText("YouTubeの動画URLではないようです")).toBeNull();
       expect(usePracticeStore.getState().loadedVideoId).toBeNull();
       expect(onClose).not.toHaveBeenCalled();
     });
@@ -173,6 +200,20 @@ describe("AddVideoSheet のエラーの読み上げ", () => {
 
     expect(announceSpy).toHaveBeenCalledTimes(1);
     expect(announceSpy).toHaveBeenCalledWith(URL_ERROR_SPEECH);
+  });
+
+  it("クリップボードが空なら、コピー方法の案内を1回読み上げる", async () => {
+    mockClipboardText = "";
+    render(<AddVideoSheet visible onClose={jest.fn()} />);
+
+    fireEvent.press(screen.getByRole("button", { name: "コピーしたURLを貼り付けて読み込む" }));
+
+    await waitFor(() =>
+      expect(announceSpy).toHaveBeenCalledWith(
+        "コピーされたURLがありません。YouTubeアプリで動画の［共有］→［コピー］を押してから、もう一度お試しください。",
+      ),
+    );
+    expect(announceSpy).toHaveBeenCalledTimes(1);
   });
 
   it("URLエラーが出たまま再描画しても、重ねて読み上げない", () => {
