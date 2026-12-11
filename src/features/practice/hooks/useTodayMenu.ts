@@ -6,7 +6,6 @@ import { useLocalDay } from "@/shared/hooks/useLocalDay";
 import { localDayToDate, type LocalDay } from "@/shared/lib/localDay";
 import type { PhraseAttempt, PracticePhrase } from "@/shared/types/models";
 
-const NO_ATTEMPTS: PhraseAttempt[] = [];
 const NO_ENTRIES: TodayMenuEntry[] = [];
 
 type LastBuilt = {
@@ -44,8 +43,8 @@ export function clearSharedTodayMenu(): void {
 
 /**
  * 保存済みフレーズと練習結果から組んだ今日の練習メニューを返す
- * フレーズ・練習結果・端末ローカルの今日の暦日のどれかが変わったときだけ組み直す（練習結果の読み込み前・失敗時は記録なしとして扱う）。
- * フレーズの読み込み前・失敗時と、enabled が false の間は組み立てずに空を返す
+ * フレーズ・練習結果・端末ローカルの今日の暦日のどれかが変わったときだけ組み直す。
+ * フレーズか練習結果の読み込み前・失敗時と、enabled が false の間は組み立てずに空を返す
  */
 export function useTodayMenu({ enabled = true }: { enabled?: boolean } = {}): TodayMenuEntry[] {
   const { data: phrases } = usePracticePhrases();
@@ -53,8 +52,8 @@ export function useTodayMenu({ enabled = true }: { enabled?: boolean } = {}): To
   const localDay = useLocalDay();
   return useMemo(
     () =>
-      enabled && phrases !== undefined
-        ? buildSharedTodayMenu(phrases, attempts ?? NO_ATTEMPTS, localDay)
+      enabled && phrases !== undefined && attempts !== undefined
+        ? buildSharedTodayMenu(phrases, attempts, localDay)
         : NO_ENTRIES,
     [enabled, phrases, attempts, localDay],
   );
