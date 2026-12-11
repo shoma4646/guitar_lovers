@@ -45,6 +45,12 @@ describe("buildPhraseRowLabel", () => {
     expect(label).not.toContain("今日完了");
   });
 
+  it("卒業済みで今日まだ弾いていない行は「今日の目標」を読まず、前回のBPMだけを読む", () => {
+    expect(buildPhraseRowLabel(entry({ priority: "graduated", today: { targetBeforeToday: 140 } }), 140)).toBe(
+      "卒業済み、イントロ、前回140BPM",
+    );
+  });
+
   it("卒業済みの行は先頭に「卒業済み」が付く", () => {
     expect(buildPhraseRowLabel(entry({ priority: "graduated" }), 140)).toMatch(/^卒業済み、イントロ/);
   });
