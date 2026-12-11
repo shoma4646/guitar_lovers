@@ -1,10 +1,11 @@
 import { useCallback, useRef, useState } from "react";
-import { View, Text, TextInput, StyleSheet, Alert } from "react-native";
+import { View, Text, StyleSheet, Alert } from "react-native";
 import { randomUUID } from "expo-crypto";
 import { BottomSheet } from "@/shared/components/molecules/BottomSheet";
 import { Button } from "@/shared/components/atoms/Button";
+import { TextField } from "@/shared/components/atoms/TextField";
 import { colors } from "@/shared/theme/colors";
-import { fontSize, fontWeight, spacing, radius } from "@/shared/theme";
+import { fontSize, fontWeight, spacing } from "@/shared/theme";
 import { useAnnounceOnChange } from "@/shared/hooks/useAnnounceOnChange";
 import { useRunAfterDismiss } from "@/shared/hooks/useRunAfterDismiss";
 import { LONG_SESSION_MINUTES, parseManualMinutes } from "@/features/progress/lib/manualSessionMinutes";
@@ -98,7 +99,7 @@ export function AddSessionModal({ visible, onClose, onSave }: Props) {
       <View style={styles.body}>
         <View style={styles.field}>
           <Text style={styles.inputLabel}>練習時間（分）</Text>
-          <TextInput
+          <TextField
             style={styles.input}
             value={durationMinutes}
             onChangeText={(text) => {
@@ -106,7 +107,6 @@ export function AddSessionModal({ visible, onClose, onSave }: Props) {
               setError(null);
             }}
             placeholder="30"
-            placeholderTextColor={colors.onSurfaceVariant}
             keyboardType="numeric"
             accessibilityLabel="練習時間入力"
           />
@@ -119,12 +119,11 @@ export function AddSessionModal({ visible, onClose, onSave }: Props) {
 
         <View style={styles.field}>
           <Text style={styles.inputLabel}>メモ（任意）</Text>
-          <TextInput
+          <TextField
             style={[styles.input, styles.textarea]}
             value={notes}
             onChangeText={setNotes}
             placeholder="今日の練習について..."
-            placeholderTextColor={colors.onSurfaceVariant}
             multiline
             numberOfLines={3}
             accessibilityLabel="メモ入力"
@@ -158,15 +157,12 @@ const styles = StyleSheet.create({
     fontWeight: fontWeight.semibold,
   },
   input: {
-    borderRadius: radius.md,
-    paddingHorizontal: 14,
     paddingVertical: spacing.md,
     fontSize: fontSize.headingSm,
-    backgroundColor: colors.surfaceContainerLow,
-    color: colors.onSurface,
   },
   textarea: {
-    height: 80,
+    minHeight: 80,
+    maxHeight: 160,
     textAlignVertical: "top",
     paddingTop: spacing.md,
   },
