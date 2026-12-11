@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react-native";
 import { StyleSheet } from "react-native";
 import { NUMERIC_MAX_FONT_SIZE_MULTIPLIER, SCREEN_HORIZONTAL_PADDING } from "@/shared/constants/layout";
+import { semantic } from "@/shared/theme/semantic";
 import type { ActivePhrasePractice } from "@/stores/practice";
 import { PracticeSessionBar } from "../PracticeSessionBar";
 
@@ -98,5 +99,42 @@ describe("PracticeSessionBar の横幅が足りないとき", () => {
 
     expect(finish.height).toBeGreaterThanOrEqual(44);
     expect(finish.minWidth).toBeGreaterThanOrEqual(44);
+  });
+});
+
+describe("PracticeSessionBar の「回数を1減らす」ボタン", () => {
+  function renderBar(completedReps: number) {
+    render(
+      <PracticeSessionBar
+        practice={{ ...practice, completedReps }}
+        metronomeBpm={100}
+        onIncrement={jest.fn()}
+        onDecrement={jest.fn()}
+        onFinish={jest.fn()}
+      />,
+    );
+    return screen.getByRole("button", { name: "回数を1減らす" });
+  }
+
+  it("「終了」と同じ枠線を持つ44pt四方の丸ボタンとして描く", () => {
+    const style = StyleSheet.flatten(renderBar(2).props.style);
+
+    expect(style).toMatchObject({
+      borderWidth: 1,
+      borderColor: semantic.sessionBarOn,
+      width: 44,
+      height: 44,
+    });
+  });
+
+  it("回数が0なら薄く表示して押せない状態にし、1以上なら通常表示で押せる", () => {
+    const zero = renderBar(0);
+    expect(StyleSheet.flatten(zero.props.style).opacity).toBe(0.4);
+    expect(zero.props.accessibilityState).toMatchObject({ disabled: true });
+    screen.unmount();
+
+    const one = renderBar(1);
+    expect(StyleSheet.flatten(one.props.style).opacity).toBe(1);
+    expect(one.props.accessibilityState?.disabled ?? false).toBe(false);
   });
 });
