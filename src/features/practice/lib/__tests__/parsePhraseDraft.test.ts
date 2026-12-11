@@ -1,5 +1,7 @@
+import * as fc from "fast-check";
 import { BPM_MAX, BPM_MIN } from "@/shared/constants/bpm";
-import { defaultPhraseDraft, parsePhraseDraft } from "../parsePhraseDraft";
+import { normalizeIntegerInput } from "@/shared/lib/parseIntegerInput";
+import { BPM_INPUT_ERRORS, defaultPhraseDraft, parsePhraseDraft } from "../parsePhraseDraft";
 
 const valid = { name: "速弾きフレーズ1", currentBpm: "80", targetBpm: "100" };
 
@@ -63,6 +65,67 @@ describe("parsePhraseDraft", () => {
       field: "targetBpm",
       error: "目標BPMは現在のBPMより大きい値にしてください",
     });
+  });
+});
+
+describe("parsePhraseDraft のBPM欄の読み取り", () => {
+  it.each([
+    ["100.9", "decimal"],
+    ["130.5", "decimal"],
+    ["120BPM", "unit"],
+    ["0x80", "unit"],
+    ["1e2", "unit"],
+  ] as const)("現在BPMの「%s」は受け付けず、原因どおりのエラーにする", (currentBpm, reason) => {
+    expect(parsePhraseDraft({ ...valid, currentBpm, targetBpm: "240" })).toEqual({
+      ok: false,
+      field: "currentBpm",
+      error: BPM_INPUT_ERRORS[reason],
+    });
+  });
+
+  it.each([
+    ["100.9", "decimal"],
+    ["130.5", "decimal"],
+    ["120BPM", "unit"],
+    ["0x80", "unit"],
+    ["1e2", "unit"],
+  ] as const)("目標BPMの「%s」は受け付けず、原因どおりのエラーにする", (targetBpm, reason) => {
+    expect(parsePhraseDraft({ ...valid, currentBpm: "40", targetBpm })).toEqual({
+      ok: false,
+      field: "targetBpm",
+      error: BPM_INPUT_ERRORS[reason],
+    });
+  });
+
+  it("全角の「１００」「１２０」は100・120として受け付ける", () => {
+    expect(parsePhraseDraft({ ...valid, currentBpm: "１００", targetBpm: "１２０" })).toEqual({
+      ok: true,
+      value: { name: valid.name, currentBpm: 100, targetBpm: 120 },
+    });
+  });
+
+  it("受け付けた値は入力した数字と一致する整数で、40≦現在≦239・現在<目標≦240を満たす", () => {
+    const numericChars = fc.constantFrom(..."0123456789０１２３４５６７８９.,．， eBPMx".split(""));
+    const bpmText = fc.oneof(
+      fc.string(),
+      fc.string({ unit: numericChars, maxLength: 5 }),
+      fc.integer({ min: 0, max: 300 }).map(String),
+    );
+    const withoutLeadingZeros = (text: string) => normalizeIntegerInput(text).replace(/^0+(?=\d)/, "");
+    fc.assert(
+      fc.property(bpmText, bpmText, (currentBpm, targetBpm) => {
+        const result = parsePhraseDraft({ ...valid, currentBpm, targetBpm });
+        if (!result.ok) return;
+        const value = result.value;
+        expect(String(value.currentBpm)).toBe(withoutLeadingZeros(currentBpm));
+        expect(String(value.targetBpm)).toBe(withoutLeadingZeros(targetBpm));
+        expect(Number.isInteger(value.currentBpm) && Number.isInteger(value.targetBpm)).toBe(true);
+        expect(value.currentBpm).toBeGreaterThanOrEqual(BPM_MIN);
+        expect(value.currentBpm).toBeLessThanOrEqual(BPM_MAX - 1);
+        expect(value.targetBpm).toBeGreaterThan(value.currentBpm);
+        expect(value.targetBpm).toBeLessThanOrEqual(BPM_MAX);
+      }),
+    );
   });
 });
 
