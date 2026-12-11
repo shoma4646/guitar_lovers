@@ -221,4 +221,23 @@ describe("SessionRow", () => {
       expect(screen.UNSAFE_queryAllByProps({ name: "music_note" })).toHaveLength(0);
     });
   });
+  describe("練習時間の縦位置", () => {
+    const TODAY = new Date(2026, 9, 22, 7, 0, 0, 0).toISOString();
+    const THREE_DAYS_AGO = new Date(2026, 9, 19, 21, 0, 0, 0).toISOString();
+    const cases = [
+      ["今日・メモなし", TODAY, undefined],
+      ["今日・メモあり", TODAY, "イントロのリフを重点的に練習した"],
+      ["3日前・メモなし", THREE_DAYS_AGO, undefined],
+      ["3日前・メモあり", THREE_DAYS_AGO, "イントロのリフを重点的に練習した"],
+    ] as const;
+
+    it.each(cases)("%sの行は上揃えで、練習時間の列を中央に寄せない", (_, date, notes) => {
+      render(<SessionRow session={makeSession({ date, notes })} onDelete={jest.fn()} isFirst />);
+
+      const rowStyle = StyleSheet.flatten(screen.getByLabelText(/練習15分/).props.style);
+      const rightColStyle = StyleSheet.flatten(screen.getByTestId("session-row-right-col").props.style);
+      expect(rowStyle.alignItems).toBe("flex-start");
+      expect(rightColStyle.alignSelf).not.toBe("center");
+    });
+  });
 });
