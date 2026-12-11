@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { AccessibilityInfo, Alert, Keyboard, Modal, type AlertButton } from "react-native";
+import { AccessibilityInfo, Alert, Keyboard, Modal, StyleSheet, type AlertButton } from "react-native";
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import { isInsideVerticalScroll } from "@/shared/testing/sheetScroll";
 import { AddSessionModal } from "../AddSessionModal";
@@ -16,6 +16,20 @@ function renderSheet(onSave: jest.Mock = jest.fn(async () => undefined)) {
 }
 
 describe("AddSessionModal", () => {
+  it("2つの入力欄は文字の拡大に上限があり、高さを固定せずメモ欄は80pt以上を保つ", () => {
+    renderSheet();
+
+    const duration = screen.getByLabelText("練習時間入力");
+    const notes = screen.getByLabelText("メモ入力");
+    expect(duration.props.maxFontSizeMultiplier).toBeDefined();
+    expect(notes.props.maxFontSizeMultiplier).toBeDefined();
+    expect(StyleSheet.flatten(duration.props.style).height).toBeUndefined();
+    const notesStyle = StyleSheet.flatten(notes.props.style);
+    expect(notesStyle.height).toBeUndefined();
+    expect(notesStyle.minHeight).toBeGreaterThanOrEqual(80);
+    expect(notesStyle.maxHeight).toBeGreaterThan(notesStyle.minHeight as number);
+  });
+
   it("共通のBottomSheetに「練習を記録」の見出しで載っている", () => {
     renderSheet();
 
