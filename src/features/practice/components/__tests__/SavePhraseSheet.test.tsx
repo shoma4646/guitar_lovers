@@ -120,6 +120,20 @@ describe("SavePhraseSheet", () => {
       );
     });
 
+    it("目標BPMに小数の「130.5」を入れて保存すると、onSaveは呼ばれず小数のエラーが出る", () => {
+      const onSave = jest.fn();
+      setup(onSave);
+      fireEvent.changeText(screen.getByLabelText("フレーズ名入力"), "速弾き");
+      fireEvent.changeText(screen.getByLabelText("目標BPM入力"), "130.5");
+
+      pressSave();
+
+      expect(onSave).not.toHaveBeenCalled();
+      expect(screen.getByTestId("save-phrase-error-targetBpm")).toHaveTextContent(
+        "小数は入力できません。整数で入力してください",
+      );
+    });
+
     it("入力を直すとエラーの文字は消える", () => {
       setup(jest.fn());
       pressSave();
