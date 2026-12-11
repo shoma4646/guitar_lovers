@@ -120,7 +120,7 @@ export function SessionRow({ session, onDelete, isFirst }: Props) {
           </Text>
         )}
       </View>
-      <View style={styles.rightCol}>
+      <View testID="session-row-right-col" style={styles.rightCol}>
         <Text
           className="text-body-md"
           style={{
@@ -144,10 +144,14 @@ export function SessionRow({ session, onDelete, isFirst }: Props) {
   );
 }
 
+// 練習時間の1行目を日付の1行目と縦中央でそろえるため、text-body-lg と text-body-md の行の高さを使う
+const DATE_LINE_HEIGHT = 27;
+const DURATION_LINE_HEIGHT = 24;
+
 const styles = StyleSheet.create({
   row: {
     flexDirection: "row",
-    alignItems: "center",
+    alignItems: "flex-start",
     minHeight: 56,
     paddingVertical: spacing.xs,
     gap: spacing.md,
@@ -162,5 +166,6 @@ const styles = StyleSheet.create({
   },
   rightCol: {
     alignItems: "flex-end",
+    paddingTop: (DATE_LINE_HEIGHT - DURATION_LINE_HEIGHT) / 2,
   },
 });
