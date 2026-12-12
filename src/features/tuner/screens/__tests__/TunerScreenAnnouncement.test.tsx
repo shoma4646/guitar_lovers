@@ -33,6 +33,7 @@ function detector(hz: number | null): PitchDetectorState {
     pausedForSilence: false,
     pause: jest.fn(),
     resume: jest.fn(),
+    requestPermission: jest.fn(),
   };
 }
 

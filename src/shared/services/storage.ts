@@ -40,6 +40,7 @@ export const STORAGE_KEYS = {
   PHRASE_ATTEMPTS: "@guitar_lovers/phrase_attempts",
   REMINDER_SETTINGS: "@guitar_lovers/reminder_settings",
   TUNER_SETTINGS: "@guitar_lovers/tuner_settings",
+  MIC_PERMISSION_REQUESTED_AT: "@guitar_lovers/mic_permission_requested_at",
   SCHEMA_VERSION: "@guitar_lovers/schema_version",
 } as const;
 
@@ -523,6 +524,33 @@ export function saveTunerSettings(settings: TunerSettings): Promise<TunerSetting
     await writeObject(STORAGE_KEYS.TUNER_SETTINGS, valid);
     return valid;
   });
+}
+
+const micPermissionRequestedAtSchema = z.iso.datetime().nullable();
+
+/**
+ * チューナーでマイクの許可をOSへ依頼し、まだ許可を確認できていない場合にその日時を返す。それ以外はnull
+ */
+export function getMicPermissionRequestedAt(): Promise<string | null> {
+  return serialized(() =>
+    readObject(STORAGE_KEYS.MIC_PERMISSION_REQUESTED_AT, micPermissionRequestedAtSchema, null)
+  );
+}
+
+/**
+ * チューナーでマイクの許可をOSへ依頼したことを記録する
+ */
+export function markMicPermissionRequested(): Promise<void> {
+  return serialized(() =>
+    writeObject(STORAGE_KEYS.MIC_PERMISSION_REQUESTED_AT, new Date().toISOString())
+  );
+}
+
+/**
+ * マイクの許可を確認できたときに、依頼の記録を消す
+ */
+export function clearMicPermissionRequested(): Promise<void> {
+  return serialized(() => AsyncStorage.removeItem(STORAGE_KEYS.MIC_PERMISSION_REQUESTED_AT));
 }
 
 // ============================================================

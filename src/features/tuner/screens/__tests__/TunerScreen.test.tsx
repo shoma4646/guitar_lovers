@@ -54,6 +54,7 @@ function detector(hz: number | null): PitchDetectorState {
     pausedForSilence: false,
     pause: jest.fn(),
     resume: jest.fn(),
+    requestPermission: jest.fn(),
   };
 }
 
@@ -361,9 +362,86 @@ describe("TunerScreen の✓は「今合っている」弦だけに付ける", (
   });
 });
 
+describe("TunerScreen のマイク許可の案内", () => {
+  const EXPLANATION = "チューナーはマイクで弦の音を拾います。音声は端末内で処理し、保存・送信しません";
+
+  it("未依頼のときは用途の説明と「マイクを許可」を出し、押すと1回だけ requestPermission を呼ぶ", () => {
+    mockDetector = { ...detector(null), status: "needsPermission" };
+    render(<TunerScreen />);
+
+    expect(screen.getByText(EXPLANATION)).toBeTruthy();
+    fireEvent.press(screen.getByRole("button", { name: "マイクを許可" }));
+
+    expect(mockDetector.requestPermission).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("button", { name: "端末の設定を開く" })).toBeNull();
+  });
+
+  it("説明文は「端末内で処理」「保存・送信しない」をポリシー・FAQと同じ言い回しで伝える", () => {
+    expect(EXPLANATION).toContain("端末内で処理");
+    expect(EXPLANATION).toContain("保存・送信しません");
+  });
+
+  it("アプリから再依頼できる拒否では「もう一度許可」と「設定を開く」を出す", () => {
+    mockDetector = { ...detector(null), status: "denied" };
+    render(<TunerScreen />);
+
+    expect(screen.getByText(EXPLANATION)).toBeTruthy();
+    fireEvent.press(screen.getByRole("button", { name: "もう一度許可" }));
+
+    expect(mockDetector.requestPermission).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("button", { name: "端末の設定を開く" })).toBeTruthy();
+  });
+
+  it("設定アプリからしか許可できないときは「設定を開く」だけを出す", () => {
+    mockDetector = { ...detector(null), status: "blocked" };
+    render(<TunerScreen />);
+
+    expect(screen.getByText("マイクの利用が許可されていません")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "端末の設定を開く" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "もう一度許可" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "マイクを許可" })).toBeNull();
+  });
+
+  it.each(["listening", "requesting", "idle", "error"] as const)("%s のときは許可の案内を出さない", (status) => {
+    mockDetector = { ...detector(null), status };
+    render(<TunerScreen />);
+
+    expect(screen.queryByText(EXPLANATION)).toBeNull();
+    expect(screen.queryByRole("button", { name: "マイクを許可" })).toBeNull();
+  });
+
+  it.each([
+    ["needsPermission", "マイクを許可"],
+    ["denied", "もう一度許可"],
+  ] as const)("%s の「%s」はタップ領域が縦横44pt以上で、文字サイズを上げても高さ内に収まる", (status, name) => {
+    mockDetector = { ...detector(null), status };
+    render(<TunerScreen />);
+
+    const button = screen.getByRole("button", { name });
+    const buttonStyle = StyleSheet.flatten(button.props.style);
+    const label = screen.getByText(name);
+    const fontSize = StyleSheet.flatten(label.props.style).fontSize;
+    expect(minTouchTargetSize(button).height).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET);
+    // 幅は文字数で決まるため、1文字分と左右の余白だけで下限を見積もる
+    expect(buttonStyle.paddingHorizontal * 2 + fontSize).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET);
+    expect(fontSize * label.props.maxFontSizeMultiplier).toBeLessThan(buttonStyle.height);
+  });
+
+  it("幅が狭く文字サイズが大きくても説明文が切れないよう、行数と高さを固定しない", () => {
+    mockDetector = { ...detector(null), status: "needsPermission" };
+    render(<TunerScreen />);
+
+    const text = screen.getByText(EXPLANATION);
+    expect(text.props.numberOfLines).toBeUndefined();
+    expect(StyleSheet.flatten(text.props.style).height).toBeUndefined();
+    expect(StyleSheet.flatten(text.parent?.parent?.props.style).height).toBeUndefined();
+  });
+});
+
 describe("TunerScreen の文字だけのボタンのタップ領域", () => {
   it.each([
     [{ status: "denied", pausedByUser: false }, "端末の設定を開く", "設定を開く"],
+    [{ status: "blocked", pausedByUser: false }, "端末の設定を開く", "設定を開く"],
     [{ status: "idle", pausedByUser: true }, "再開する", "再開する"],
     [{ status: "error", pausedByUser: false }, "もう一度試す", "もう一度試す"],
   ] as const)("%o のときの「%s」は本体＋hitSlopで縦横44pt以上、文字は13ptの太字のまま", (state, name, text) => {

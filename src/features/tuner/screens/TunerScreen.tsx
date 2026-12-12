@@ -15,6 +15,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { useRouter } from "expo-router";
+import { Button } from "@/shared/components/atoms/Button";
 import { Icon } from "@/shared/components/atoms/Icon";
 import { IconButton } from "@/shared/components/atoms/IconButton";
 import { SegmentedControl } from "@/shared/components/atoms/SegmentedControl";
@@ -77,6 +78,10 @@ function tunerDisplayKey(hz: number | null, notes: string[]): string | null {
   return `${hzDisplayDigits(hz)}|${reading}`;
 }
 
+/** マイクの許可を求める・断られたときに出す用途の説明。プライバシーポリシー・FAQと同じ内容にそろえる */
+const MIC_PERMISSION_EXPLANATION =
+  "チューナーはマイクで弦の音を拾います。音声は端末内で処理し、保存・送信しません";
+
 type MicChipTone = "active" | "paused" | "warning";
 
 const MIC_CHIP_DOT_COLOR: Record<MicChipTone, string> = {
@@ -127,7 +132,8 @@ function getMicChipConfig(
   if (status === "listening") {
     return { label: "マイク入力中", tone: "active", onPress: pause, hint: "タップで一時停止" };
   }
-  if (status === "denied") return { label: "マイク未許可", tone: "warning" };
+  if (status === "needsPermission") return { label: "マイク未許可", tone: "paused" };
+  if (status === "denied" || status === "blocked") return { label: "マイク未許可", tone: "warning" };
   if (status === "error") return { label: "マイクエラー", tone: "warning", onPress: resume, hint: "タップで再試行" };
   return { label: "準備中…", tone: "paused" };
 }
@@ -153,8 +159,16 @@ export function TunerScreen() {
     (detectedHz: number | null) => tunerDisplayKey(detectedHz, preset.notes),
     [preset],
   );
-  const { status, hz: detectedHz, inputLevelDb, pausedByUser, pausedForSilence, pause, resume } =
-    usePitchDetector(hzDisplayKey);
+  const {
+    status,
+    hz: detectedHz,
+    inputLevelDb,
+    pausedByUser,
+    pausedForSilence,
+    pause,
+    resume,
+    requestPermission,
+  } = usePitchDetector(hzDisplayKey);
   // 保存したプリセットを読み終えるまでは、既定のスタンダードで「締める/緩める」を出さない
   const hz = isPresetLoading ? null : detectedHz;
   useKeepAwakeWhileFocused(shouldKeepAwakeWhileTuning(status), TUNER_KEEP_AWAKE_TAG);
@@ -229,7 +243,9 @@ export function TunerScreen() {
     ? "しばらく音が無いので一時停止しました"
     : pausedByUser
       ? "一時停止中です"
-      : status === "denied"
+      : status === "needsPermission"
+        ? "マイクの許可が必要です"
+        : status === "denied" || status === "blocked"
         ? "マイクの利用が許可されていません"
         : status === "error"
           ? "マイクを開始できませんでした"
@@ -241,9 +257,9 @@ export function TunerScreen() {
 
   const badgeTone: BadgeTone = pausedByUser
     ? "idle"
-    : status === "denied" || status === "error"
+    : status === "denied" || status === "blocked" || status === "error"
       ? "warn"
-      : status === "requesting"
+      : status === "requesting" || status === "needsPermission"
         ? "idle"
         : focusedStringIndex !== null
           ? currentState === "in"
@@ -253,6 +269,8 @@ export function TunerScreen() {
 
   const badgeStyle = BADGE_STYLE[badgeTone];
   const micChipConfig = getMicChipConfig(status, pausedByUser, pause, resume);
+  const showsMicPermissionGuide =
+    status === "needsPermission" || status === "denied" || status === "blocked";
   const resumeActionLabel = pausedByUser ? "再開する" : status === "error" ? "もう一度試す" : null;
 
   const noteAnimatedStyle = useAnimatedStyle(() => ({ opacity: noteOpacity.value }));
@@ -328,13 +346,23 @@ export function TunerScreen() {
               </Text>
             </View>
 
-            {status === "denied" && (
-              <TextButton
-                label="設定を開く"
-                accessibilityLabel="端末の設定を開く"
-                onPress={() => void Linking.openSettings()}
-                style={styles.textAction}
-              />
+            {showsMicPermissionGuide && (
+              <View style={styles.permissionGuide}>
+                <Text style={styles.permissionText}>{MIC_PERMISSION_EXPLANATION}</Text>
+                {status === "needsPermission" && (
+                  <Button label="マイクを許可" icon="mic" onPress={requestPermission} />
+                )}
+                {status === "denied" && (
+                  <Button label="もう一度許可" variant="tonal" onPress={requestPermission} />
+                )}
+                {status !== "needsPermission" && (
+                  <TextButton
+                    label="設定を開く"
+                    accessibilityLabel="端末の設定を開く"
+                    onPress={() => void Linking.openSettings()}
+                  />
+                )}
+              </View>
             )}
 
             {resumeActionLabel !== null && (
@@ -489,6 +517,17 @@ const styles = StyleSheet.create({
   },
   textAction: {
     alignSelf: "center",
+  },
+  permissionGuide: {
+    alignItems: "center",
+    // 「設定を開く」の hitSlop（16pt）が上のボタンに重ならない間隔
+    gap: 20,
+  },
+  permissionText: {
+    fontSize: 14,
+    lineHeight: 20,
+    color: colors.onSurfaceVariant,
+    textAlign: "center",
   },
   stringGrid: {
     flexDirection: "row",
