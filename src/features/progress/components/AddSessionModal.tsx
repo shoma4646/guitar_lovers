@@ -94,8 +94,16 @@ export function AddSessionModal({ visible, onClose, onSave }: Props) {
     onClose();
   }, [onClose, resetForm]);
 
+  const hasUnsavedInput = durationMinutes.trim() !== "" || notes.trim() !== "";
+
   return (
-    <BottomSheet visible={visible} onClose={handleClose} title="練習を記録" onDismissed={handleDismissed}>
+    <BottomSheet
+      visible={visible}
+      onClose={handleClose}
+      title="練習を記録"
+      onDismissed={handleDismissed}
+      hasUnsavedInput={hasUnsavedInput}
+    >
       <View style={styles.body}>
         <View style={styles.field}>
           <Text style={styles.inputLabel}>練習時間（分）</Text>

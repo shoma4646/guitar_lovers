@@ -243,6 +243,65 @@ describe("SavePhraseSheet", () => {
   });
 });
 
+describe("SavePhraseSheet を入力の途中で閉じるとき", () => {
+  let alertSpy: jest.SpyInstance;
+
+  beforeEach(() => {
+    alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    alertSpy.mockRestore();
+  });
+
+  function renderSheet() {
+    const onClose = jest.fn();
+    render(<SavePhraseSheet visible onClose={onClose} defaultBpm={80} range={RANGE} onSave={jest.fn()} />);
+    return { onClose };
+  }
+
+  it("名前を入れて右上の「閉じる」を押すと、破棄の確認を出して閉じない", () => {
+    const { onClose } = renderSheet();
+    fireEvent.changeText(screen.getByLabelText("フレーズ名入力"), "サビのソロ");
+
+    fireEvent.press(screen.getByRole("button", { name: "閉じる" }));
+
+    expect(alertSpy).toHaveBeenCalledTimes(1);
+    expect(alertSpy.mock.calls[0][0]).toBe("入力した内容を破棄しますか？");
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("目標BPMだけ変えて閉じても、破棄の確認を出す", () => {
+    const { onClose } = renderSheet();
+    fireEvent.changeText(screen.getByLabelText("目標BPM入力"), "140");
+
+    fireEvent.press(screen.getByRole("button", { name: "閉じる" }));
+
+    expect(alertSpy).toHaveBeenCalledTimes(1);
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("何も変えずに「閉じる」を押すと、確認なしで閉じる", () => {
+    const { onClose } = renderSheet();
+
+    fireEvent.press(screen.getByRole("button", { name: "閉じる" }));
+
+    expect(alertSpy).not.toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("入力してから初期値に戻したときは、確認なしで閉じる", () => {
+    const { onClose } = renderSheet();
+    fireEvent.changeText(screen.getByLabelText("フレーズ名入力"), "サビ");
+    fireEvent.changeText(screen.getByLabelText("フレーズ名入力"), "");
+
+    fireEvent.press(screen.getByRole("button", { name: "閉じる" }));
+
+    expect(alertSpy).not.toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("SavePhraseSheet の文字を大きくしたとき", () => {
   it("入力欄と「保存する」はシートの縦スクロールの中に描き、画面からはみ出しても届く", () => {
     setup(jest.fn());

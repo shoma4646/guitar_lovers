@@ -6,6 +6,7 @@
 
 import { useEffect, useRef, type ReactNode } from "react";
 import {
+  Alert,
   Keyboard,
   KeyboardAvoidingView,
   Modal,
@@ -47,7 +48,11 @@ type Props = {
   scrollable?: boolean;
   /** スクロールの外、シートの下端に固定して出す中身（記録ボタンなど） */
   footer?: ReactNode;
+  /** 未保存の入力がある。trueの間は、利用者が閉じようとしたとき破棄してよいか確認してから閉じる */
+  hasUnsavedInput?: boolean;
 };
+
+const DISCARD_CONFIRM_TITLE = "入力した内容を破棄しますか？";
 
 export function BottomSheet({
   visible,
@@ -60,6 +65,7 @@ export function BottomSheet({
   onDismissed,
   scrollable = true,
   footer,
+  hasUnsavedInput = false,
 }: Props) {
   const insets = useSafeAreaInsets();
   const { height: windowHeight } = useWindowDimensions();
@@ -94,13 +100,24 @@ export function BottomSheet({
 
   const backdropStyle = useAnimatedStyle(() => ({ opacity: progress.value * 0.55 }));
 
+  const requestClose = () => {
+    if (!hasUnsavedInput) {
+      onClose();
+      return;
+    }
+    Alert.alert(DISCARD_CONFIRM_TITLE, undefined, [
+      { text: "編集を続ける", style: "cancel" },
+      { text: "破棄する", style: "destructive", onPress: onClose },
+    ]);
+  };
+
   // iOSの数字キーボードには閉じるキーが無く、背景タップがキーボードを閉じる唯一の手段になるため
   const handleBackdropPress = () => {
     if (Keyboard.isVisible()) {
       Keyboard.dismiss();
       return;
     }
-    onClose();
+    requestClose();
   };
 
   return (
@@ -108,7 +125,7 @@ export function BottomSheet({
       visible={visible}
       transparent
       animationType="none"
-      onRequestClose={onClose}
+      onRequestClose={requestClose}
       onDismiss={Platform.OS === "ios" ? onDismissed : undefined}
     >
       <View style={{ flex: 1, justifyContent: "flex-end" }}>
@@ -130,7 +147,7 @@ export function BottomSheet({
           <Animated.View
             testID="bottom-sheet"
             accessibilityViewIsModal
-            onAccessibilityEscape={onClose}
+            onAccessibilityEscape={requestClose}
             style={[
               {
                 // 割合で書くと高さが中身で決まる親を基準に計算され、シートが中身より縮むため数値で渡す
@@ -178,7 +195,7 @@ export function BottomSheet({
                 <IconButton
                   name="close"
                   accessibilityLabel="閉じる"
-                  onPress={onClose}
+                  onPress={requestClose}
                   style={{ marginRight: -10 }}
                 />
               ) : null}

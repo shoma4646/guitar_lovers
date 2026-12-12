@@ -323,6 +323,87 @@ describe("AddSessionModal の保存完了の知らせ", () => {
   });
 });
 
+describe("AddSessionModal を入力の途中で閉じるとき", () => {
+  let alertSpy: jest.SpyInstance;
+  let isVisibleSpy: jest.SpyInstance;
+
+  beforeEach(() => {
+    alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+    isVisibleSpy = jest.spyOn(Keyboard, "isVisible").mockReturnValue(false);
+  });
+
+  afterEach(() => {
+    alertSpy.mockRestore();
+    isVisibleSpy.mockRestore();
+  });
+
+  function pressBackdrop() {
+    fireEvent.press(screen.getByTestId("bottom-sheet-backdrop", { includeHiddenElements: true }));
+  }
+
+  function pressDiscard() {
+    const buttons = alertSpy.mock.calls[0][2] as AlertButton[];
+    act(() => buttons.find((b) => b.text === "破棄する")?.onPress?.());
+  }
+
+  it("メモだけ入れて背景を押すと、破棄の確認を出して閉じない", () => {
+    const { onClose } = renderSheet();
+    fireEvent.changeText(screen.getByLabelText("メモ入力"), "Aメロのカッティング");
+
+    pressBackdrop();
+
+    expect(alertSpy).toHaveBeenCalledTimes(1);
+    expect(alertSpy.mock.calls[0][0]).toBe("入力した内容を破棄しますか？");
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByLabelText("メモ入力").props.value).toBe("Aメロのカッティング");
+  });
+
+  it("練習時間だけ入れて閉じても、破棄の確認を出す", () => {
+    const { onClose } = renderSheet();
+    fireEvent.changeText(screen.getByLabelText("練習時間入力"), "30");
+
+    fireEvent.press(screen.getByRole("button", { name: "閉じる" }));
+
+    expect(alertSpy).toHaveBeenCalledTimes(1);
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("確認で「破棄する」を押すと、入力を消して1回だけ閉じる", () => {
+    const { onClose } = renderSheet();
+    fireEvent.changeText(screen.getByLabelText("練習時間入力"), "30");
+    fireEvent.changeText(screen.getByLabelText("メモ入力"), "メモ");
+
+    pressBackdrop();
+    pressDiscard();
+
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(screen.getByLabelText("練習時間入力").props.value).toBe("");
+    expect(screen.getByLabelText("メモ入力").props.value).toBe("");
+  });
+
+  it("何も入れずに背景を押すと、確認なしで閉じる", () => {
+    const { onClose } = renderSheet();
+
+    pressBackdrop();
+
+    expect(alertSpy).not.toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("保存に成功して閉じるときは、破棄の確認を出さない", async () => {
+    const { onClose } = renderSheet();
+    fireEvent.changeText(screen.getByLabelText("練習時間入力"), "30");
+    fireEvent.changeText(screen.getByLabelText("メモ入力"), "メモ");
+
+    await act(async () => {
+      fireEvent.press(screen.getByRole("button", { name: "記録する" }));
+    });
+
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(alertSpy.mock.calls.map((call) => call[0])).not.toContain("入力した内容を破棄しますか？");
+  });
+});
+
 describe("AddSessionModal のエラーの読み上げ", () => {
   let announceSpy: jest.SpyInstance;
 
