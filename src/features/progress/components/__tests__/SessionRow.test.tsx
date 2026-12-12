@@ -2,7 +2,26 @@ import { Alert, StyleSheet } from "react-native";
 import { fireEvent, render, screen } from "@testing-library/react-native";
 import type { PracticeSession } from "@/shared/types/models";
 import { colors, spacing } from "@/shared/theme";
+import tailwindConfig from "../../../../../tailwind.config.js";
 import { SessionRow } from "../SessionRow";
+
+const tailwindFontSize: Record<string, readonly (string | { lineHeight: string })[]> =
+  tailwindConfig.theme.extend.fontSize;
+
+/** classNameに含まれる text-<サイズ名> から、行の高さ(pt)を求める */
+function lineHeightOf(className: string | undefined): number {
+  const sizeName = (className ?? "")
+    .split(/\s+/)
+    .map((name) => name.replace(/^text-/, ""))
+    .find((name) => name in tailwindFontSize);
+  if (sizeName === undefined) throw new Error(`文字サイズのクラスがありません: ${className}`);
+  const [fontSize, options] = tailwindFontSize[sizeName];
+  if (typeof fontSize !== "string" || typeof options !== "object") {
+    throw new Error(`${sizeName}の定義が[文字サイズ, { lineHeight }]の形ではありません`);
+  }
+  const { lineHeight } = options;
+  return lineHeight.endsWith("px") ? parseFloat(lineHeight) : parseFloat(lineHeight) * parseFloat(fontSize);
+}
 
 const NOW = new Date(2026, 9, 22, 8, 0, 0, 0);
 
@@ -73,7 +92,7 @@ describe("SessionRow", () => {
     fireEvent.press(screen.getByLabelText(/10月21日/));
 
     expect(alertSpy).not.toHaveBeenCalled();
-    expect(screen.getByText("練習").props.numberOfLines).toBeUndefined();
+    expect(screen.getByText("練習").props.numberOfLines).toBe(1);
   });
 
   describe("メモの全文表示", () => {
@@ -103,6 +122,18 @@ describe("SessionRow", () => {
       fireEvent.press(row());
       expect(screen.getByText(LONG_NOTES).props.numberOfLines).toBe(1);
       expect(row().props.accessibilityState).toEqual(expect.objectContaining({ expanded: false }));
+    });
+
+    it("全文表示では行の高さ18pt以上の文字スタイルで折り返し、1行表示では今と同じ13ptの1行ラベルに戻す", () => {
+      const row = renderWithNotes();
+      expect(screen.getByText(LONG_NOTES).props.className).toBe("text-label-sm");
+      expect(lineHeightOf(screen.getByText(LONG_NOTES).props.className)).toBe(13);
+
+      fireEvent.press(row());
+      expect(lineHeightOf(screen.getByText(LONG_NOTES).props.className)).toBeGreaterThanOrEqual(18);
+
+      fireEvent.press(row());
+      expect(screen.getByText(LONG_NOTES).props.className).toBe("text-label-sm");
     });
 
     it("全文表示で行が伸びるよう、行に固定の高さを付けない", () => {
