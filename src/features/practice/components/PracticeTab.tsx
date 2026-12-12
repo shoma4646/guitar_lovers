@@ -749,6 +749,7 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
             ? { pointA: abLoop.pointA, pointB: abLoop.pointB }
             : null
         }
+        existingPhrases={allPhrases}
         onSave={handleSavePhrase}
       />
     </View>

@@ -10,8 +10,19 @@ jest.mock("react-native-safe-area-context", () => ({
 
 const RANGE = { pointA: 32, pointB: 45 };
 
-function setup(onSave: jest.Mock, defaultBpm = 80) {
-  render(<SavePhraseSheet visible onClose={jest.fn()} defaultBpm={defaultBpm} range={RANGE} onSave={onSave} />);
+type ExistingPhrase = { name: string; archivedAt?: string };
+
+function setup(onSave: jest.Mock, defaultBpm = 80, existingPhrases: ExistingPhrase[] = []) {
+  render(
+    <SavePhraseSheet
+      visible
+      onClose={jest.fn()}
+      defaultBpm={defaultBpm}
+      range={RANGE}
+      existingPhrases={existingPhrases}
+      onSave={onSave}
+    />,
+  );
 }
 
 function pressSave() {
@@ -63,6 +74,74 @@ describe("SavePhraseSheet", () => {
     await flushPromises();
 
     expect(onSave).toHaveBeenCalledWith({ name: "速弾き", currentBpm: 239, targetBpm: 240 });
+  });
+
+  describe("名前欄から打ってreturnで保存できる", () => {
+    it("シートを開くと名前欄にフォーカスが入り、returnキーは完了になる", () => {
+      setup(jest.fn());
+
+      const nameInput = screen.getByLabelText("フレーズ名入力");
+      expect(nameInput.props.autoFocus).toBe(true);
+      expect(nameInput.props.returnKeyType).toBe("done");
+    });
+
+    it("名前を入れてreturnを押すと、onSaveが1回呼ばれる", async () => {
+      const onSave = jest.fn().mockResolvedValue(undefined);
+      setup(onSave);
+
+      fireEvent.changeText(screen.getByLabelText("フレーズ名入力"), "速弾き");
+      fireEvent(screen.getByLabelText("フレーズ名入力"), "submitEditing");
+      await flushPromises();
+
+      expect(onSave).toHaveBeenCalledTimes(1);
+      expect(onSave).toHaveBeenCalledWith({ name: "速弾き", currentBpm: 80, targetBpm: 100 });
+    });
+
+    it("名前が空のままreturnを押すと、名前のエラーが出て保存しない", () => {
+      const onSave = jest.fn();
+      setup(onSave);
+
+      fireEvent(screen.getByLabelText("フレーズ名入力"), "submitEditing");
+
+      expect(screen.getByTestId("save-phrase-error-name")).toHaveTextContent("フレーズの名前を入力してください");
+      expect(onSave).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("保存済みのフレーズと同じ名前", () => {
+    const DUPLICATE_MESSAGE = "同じ名前のフレーズがあります（区別しやすい名前がおすすめです）";
+
+    it("「ソロ」があるとき「ソロ 」と入れると注意が出て読み上げ、「保存する」はそのまま押せる", async () => {
+      const onSave = jest.fn().mockResolvedValue(undefined);
+      setup(onSave, 80, [{ name: "ソロ" }]);
+
+      fireEvent.changeText(screen.getByLabelText("フレーズ名入力"), "ソロ ");
+
+      expect(screen.getByTestId("save-phrase-duplicate-name")).toHaveTextContent(DUPLICATE_MESSAGE);
+      expect(announceSpy).toHaveBeenCalledWith(DUPLICATE_MESSAGE);
+
+      pressSave();
+      await flushPromises();
+
+      expect(onSave).toHaveBeenCalledWith({ name: "ソロ", currentBpm: 80, targetBpm: 100 });
+    });
+
+    it("アーカイブ済みのフレーズとだけ同名なら、注意は出ない", () => {
+      setup(jest.fn(), 80, [{ name: "ソロ", archivedAt: "2026-01-01T00:00:00.000Z" }]);
+
+      fireEvent.changeText(screen.getByLabelText("フレーズ名入力"), "ソロ");
+
+      expect(screen.queryByText(DUPLICATE_MESSAGE)).toBeNull();
+    });
+
+    it("名前を変えて重ならなくなると、注意は消える", () => {
+      setup(jest.fn(), 80, [{ name: "ソロ" }]);
+
+      fireEvent.changeText(screen.getByLabelText("フレーズ名入力"), "ソロ");
+      fireEvent.changeText(screen.getByLabelText("フレーズ名入力"), "ソロ（サビ）");
+
+      expect(screen.queryByText(DUPLICATE_MESSAGE)).toBeNull();
+    });
   });
 
   describe("入力の誤りは、該当する欄の下に文字で出して読み上げる", () => {
@@ -160,6 +239,7 @@ describe("SavePhraseSheet", () => {
         onClose={jest.fn()}
         defaultBpm={80}
         range={{ pointA: 3590, pointB: 3605 }}
+        existingPhrases={[]}
         onSave={jest.fn()}
       />,
     );
@@ -224,6 +304,7 @@ describe("SavePhraseSheet", () => {
           onClose={() => setVisible(false)}
           defaultBpm={80}
           range={RANGE}
+          existingPhrases={[]}
           onSave={jest.fn()}
         />
       );
@@ -256,7 +337,7 @@ describe("SavePhraseSheet を入力の途中で閉じるとき", () => {
 
   function renderSheet() {
     const onClose = jest.fn();
-    render(<SavePhraseSheet visible onClose={onClose} defaultBpm={80} range={RANGE} onSave={jest.fn()} />);
+    render(<SavePhraseSheet visible onClose={onClose} defaultBpm={80} range={RANGE} existingPhrases={[]} onSave={jest.fn()} />);
     return { onClose };
   }
 

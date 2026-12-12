@@ -20,6 +20,8 @@ import {
   type SavePhraseInput,
 } from "@/features/practice/lib/parsePhraseDraft";
 import { formatDuration, formatSpokenDuration, shouldShowHours } from "@/features/practice/lib/formatters";
+import { findDuplicatePhraseName } from "@/features/practice/lib/phraseName";
+import type { PracticePhrase } from "@/shared/types/models";
 
 export type { SavePhraseInput };
 
@@ -30,19 +32,25 @@ type Props = {
   defaultBpm: number;
   /** 保存する区間（秒）。A点・B点のどちらかが未設定ならnull */
   range: { pointA: number; pointB: number } | null;
+  /** 保存済みのフレーズ。同じ名前を付けようとしたときの注意に使う */
+  existingPhrases: readonly Pick<PracticePhrase, "name" | "archivedAt">[];
   /** 保存処理。失敗時はrejectする（失敗の通知は呼び出し側が行う） */
   onSave: (input: SavePhraseInput) => Promise<void>;
 };
 
 type FieldError = { field: PhraseDraftField; message: string };
 
-export function SavePhraseSheet({ visible, onClose, defaultBpm, range, onSave }: Props) {
+const DUPLICATE_NAME_MESSAGE = "同じ名前のフレーズがあります（区別しやすい名前がおすすめです）";
+
+export function SavePhraseSheet({ visible, onClose, defaultBpm, range, existingPhrases, onSave }: Props) {
   const [isSaving, setIsSaving] = useState(false);
   // 再描画でボタンが無効化される前の連打も弾くため、stateとは別に同期的なフラグを持つ
   const isSavingRef = useRef(false);
   const [draft, setDraft] = useState<PhraseDraft>(() => defaultPhraseDraft(defaultBpm));
   const [fieldError, setFieldError] = useState<FieldError | null>(null);
+  const hasDuplicateName = findDuplicatePhraseName(draft.name, existingPhrases) !== undefined;
   useAnnounceOnChange(visible && fieldError !== null ? fieldError.message : null);
+  useAnnounceOnChange(visible && hasDuplicateName ? DUPLICATE_NAME_MESSAGE : null);
 
   useEffect(() => {
     if (visible) {
@@ -103,8 +111,16 @@ export function SavePhraseSheet({ visible, onClose, defaultBpm, range, onSave }:
             onChangeText={changeField("name")}
             placeholder="例: 速弾きフレーズ1"
             accessibilityLabel="フレーズ名入力"
+            autoFocus
+            returnKeyType="done"
+            onSubmitEditing={() => void handleSave()}
           />
           {errorFor("name")}
+          {hasDuplicateName && (
+            <Text testID="save-phrase-duplicate-name" style={{ fontSize: 12, color: colors.onSurfaceVariant }}>
+              {DUPLICATE_NAME_MESSAGE}
+            </Text>
+          )}
         </View>
 
         <View style={{ flexDirection: "row", gap: 12 }}>
