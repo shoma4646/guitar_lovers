@@ -6,6 +6,7 @@ import {
   SCHEMA_VERSION,
   STORAGE_KEYS,
   getFavoriteVideos,
+  getMicPermissionRequestedAt,
   getPhraseAttempts,
   getPracticePhrases,
   getPracticeSessions,
@@ -38,6 +39,7 @@ const READERS: Record<FixtureField, () => Promise<unknown>> = {
   phraseAttempts: getPhraseAttempts,
   reminderSettings: getReminderSettings,
   tunerSettings: getTunerSettings,
+  micPermissionRequestedAt: getMicPermissionRequestedAt,
 };
 
 function toFixtureField(keyName: DataKeyName): FixtureField {

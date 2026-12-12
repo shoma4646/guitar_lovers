@@ -8,10 +8,11 @@
  * タブのフォーカスとアプリのフォアグラウンド/バックグラウンドに連動して自動的に
  * start/stopし、一時停止した場合（pausedByUser）だけ自動再開を止める。
  * 一時停止は手動のほか、無音が一定時間続いたときにも自動で行う（pausedForSilence）。
+ * マイクの許可をOSへ依頼するのは requestPermission が呼ばれたときだけで、自動では依頼しない。
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AppState } from "react-native";
+import { AppState, Platform } from "react-native";
 import { useFocusEffect } from "expo-router";
 import { AudioManager, AudioRecorder } from "react-native-audio-api";
 import { PitchDetector } from "pitchy";
@@ -20,12 +21,14 @@ import { computeRms, rmsToDbfs } from "@/features/tuner/lib/inputLevel";
 import { decimateByAverage, PITCH_DECIMATION_FACTOR } from "@/features/tuner/lib/decimate";
 import { hzDisplayDigits, inputLevelDisplayDigits } from "@/features/tuner/lib/displayDigits";
 import { shouldAutoPause } from "@/features/tuner/lib/silenceAutoPause";
+import { classifyMicPermission, type MicPermissionState } from "@/features/tuner/lib/micPermission";
 import { usePracticeStore } from "@/stores/practice";
+import { getMicPermissionRequestedAt, markMicPermissionRequested } from "@/shared/services/storage";
 
 export type PitchDetectorStatus =
   | "idle"
   | "requesting"
-  | "denied"
+  | Exclude<MicPermissionState, "granted">
   | "listening"
   | "error";
 
@@ -41,8 +44,10 @@ export interface PitchDetectorState {
   pausedForSilence: boolean;
   /** マイク入力を一時停止する */
   pause: () => void;
-  /** マイク入力を再開する（権限が無ければ確認ダイアログを出す） */
+  /** マイク入力を再開する（許可が無ければ再開せず、許可の状態を status に出す） */
   resume: () => void;
+  /** OSへマイクの許可を依頼し、許可されれば録音を始める。利用者の操作からだけ呼ぶ */
+  requestPermission: () => void;
 }
 
 const PREFERRED_SAMPLE_RATE = 44100;
@@ -56,10 +61,18 @@ const UI_UPDATE_INTERVAL_MS = 50;
  */
 export const MIN_VOLUME_RMS = 0.0005;
 
-/** マイク録音の許可を確認・要求する。既に決定済みならダイアログは出ずその結果が返る */
-async function ensurePermission(): Promise<"granted" | "denied"> {
-  const permission = await AudioManager.requestRecordingPermissions();
-  return permission === "Granted" ? "granted" : "denied";
+/** マイク録音の許可の状態を、OSのダイアログを出さずに確認する */
+async function checkMicPermission(): Promise<MicPermissionState> {
+  const osStatus = await AudioManager.checkRecordingPermissions();
+  if (osStatus === "Granted") return "granted";
+  const requestedBefore = await getMicPermissionRequestedAt().then(
+    (requestedAt) => requestedAt !== null,
+    (e) => {
+      console.error("[tuner] マイク許可の依頼記録を読めません", e);
+      return false;
+    },
+  );
+  return classifyMicPermission(osStatus, requestedBefore, Platform.OS);
 }
 
 /** 録音セッションを解放し、Practice画面のメトロノームが前提とする再生設定へ戻す */
@@ -100,6 +113,7 @@ export function usePitchDetector(
   // pause()/resume()と同時に更新する。effect側は再購読を避けるためstateでなくこちらを読む
   const pausedByUserRef = useRef(false);
   const isFocusedRef = useRef(false);
+  const permissionRequestInFlightRef = useRef(false);
   const lastSignalAtRef = useRef(0);
 
   /** 録音リソースを解放し、再度startできる状態に戻す */
@@ -228,21 +242,39 @@ export function usePitchDetector(
     }
   }, [pauseWithReason, releaseRecorder]);
 
-  /** 権限を確認してから開始する。フォーカス復帰・フォアグラウンド復帰・再開ボタンの共通入口 */
-  const requestAndStart = useCallback(async () => {
+  /** 許可済みなら開始し、未許可ならその状態を出す。フォーカス復帰・フォアグラウンド復帰・再開ボタンの共通入口 */
+  const checkAndStart = useCallback(async () => {
     if (pausedByUserRef.current) return;
     if (recorderRef.current || startingRef.current) return;
     const runId = runIdRef.current;
     const isCancelled = () => runIdRef.current !== runId;
     setStatus("requesting");
-    const permission = await ensurePermission();
+    const permission = await checkMicPermission();
     if (isCancelled() || pausedByUserRef.current) return;
-    if (permission === "denied") {
-      setStatus("denied");
+    if (permission !== "granted") {
+      setStatus(permission);
       return;
     }
     await start();
   }, [start]);
+
+  const requestPermission = useCallback(async () => {
+    if (recorderRef.current || startingRef.current || permissionRequestInFlightRef.current) return;
+    permissionRequestInFlightRef.current = true;
+    const runId = runIdRef.current;
+    setStatus("requesting");
+    try {
+      // ダイアログ表示中に背面扱いになり、前面復帰側の確認が先に走ることがあるため、依頼の前に記録する
+      await markMicPermissionRequested().catch((e) =>
+        console.error("[tuner] マイク許可の依頼記録に失敗", e),
+      );
+      await AudioManager.requestRecordingPermissions();
+    } finally {
+      permissionRequestInFlightRef.current = false;
+    }
+    if (runIdRef.current !== runId) return;
+    await checkAndStart();
+  }, [checkAndStart]);
 
   const pause = useCallback(() => pauseWithReason("user"), [pauseWithReason]);
 
@@ -250,20 +282,24 @@ export function usePitchDetector(
     pausedByUserRef.current = false;
     setPausedByUser(false);
     setPausedForSilence(false);
-    void requestAndStart();
-  }, [requestAndStart]);
+    void checkAndStart();
+  }, [checkAndStart]);
+
+  const requestPermissionFromUser = useCallback(() => {
+    void requestPermission();
+  }, [requestPermission]);
 
   useFocusEffect(
     useCallback(() => {
       isFocusedRef.current = true;
       if (!pausedByUserRef.current) {
-        void requestAndStart();
+        void checkAndStart();
       }
       return () => {
         isFocusedRef.current = false;
         void stop();
       };
-    }, [requestAndStart, stop]),
+    }, [checkAndStart, stop]),
   );
 
   useEffect(() => {
@@ -271,11 +307,11 @@ export function usePitchDetector(
       if (nextState === "background") {
         void stop();
       } else if (nextState === "active" && isFocusedRef.current && !pausedByUserRef.current) {
-        void requestAndStart();
+        void checkAndStart();
       }
     });
     return () => subscription.remove();
-  }, [requestAndStart, stop]);
+  }, [checkAndStart, stop]);
 
   useEffect(() => {
     hzDisplayKeyRef.current = hzDisplayKey;
@@ -287,5 +323,14 @@ export function usePitchDetector(
     };
   }, [stop]);
 
-  return { status, hz, inputLevelDb, pausedByUser, pausedForSilence, pause, resume };
+  return {
+    status,
+    hz,
+    inputLevelDb,
+    pausedByUser,
+    pausedForSilence,
+    pause,
+    resume,
+    requestPermission: requestPermissionFromUser,
+  };
 }

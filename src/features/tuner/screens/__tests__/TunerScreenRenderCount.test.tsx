@@ -8,6 +8,10 @@ jest.mock("@/shared/components/molecules/ScreenFrame", () => ({
 jest.mock("@/shared/hooks/useKeepAwakeWhileFocused", () => ({
   useKeepAwakeWhileFocused: () => {},
 }));
+jest.mock("@/shared/services/storage", () => ({
+  getMicPermissionRequestedAt: async () => null,
+  markMicPermissionRequested: async () => {},
+}));
 jest.mock("@/features/tuner/api/useTunerSettings", () => {
   const loaded = { data: { preset: "standard" }, isPending: false };
   return { useTunerSettings: () => loaded };
@@ -53,6 +57,7 @@ let mockOnAudioReady: ((event: AudioReadyEvent) => void) | null = null;
 jest.mock("react-native-audio-api", () => ({
   AudioManager: {
     requestRecordingPermissions: async () => "Granted",
+    checkRecordingPermissions: async () => "Granted",
     setAudioSessionOptions: () => {},
   },
   AudioRecorder: jest.fn().mockImplementation(() => ({

@@ -5,6 +5,8 @@ import {
   STORAGE_KEYS,
   StorageValidationError,
   getTunerSettings,
+  getMicPermissionRequestedAt,
+  markMicPermissionRequested,
   saveTunerSettings,
 } from "../storage";
 import type { TunerSettings } from "@/shared/lib/schemas/tunerSettings";
@@ -51,5 +53,28 @@ describe("チューナー設定の保存と読み出し", () => {
       saveTunerSettings({ preset: "openG" } as unknown as TunerSettings),
     ).rejects.toBeInstanceOf(StorageValidationError);
     await expect(getTunerSettings()).resolves.toEqual({ preset: "halfStepDown" });
+  });
+});
+
+describe("マイク許可の依頼記録", () => {
+  it("未記録なら null、記録するとその日時を返す", async () => {
+    await expect(getMicPermissionRequestedAt()).resolves.toBeNull();
+
+    await markMicPermissionRequested();
+
+    await expect(getMicPermissionRequestedAt()).resolves.toMatch(/^\d{4}-\d{2}-\d{2}T/);
+  });
+
+  it("チューナー設定を保存しても依頼記録は消えない", async () => {
+    await markMicPermissionRequested();
+    await saveTunerSettings({ preset: "dropD" });
+
+    await expect(getMicPermissionRequestedAt()).resolves.not.toBeNull();
+  });
+
+  it("壊れた記録は退避して、依頼していない扱いにする", async () => {
+    await AsyncStorage.setItem(STORAGE_KEYS.MIC_PERMISSION_REQUESTED_AT, JSON.stringify("yesterday"));
+
+    await expect(getMicPermissionRequestedAt()).resolves.toBeNull();
   });
 });
