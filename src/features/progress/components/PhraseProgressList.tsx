@@ -17,15 +17,30 @@ const WIDEST_RANGE = { startBpm: 999, currentBpm: 999, targetBpm: 999 };
 /** 範囲欄の文字サイズの拡大上限 */
 const RANGE_MAX_FONT_SIZE_MULTIPLIER = 1.3;
 
+/** 一覧が空になった理由。フレーズが無いのか、すべて卒業したのかで案内を変える */
+export type PhraseProgressEmptyReason = "noPhrases" | "allGraduated";
+
+const EMPTY_MESSAGES: Record<PhraseProgressEmptyReason, string> = {
+  noPhrases: "練習タブでフレーズを保存すると、ここにBPMの推移が表示されます",
+  allGraduated: "上達中のフレーズはありません。すべて卒業しました",
+};
+
 type Props = {
   items: PhraseProgressSummary[];
+  /** 一覧が空のときに出す案内の種類。未指定ならフレーズが無い人向けの案内にする */
+  emptyReason?: PhraseProgressEmptyReason;
   /** 表示する最大件数。未指定なら全件表示する（全件シート用） */
   maxItems?: number;
   /** 先頭行の高さを測ったときに呼ばれる。表示行数を決める側が行の実測値を使うためのもの */
   onRowLayout?: (height: number) => void;
 };
 
-export function PhraseProgressList({ items, maxItems, onRowLayout }: Props) {
+export function PhraseProgressList({
+  items,
+  emptyReason = "noPhrases",
+  maxItems,
+  onRowLayout,
+}: Props) {
   const visible = maxItems !== undefined ? items.slice(0, maxItems) : items;
   const [rangeMinWidth, setRangeMinWidth] = useState<number | undefined>(undefined);
   const handleTemplateLayout = (event: LayoutChangeEvent) => {
@@ -33,11 +48,7 @@ export function PhraseProgressList({ items, maxItems, onRowLayout }: Props) {
   };
 
   if (visible.length === 0) {
-    return (
-      <Text style={styles.empty}>
-        練習タブでフレーズを保存すると、ここにBPMの推移が表示されます
-      </Text>
-    );
+    return <Text style={styles.empty}>{EMPTY_MESSAGES[emptyReason]}</Text>;
   }
 
   return (

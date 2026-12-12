@@ -104,3 +104,12 @@ describe("PhraseProgressList の空状態", () => {
     expect(screen.getByText(/^練習タブでフレーズを保存すると/)).toBeTruthy();
   });
 });
+
+describe("PhraseProgressList の空状態（すべて卒業済み）", () => {
+  it("卒業済みがあるときは初回向けの案内を出さず、すべて卒業したことを伝える", () => {
+    render(<PhraseProgressList items={[]} emptyReason="allGraduated" />);
+
+    expect(screen.getByText("上達中のフレーズはありません。すべて卒業しました")).toBeTruthy();
+    expect(screen.queryByText(/^練習タブでフレーズを保存すると/)).toBeNull();
+  });
+});

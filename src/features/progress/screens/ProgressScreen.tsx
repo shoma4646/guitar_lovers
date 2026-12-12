@@ -79,7 +79,7 @@ export function ProgressScreen() {
   const { mutate: deleteSession } = useDeletePracticeSession();
   const { inProgress, graduated } = usePhraseProgressSummaries();
 
-  const [phraseKind, setPhraseKind] = useState<PhraseKind>("active");
+  const [selectedPhraseKind, setSelectedPhraseKind] = useState<PhraseKind | undefined>(undefined);
   const [showRecentSheet, setShowRecentSheet] = useState(false);
   const [showAllPhrasesSheet, setShowAllPhrasesSheet] = useState(false);
   const [showAddModal, setShowAddModal] = useState(false);
@@ -160,6 +160,9 @@ export function ProgressScreen() {
     setAddVideoSheetOpen,
     router,
   ]);
+
+  const phraseKind =
+    selectedPhraseKind ?? (inProgress.length === 0 && graduated.length > 0 ? "graduated" : "active");
 
   const segmentItems: SegmentedItem<PhraseKind>[] = [
     { value: "active", label: "上達中", suffix: `${inProgress.length}` },
@@ -281,7 +284,7 @@ export function ProgressScreen() {
         <SegmentedControl
           items={segmentItems}
           value={phraseKind}
-          onChange={setPhraseKind}
+          onChange={setSelectedPhraseKind}
           role="tab"
           accessibilityLabel="進捗の種類"
         />
@@ -292,6 +295,7 @@ export function ProgressScreen() {
             {phraseKind === "active" ? (
               <PhraseProgressList
                 items={inProgress}
+                emptyReason={graduated.length > 0 ? "allGraduated" : "noPhrases"}
                 maxItems={listCap}
                 onRowLayout={setRowHeight}
               />

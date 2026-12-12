@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react-native";
 import { StyleSheet } from "react-native";
 import { countNestedVerticalScrolls, isInsideVerticalScroll } from "@/shared/testing/sheetScroll";
+import type { GraduatedPhraseSummary } from "@/features/progress/lib/phraseProgress";
 import { AllPhrasesProgressSheet } from "../AllPhrasesProgressSheet";
 
 jest.mock("react-native-safe-area-context", () => ({
@@ -68,5 +69,40 @@ describe("AllPhrasesProgressSheet を開いたときのタブ", () => {
     rerender(sheet(true, "graduated"));
 
     expectGraduatedSelected();
+  });
+});
+
+describe("AllPhrasesProgressSheet の上達中が空のときの案内", () => {
+  const graduatedSummary = {
+    phrase: { id: "g1", name: "卒業したフレーズ" },
+    startBpm: 80,
+    currentBpm: 160,
+    targetBpm: 160,
+    progressRatio: 1,
+    gainBpm: 80,
+    graduatedAt: new Date(2026, 10, 1).toISOString(),
+  } as GraduatedPhraseSummary;
+
+  it("卒業済みがあれば「すべて卒業しました」を出し、初回向けの案内は出さない", () => {
+    render(
+      <AllPhrasesProgressSheet
+        visible
+        onClose={jest.fn()}
+        inProgress={[]}
+        graduated={[graduatedSummary]}
+        initialKind="active"
+      />,
+    );
+
+    expect(screen.getByText("上達中のフレーズはありません。すべて卒業しました")).toBeTruthy();
+    expect(screen.queryByText(/^練習タブでフレーズを保存すると/)).toBeNull();
+  });
+
+  it("フレーズが1本もなければ初回向けの案内のまま", () => {
+    render(
+      <AllPhrasesProgressSheet visible onClose={jest.fn()} inProgress={[]} graduated={[]} initialKind="active" />,
+    );
+
+    expect(screen.getByText(/^練習タブでフレーズを保存すると/)).toBeTruthy();
   });
 });

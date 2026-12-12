@@ -64,7 +64,10 @@ export function AllPhrasesProgressSheet({
       />
       <ScrollView testID="all-phrases-progress-scroll" style={styles.scroll} showsVerticalScrollIndicator={false}>
         {kind === "active" ? (
-          <PhraseProgressList items={inProgress} />
+          <PhraseProgressList
+            items={inProgress}
+            emptyReason={graduated.length > 0 ? "allGraduated" : "noPhrases"}
+          />
         ) : (
           <GraduatedPhraseList items={graduated} />
         )}
