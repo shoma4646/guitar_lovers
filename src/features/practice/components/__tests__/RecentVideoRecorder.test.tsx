@@ -9,6 +9,8 @@ import {
   getRecentVideos,
   savePracticePhrase,
 } from "@/shared/services/storage";
+import * as storage from "@/shared/services/storage";
+import { Alert } from "react-native";
 import type { PracticePhrase } from "@/shared/types/models";
 import { usePracticeStore } from "@/stores/practice";
 import { startPhrasePracticeFromReminder } from "@/features/reminder/components/ReminderBridge";
@@ -171,6 +173,26 @@ describe("同じ動画のまま切り替えたとき", () => {
     usePracticeStore.getState().loadVideo(TARGET, "フレーズの動画");
 
     await expectRecentHead(TARGET, since);
+  });
+});
+
+describe("最近見た動画の保存に失敗したとき", () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it("利用者が操作した保存ではないので、ダイアログを出さずログに残すだけにする", async () => {
+    const failure = new Error("disk full");
+    const addSpy = jest.spyOn(storage, "addRecentVideo").mockRejectedValue(failure);
+    const alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+    const errorSpy = jest.spyOn(console, "error").mockImplementation(() => {});
+    renderWithRecorder();
+
+    usePracticeStore.getState().loadVideo(OTHER, "別の動画");
+
+    await waitFor(() => expect(errorSpy).toHaveBeenCalledWith(expect.any(String), failure));
+    expect(addSpy).toHaveBeenCalled();
+    expect(alertSpy).not.toHaveBeenCalled();
   });
 });
 
