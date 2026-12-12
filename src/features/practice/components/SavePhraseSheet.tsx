@@ -51,6 +51,11 @@ export function SavePhraseSheet({ visible, onClose, defaultBpm, range, onSave }:
     }
   }, [visible, defaultBpm]);
 
+  const initialDraft = defaultPhraseDraft(defaultBpm);
+  const hasUnsavedInput = (Object.keys(initialDraft) as PhraseDraftField[]).some(
+    (field) => draft[field] !== initialDraft[field],
+  );
+
   const changeField = (field: PhraseDraftField) => (text: string) => {
     setDraft((prev) => ({ ...prev, [field]: text }));
     setFieldError(null);
@@ -87,7 +92,7 @@ export function SavePhraseSheet({ visible, onClose, defaultBpm, range, onSave }:
     ) : null;
 
   return (
-    <BottomSheet visible={visible} onClose={onClose} title="フレーズとして保存">
+    <BottomSheet visible={visible} onClose={onClose} title="フレーズとして保存" hasUnsavedInput={hasUnsavedInput}>
       <View style={{ gap: 12, paddingTop: 8, paddingBottom: 8 }}>
         {range !== null && <RangeLabel pointA={range.pointA} pointB={range.pointB} />}
 

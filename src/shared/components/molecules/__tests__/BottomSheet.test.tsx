@@ -1,5 +1,5 @@
 import { render, fireEvent, screen, act } from "@testing-library/react-native";
-import { Keyboard, Modal, Platform, StyleSheet, Text } from "react-native";
+import { Alert, Keyboard, Modal, Platform, StyleSheet, Text, type AlertButton } from "react-native";
 import { isInsideVerticalScroll } from "@/shared/testing/sheetScroll";
 import { BottomSheet } from "../BottomSheet";
 
@@ -256,6 +256,100 @@ describe("BottomSheet の中身のスクロール", () => {
     const sheetChildren = screen.getByTestId("bottom-sheet").children;
     const lastChild = sheetChildren[sheetChildren.length - 1];
     expect(typeof lastChild === "string" ? null : lastChild.props.testID).toBe("bottom-sheet-footer");
+  });
+});
+
+describe("BottomSheet の未保存の入力（hasUnsavedInput）", () => {
+  let alertSpy: jest.SpyInstance;
+  let isVisibleSpy: jest.SpyInstance;
+  let dismissSpy: jest.SpyInstance;
+
+  beforeEach(() => {
+    alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+    isVisibleSpy = jest.spyOn(Keyboard, "isVisible").mockReturnValue(false);
+    dismissSpy = jest.spyOn(Keyboard, "dismiss").mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    alertSpy.mockRestore();
+    isVisibleSpy.mockRestore();
+    dismissSpy.mockRestore();
+  });
+
+  function renderWithInput(hasUnsavedInput: boolean) {
+    const onClose = jest.fn();
+    render(
+      <BottomSheet visible onClose={onClose} title="t" hasUnsavedInput={hasUnsavedInput}>
+        <Text>中身</Text>
+      </BottomSheet>,
+    );
+    return { onClose };
+  }
+
+  const closeRoutes: [string, () => void][] = [
+    ["背景", () => fireEvent.press(screen.getByTestId("bottom-sheet-backdrop", { includeHiddenElements: true }))],
+    ["右上の閉じる", () => fireEvent.press(screen.getByLabelText("閉じる"))],
+    ["Androidの戻る（onRequestClose）", () => act(() => screen.UNSAFE_getByType(Modal).props.onRequestClose())],
+    ["VoiceOverの2本指Z（onAccessibilityEscape）", () => fireEvent(screen.getByTestId("bottom-sheet"), "accessibilityEscape")],
+  ];
+
+  function pressAlertButton(text: string) {
+    const buttons = alertSpy.mock.calls[0][2] as AlertButton[];
+    const button = buttons.find((b) => b.text === text);
+    act(() => button?.onPress?.());
+  }
+
+  it.each(closeRoutes)("trueのとき%sで閉じようとすると、確認を出してonCloseは呼ばない", (_, close) => {
+    const { onClose } = renderWithInput(true);
+
+    close();
+
+    expect(alertSpy).toHaveBeenCalledTimes(1);
+    expect(alertSpy.mock.calls[0][0]).toBe("入力した内容を破棄しますか？");
+    const buttons = alertSpy.mock.calls[0][2] as AlertButton[];
+    expect(buttons.map((b) => [b.text, b.style])).toEqual([
+      ["編集を続ける", "cancel"],
+      ["破棄する", "destructive"],
+    ]);
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it.each(closeRoutes)("trueのとき%sの確認で「破棄する」を押すとonCloseを1回呼ぶ", (_, close) => {
+    const { onClose } = renderWithInput(true);
+
+    close();
+    pressAlertButton("破棄する");
+
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("確認で「編集を続ける」を押すと閉じない", () => {
+    const { onClose } = renderWithInput(true);
+
+    fireEvent.press(screen.getByLabelText("閉じる"));
+    pressAlertButton("編集を続ける");
+
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it.each(closeRoutes)("falseのとき%sでは確認を出さずにonCloseを1回呼ぶ", (_, close) => {
+    const { onClose } = renderWithInput(false);
+
+    close();
+
+    expect(alertSpy).not.toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("trueでもキーボード表示中の背景タップは、キーボードを閉じるだけで確認も出さない", () => {
+    isVisibleSpy.mockReturnValue(true);
+    const { onClose } = renderWithInput(true);
+
+    fireEvent.press(screen.getByTestId("bottom-sheet-backdrop", { includeHiddenElements: true }));
+
+    expect(dismissSpy).toHaveBeenCalledTimes(1);
+    expect(alertSpy).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
   });
 });
 
