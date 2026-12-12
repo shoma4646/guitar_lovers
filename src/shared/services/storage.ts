@@ -529,7 +529,7 @@ export function saveTunerSettings(settings: TunerSettings): Promise<TunerSetting
 const micPermissionRequestedAtSchema = z.iso.datetime().nullable();
 
 /**
- * チューナーでマイクの許可をOSへ最後に依頼した日時を返す。依頼していなければnull
+ * チューナーでマイクの許可をOSへ依頼し、まだ許可を確認できていない場合にその日時を返す。それ以外はnull
  */
 export function getMicPermissionRequestedAt(): Promise<string | null> {
   return serialized(() =>
@@ -544,6 +544,13 @@ export function markMicPermissionRequested(): Promise<void> {
   return serialized(() =>
     writeObject(STORAGE_KEYS.MIC_PERMISSION_REQUESTED_AT, new Date().toISOString())
   );
+}
+
+/**
+ * マイクの許可を確認できたときに、依頼の記録を消す
+ */
+export function clearMicPermissionRequested(): Promise<void> {
+  return serialized(() => AsyncStorage.removeItem(STORAGE_KEYS.MIC_PERMISSION_REQUESTED_AT));
 }
 
 // ============================================================

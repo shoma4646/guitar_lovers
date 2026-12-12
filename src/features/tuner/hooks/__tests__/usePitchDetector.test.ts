@@ -1,5 +1,5 @@
 import { act, renderHook, waitFor } from "@testing-library/react-native";
-import { AppState, type AppStateStatus } from "react-native";
+import { AppState, Platform, type AppStateStatus } from "react-native";
 import { AudioManager } from "react-native-audio-api";
 import { markMicPermissionRequested } from "@/shared/services/storage";
 import { usePracticeStore } from "@/stores/practice";
@@ -48,9 +48,15 @@ jest.mock("react-native-audio-api", () => ({
   AudioRecorder: jest.fn().mockImplementation(() => new MockRecorder()),
 }));
 
+let mockRequestedAt: string | null = null;
 jest.mock("@/shared/services/storage", () => ({
-  getMicPermissionRequestedAt: jest.fn(async () => null),
-  markMicPermissionRequested: jest.fn(async () => {}),
+  getMicPermissionRequestedAt: jest.fn(async () => mockRequestedAt),
+  markMicPermissionRequested: jest.fn(async () => {
+    mockRequestedAt = "2026-12-01T00:00:00.000Z";
+  }),
+  clearMicPermissionRequested: jest.fn(async () => {
+    mockRequestedAt = null;
+  }),
 }));
 
 async function renderFocused() {
@@ -213,6 +219,7 @@ describe("usePitchDetector がマイクの許可を求めるタイミング", ()
     appStateListener = null;
     requestPermission.mockClear();
     jest.mocked(markMicPermissionRequested).mockClear();
+    mockRequestedAt = null;
     addEventListenerSpy = jest
       .spyOn(AppState, "addEventListener")
       .mockImplementation((_type, listener) => {
@@ -223,6 +230,7 @@ describe("usePitchDetector がマイクの許可を求めるタイミング", ()
 
   afterEach(() => {
     addEventListenerSpy.mockRestore();
+    jest.restoreAllMocks();
     checkPermission.mockResolvedValue("Granted");
     requestPermission.mockResolvedValue("Granted");
   });
@@ -308,6 +316,36 @@ describe("usePitchDetector がマイクの許可を求めるタイミング", ()
     await waitFor(() => expect(hook.result.current.status).toBe("blocked"));
     expect(requestPermission).not.toHaveBeenCalled();
     expect(recorders).toHaveLength(0);
+  });
+
+  it("Android で許可済みを確認したら依頼記録を消し、後で許可が取り消されると説明からやり直す", async () => {
+    jest.replaceProperty(Platform, "OS", "android");
+    mockRequestedAt = "2026-12-01T00:00:00.000Z";
+    const hook = await focus();
+    await waitFor(() => expect(hook.result.current.status).toBe("listening"));
+
+    await changeAppState("background");
+    checkPermission.mockResolvedValue("Undetermined");
+    await changeAppState("active");
+
+    await waitFor(() => expect(hook.result.current.status).toBe("needsPermission"));
+    expect(requestPermission).not.toHaveBeenCalled();
+  });
+
+  it("OSへの依頼が失敗したら、準備中のまま止めずにエラーにする", async () => {
+    jest.spyOn(console, "error").mockImplementation(() => {});
+    checkPermission.mockResolvedValue("Undetermined");
+    const hook = await focus();
+    await waitFor(() => expect(hook.result.current.status).toBe("needsPermission"));
+
+    requestPermission.mockRejectedValueOnce(new Error("no activity"));
+    await act(async () => {
+      hook.result.current.requestPermission();
+    });
+
+    await waitFor(() => expect(hook.result.current.status).toBe("error"));
+    expect(recorders).toHaveLength(0);
+    jest.mocked(console.error).mockRestore();
   });
 
   it("許可済みならフォーカスで依頼せずに録音を始める", async () => {

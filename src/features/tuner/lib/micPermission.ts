@@ -12,7 +12,7 @@ export type MicPermissionState = "granted" | "needsPermission" | "denied" | "blo
 /**
  * OSの許可状態とアプリの依頼記録から、チューナーが取るべきマイク許可の状態を決める
  * @param osStatus - `checkRecordingPermissions` の結果
- * @param requestedBefore - このアプリでOSへ許可を依頼したことがあるか
+ * @param requestedBefore - このアプリでOSへ許可を依頼し、その後まだ許可を確認できていないか
  * @param platform - `Platform.OS`
  */
 export function classifyMicPermission(

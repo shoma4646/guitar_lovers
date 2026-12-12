@@ -5,6 +5,7 @@ import {
   STORAGE_KEYS,
   StorageValidationError,
   getTunerSettings,
+  clearMicPermissionRequested,
   getMicPermissionRequestedAt,
   markMicPermissionRequested,
   saveTunerSettings,
@@ -70,6 +71,13 @@ describe("マイク許可の依頼記録", () => {
     await saveTunerSettings({ preset: "dropD" });
 
     await expect(getMicPermissionRequestedAt()).resolves.not.toBeNull();
+  });
+
+  it("記録を消すと依頼していない扱いに戻る", async () => {
+    await markMicPermissionRequested();
+    await clearMicPermissionRequested();
+
+    await expect(getMicPermissionRequestedAt()).resolves.toBeNull();
   });
 
   it("壊れた記録は退避して、依頼していない扱いにする", async () => {

@@ -23,7 +23,11 @@ import { hzDisplayDigits, inputLevelDisplayDigits } from "@/features/tuner/lib/d
 import { shouldAutoPause } from "@/features/tuner/lib/silenceAutoPause";
 import { classifyMicPermission, type MicPermissionState } from "@/features/tuner/lib/micPermission";
 import { usePracticeStore } from "@/stores/practice";
-import { getMicPermissionRequestedAt, markMicPermissionRequested } from "@/shared/services/storage";
+import {
+  clearMicPermissionRequested,
+  getMicPermissionRequestedAt,
+  markMicPermissionRequested,
+} from "@/shared/services/storage";
 
 export type PitchDetectorStatus =
   | "idle"
@@ -64,7 +68,13 @@ export const MIN_VOLUME_RMS = 0.0005;
 /** マイク録音の許可の状態を、OSのダイアログを出さずに確認する */
 async function checkMicPermission(): Promise<MicPermissionState> {
   const osStatus = await AudioManager.checkRecordingPermissions();
-  if (osStatus === "Granted") return "granted";
+  if (osStatus === "Granted") {
+    // 「今回のみ」の失効や設定での取り消しの後に、Androidで2回拒否と誤判定しないよう消す
+    void clearMicPermissionRequested().catch((e) =>
+      console.error("[tuner] マイク許可の依頼記録を消せません", e),
+    );
+    return "granted";
+  }
   const requestedBefore = await getMicPermissionRequestedAt().then(
     (requestedAt) => requestedAt !== null,
     (e) => {
@@ -269,6 +279,10 @@ export function usePitchDetector(
         console.error("[tuner] マイク許可の依頼記録に失敗", e),
       );
       await AudioManager.requestRecordingPermissions();
+    } catch (e) {
+      console.error("[tuner] マイクの許可を依頼できません", e);
+      if (runIdRef.current === runId) setStatus("error");
+      return;
     } finally {
       permissionRequestInFlightRef.current = false;
     }

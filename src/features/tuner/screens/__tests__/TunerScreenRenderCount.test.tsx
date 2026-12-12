@@ -11,6 +11,7 @@ jest.mock("@/shared/hooks/useKeepAwakeWhileFocused", () => ({
 jest.mock("@/shared/services/storage", () => ({
   getMicPermissionRequestedAt: async () => null,
   markMicPermissionRequested: async () => {},
+  clearMicPermissionRequested: async () => {},
 }));
 jest.mock("@/features/tuner/api/useTunerSettings", () => {
   const loaded = { data: { preset: "standard" }, isPending: false };
