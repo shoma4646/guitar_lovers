@@ -45,6 +45,7 @@ function Section({ title, children }: SectionProps) {
           paddingHorizontal: spacing.xs,
           marginBottom: spacing.md,
         }}
+        numberOfLines={1}
       >
         {title}
       </Text>

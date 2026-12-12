@@ -127,7 +127,7 @@ export function FavoritesTab() {
         showsVerticalScrollIndicator={false}
       >
         {/* 最近の動画 */}
-        <Text accessibilityRole="header" className="text-label-sm text-on-surface-variant mb-sm">
+        <Text accessibilityRole="header" className="text-label-sm text-on-surface-variant mb-sm" numberOfLines={1}>
           最近見た動画
         </Text>
         <View style={{ gap: 16 }}>
@@ -169,6 +169,7 @@ export function FavoritesTab() {
                     <Text
                       className="text-label-sm mt-1"
                       style={{ color: colors.onSurfaceVariant, fontWeight: "600" }}
+                      numberOfLines={1}
                     >
                       {formatRelativeVideoDate(video.lastWatchedAt, today)}
                     </Text>
@@ -196,7 +197,7 @@ export function FavoritesTab() {
         </View>
 
         {/* お気に入り */}
-        <Text accessibilityRole="header" className="text-label-sm text-on-surface-variant mt-xl mb-sm">
+        <Text accessibilityRole="header" className="text-label-sm text-on-surface-variant mt-xl mb-sm" numberOfLines={1}>
           お気に入り
         </Text>
         <View style={{ gap: 16 }}>
@@ -236,6 +237,7 @@ export function FavoritesTab() {
                   <Text
                     className="text-label-sm mt-1"
                     style={{ color: colors.onSurfaceVariant, fontWeight: "600" }}
+                    numberOfLines={1}
                   >
                     {formatRelativeVideoDate(video.addedAt, today)}
                   </Text>

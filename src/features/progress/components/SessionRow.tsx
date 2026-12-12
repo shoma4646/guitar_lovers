@@ -103,11 +103,18 @@ export function SessionRow({ session, onDelete, isFirst }: Props) {
         >
           {dateShort}
         </Text>
-        {session.notes ? (
+        {session.notes && notesExpanded ? (
+          <Text
+            className="text-caption"
+            style={{ color: colors.onSurfaceVariant, fontWeight: "600", marginTop: 2 }}
+          >
+            {session.notes}
+          </Text>
+        ) : session.notes ? (
           <Text
             className="text-label-sm"
             style={{ color: colors.onSurfaceVariant, fontWeight: "600", marginTop: 2 }}
-            numberOfLines={notesExpanded ? undefined : 1}
+            numberOfLines={1}
           >
             {session.notes}
           </Text>
@@ -115,6 +122,7 @@ export function SessionRow({ session, onDelete, isFirst }: Props) {
           <Text
             className="text-label-sm"
             style={{ color: colors.onSurfaceVariant, fontWeight: "600", marginTop: 2 }}
+            numberOfLines={1}
           >
             練習
           </Text>
@@ -135,6 +143,7 @@ export function SessionRow({ session, onDelete, isFirst }: Props) {
           <Text
             className="text-label-sm"
             style={{ color: colors.onSurfaceVariant, fontWeight: "600", marginTop: 2 }}
+            numberOfLines={1}
           >
             {namedDay}
           </Text>
