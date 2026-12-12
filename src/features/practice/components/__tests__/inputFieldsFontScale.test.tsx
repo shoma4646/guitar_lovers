@@ -35,6 +35,7 @@ describe("大きな文字サイズで入力中の文字が切れない", () => {
           onClose={jest.fn()}
           defaultBpm={80}
           range={{ pointA: 32, pointB: 45 }}
+          existingPhrases={[]}
           onSave={jest.fn()}
         />,
       );
