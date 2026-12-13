@@ -2,7 +2,7 @@
  * 練習中の操作パネル
  *
  * ABループ・シークバー・A/B点・ブックマーク・区間保存・メトロノームを1枚のCardにまとめる。
- * メトロノームの音出し自体はPracticeTab側のuseMetronomeEngineが持ち、ここは表示とBPM操作の
+ * メトロノームの音出し自体はPracticeScreen側のuseMetronomeEngineが持ち、ここは表示とBPM操作の
  * 委譲だけを担当する（動画エラーでこのパネルごと消えても音が止まらないようにするため）。
  */
 

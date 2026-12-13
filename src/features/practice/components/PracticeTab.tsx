@@ -4,9 +4,7 @@
  * 動画読み込み前は今日の1本＋今日のフレーズ一覧、読み込み後は動画プレイヤー・操作パネル
  * （シークバー・ABループ・BPM・メトロノーム）・練習中バーの1画面を束ねるコンテナ。
  * WebViewの再生制御（sendToPlayer）はここで一元管理し、子コンポーネントへはpropsとして渡す。
- * メトロノームのエンジン（useMetronomeEngine）はloadedVideoIdの有無に関わらず常時呼び出す。
- * 動画エラーでPracticeControlPanelごと消えても音が止まらないようにするためと、
- * 動画読み込み前でもPracticeMenuSheet経由でメトロノーム単体を使えるようにするため。
+ * メトロノームの音出しはPracticeScreen側が持ち、ここはBPM・ON/OFFの表示と操作だけを扱う。
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -42,7 +40,7 @@ import {
   resolvePointTime,
 } from "@/features/practice/lib/abLoop";
 import { stepBpm } from "@/features/practice/lib/tempo";
-import { useMetronomeEngine } from "@/features/practice/hooks/useMetronomeEngine";
+import { useMetronomeSettings } from "@/features/practice/hooks/useMetronomeSettings";
 import { useConfirmPhraseSwitch } from "@/features/practice/hooks/useConfirmPhraseSwitch";
 import { useSaveTimerSession } from "@/features/practice/hooks/useSaveTimerSession";
 import { usePracticeTimerSeconds } from "@/features/practice/hooks/usePracticeTimerSeconds";
@@ -138,7 +136,7 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
   const { data: presets = [] } = useVideoPresets();
   const promptReminderPermission = useReminderPermissionPrompt();
   const confirmSwitch = useConfirmPhraseSwitch();
-  const { bpm: metronomeBpm, enabled: metronomeEnabled, beatsPerBar } = useMetronomeEngine();
+  const { bpm: metronomeBpm, enabled: metronomeEnabled, beatsPerBar } = useMetronomeSettings();
 
   const [showResultSheet, setShowResultSheet] = useState(false);
   const [showSavePhrase, setShowSavePhrase] = useState(false);

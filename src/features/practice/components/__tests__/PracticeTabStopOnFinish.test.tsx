@@ -56,10 +56,10 @@ jest.mock("@/features/practice/hooks/useSaveTimerSession", () => ({
 }));
 jest.mock("@/features/practice/hooks/useCloseVideo", () => ({ useCloseVideo: () => jest.fn() }));
 jest.mock("@/features/practice/hooks/usePausePlayerOnBlur", () => ({ usePausePlayerOnBlur: () => () => false }));
-jest.mock("@/features/practice/hooks/useMetronomeEngine", () => {
+jest.mock("@/features/practice/hooks/useMetronomeSettings", () => {
   const { usePracticeStore: store } = jest.requireActual<typeof import("@/stores/practice")>("@/stores/practice");
   return {
-    useMetronomeEngine: () => ({
+    useMetronomeSettings: () => ({
       bpm: store((s) => s.metronomeBpm),
       enabled: store((s) => s.metronomeEnabled),
      

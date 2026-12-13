@@ -1,9 +1,10 @@
 /**
  * メトロノームの音出しロジック
  *
- * BPM表示・ON/OFF操作のUIは呼び出し側（PracticeControlPanel）が持ち、ここでは
+ * BPM表示・ON/OFF操作のUIはPracticeControlPanel等が持ち、ここでは
  * 有効時のクリック音再生と、拍に合わせた拍ストア（useMetronomeBeatStore）の更新だけを担当する。
  * 拍は呼び出し側のstateに載せないため、拍が進んでも呼び出し側は描き直されない。
+ * 練習画面のサブタブ切り替えで止まらないよう、サブタブより外側（MetronomeEngine）で1つだけ呼び出す。
  * 旧MetronomeWidgetのスケジューリング処理をそのまま移設したもの。
  */
 
@@ -20,12 +21,13 @@ import {
 } from "@/features/practice/lib/metronomeScheduler";
 import { scheduleClick } from "@/features/practice/lib/metronomeClick";
 import { useStopMetronomeOnBlur } from "./useStopMetronomeOnBlur";
+import { METRONOME_BEATS_PER_BAR } from "./useMetronomeSettings";
 
-const BEATS_PER_BAR = 4;
 /** 開始直後の最初の拍までの猶予。0だとAudioContext起動前の時刻を予約して鳴らない */
 const FIRST_BEAT_DELAY_SEC = 0.05;
 
-export function useMetronomeEngine() {
+/** メトロノームがONの間クリック音を鳴らし、画面のフォーカスが外れたらOFFにする */
+export function useMetronomeEngine(): void {
   const bpm = usePracticeStore((s) => s.metronomeBpm);
   const enabled = usePracticeStore((s) => s.metronomeEnabled);
   useStopMetronomeOnBlur();
@@ -56,7 +58,7 @@ export function useMetronomeEngine() {
         intervalSec: intervalSecRef.current,
         lookaheadSec: METRONOME_LOOKAHEAD_SEC,
         beatIndex,
-        beatsPerBar: BEATS_PER_BAR,
+        beatsPerBar: METRONOME_BEATS_PER_BAR,
       });
       nextBeatTime = result.nextBeatTime;
       beatIndex = result.beatIndex;
@@ -80,6 +82,4 @@ export function useMetronomeEngine() {
       void ctx.close();
     };
   }, [enabled]);
-
-  return { bpm, enabled, beatsPerBar: BEATS_PER_BAR };
 }
