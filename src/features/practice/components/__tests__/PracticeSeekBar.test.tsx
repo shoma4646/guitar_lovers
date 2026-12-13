@@ -87,6 +87,35 @@ describe("PracticeSeekBar の無効化", () => {
   });
 });
 
+describe("PracticeSeekBar のA点・B点の目印", () => {
+  function renderWithLoop(duration: number) {
+    return render(
+      <PracticeSeekBar
+        currentTimeShared={{ value: 0 } as never}
+        duration={duration}
+        abLoop={{ pointA: 30, pointB: 45, enabled: true }}
+        onScrubStart={jest.fn()}
+        onScrubEnd={jest.fn()}
+        onScrubCancel={jest.fn()}
+      />,
+    );
+  }
+
+  it("長さが分かるまで（0秒の間）は、目印と区間の帯を描かない", () => {
+    renderWithLoop(0);
+    expect(screen.queryByTestId("seekbar-marker-A")).toBeNull();
+    expect(screen.queryByTestId("seekbar-marker-B")).toBeNull();
+    expect(screen.queryByTestId("seekbar-loop-range")).toBeNull();
+  });
+
+  it("長さが分かれば、目印と区間の帯をその位置に描く", () => {
+    renderWithLoop(120);
+    expect(screen.getByTestId("seekbar-marker-A")).toHaveStyle({ left: "25%" });
+    expect(screen.getByTestId("seekbar-marker-B")).toHaveStyle({ left: "37.5%" });
+    expect(screen.getByTestId("seekbar-loop-range")).toHaveStyle({ left: "25%", width: "12.5%" });
+  });
+});
+
 type Handlers = { onScrubStart: jest.Mock; onScrubEnd: jest.Mock; onScrubCancel: jest.Mock };
 
 let mounted: { view: ReturnType<typeof render>; key: number } | null = null;
