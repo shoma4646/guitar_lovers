@@ -1,4 +1,4 @@
-import { markerRatios, ratioToTime, timeToRatio } from "../seekBar";
+import { markerRatios, rangeRatio, ratioToTime, timeToRatio } from "../seekBar";
 
 describe("timeToRatio", () => {
   it("再生位置を0〜1の比率に変換する", () => {
@@ -50,5 +50,27 @@ describe("markerRatios", () => {
       { ratio: 0.75, label: "B" },
     ]);
     expect(markerRatios({ pointA: null, pointB: null }, 120)).toEqual([]);
+  });
+
+  it("長さが0以下（読み込み中）なら、A点・B点があっても空配列を返す", () => {
+    expect(markerRatios({ pointA: 30, pointB: 45 }, 0)).toEqual([]);
+    expect(markerRatios({ pointA: 30, pointB: 45 }, -1)).toEqual([]);
+    expect(markerRatios({ pointA: 30, pointB: 45 }, 120)).toHaveLength(2);
+  });
+});
+
+describe("rangeRatio", () => {
+  it("A点・B点の両方があれば区間を比率で返す", () => {
+    expect(rangeRatio({ pointA: 30, pointB: 90 }, 120)).toEqual({ start: 0.25, end: 0.75 });
+  });
+
+  it("どちらかが未設定なら null", () => {
+    expect(rangeRatio({ pointA: null, pointB: 90 }, 120)).toBeNull();
+    expect(rangeRatio({ pointA: 30, pointB: null }, 120)).toBeNull();
+  });
+
+  it("長さが0以下（読み込み中）なら null", () => {
+    expect(rangeRatio({ pointA: 30, pointB: 45 }, 0)).toBeNull();
+    expect(rangeRatio({ pointA: 30, pointB: 45 }, -1)).toBeNull();
   });
 });
