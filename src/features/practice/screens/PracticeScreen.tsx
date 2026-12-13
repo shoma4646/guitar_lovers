@@ -7,6 +7,7 @@
  * 動画読み込み後（練習中）はPracticeTabが自前のヘッダーを持つため、
  * この画面の日付ヘッダーとサブタブは隠して1画面の高さ予算を譲る
  * （動画読み込みは必ずpracticeサブタブ経由なので、隠している間activeTabがずれることはない）。
+ * メトロノームの音はサブタブを切り替えても止めないよう、サブタブの外側（MetronomeEngine）で鳴らす。
  */
 
 import React from "react";
@@ -22,6 +23,7 @@ import { PracticeTab } from "@/features/practice/components/PracticeTab";
 import { PresetsTab } from "@/features/practice/components/PresetsTab";
 import { FavoritesTab } from "@/features/practice/components/FavoritesTab";
 import { AddVideoSheet } from "@/features/practice/components/AddVideoSheet";
+import { MetronomeEngine } from "@/features/practice/components/MetronomeEngine";
 import { PracticeTimerIndicator } from "@/features/practice/components/PracticeTimerIndicator";
 import { useLocalDay } from "@/shared/hooks/useLocalDay";
 import { localDayToDate } from "@/shared/lib/localDay";
@@ -60,6 +62,7 @@ export function PracticeScreen() {
 
   return (
     <ErrorBoundary>
+      <MetronomeEngine />
       <ScreenFrame scrollWhenOverflow={!loadedVideoId} paddingBottom={isPracticing ? 0 : undefined}>
         {!loadedVideoId && (
           <>

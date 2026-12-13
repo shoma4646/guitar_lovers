@@ -4,6 +4,7 @@ import { usePracticeStore } from "@/stores/practice";
 import { useMetronomeBeatStore } from "@/stores/metronomeBeat";
 import type { PracticePhrase } from "@/shared/types/models";
 import { PracticeTab } from "../PracticeTab";
+import { MetronomeEngine } from "../MetronomeEngine";
 
 const PHRASE: PracticePhrase = {
   id: "p1",
@@ -126,7 +127,12 @@ describe("PracticeTab のメトロノーム再生中の描き直し", () => {
       usePracticeStore.getState().setMetronomeBpm(180);
       usePracticeStore.getState().setMetronomeEnabled(true);
     });
-    render(<PracticeTab onOpenAddVideo={jest.fn()} />);
+    render(
+      <>
+        <MetronomeEngine />
+        <PracticeTab onOpenAddVideo={jest.fn()} />
+      </>,
+    );
     act(() => {
       jest.advanceTimersByTime(100);
     });

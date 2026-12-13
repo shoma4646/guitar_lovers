@@ -43,8 +43,8 @@ jest.mock("@/features/practice/hooks/usePhraseLongPressActions", () => ({
   usePhraseLongPressActions: () => jest.fn(),
 }));
 jest.mock("@/features/practice/hooks/usePausePlayerOnBlur", () => ({ usePausePlayerOnBlur: () => () => false }));
-jest.mock("@/features/practice/hooks/useMetronomeEngine", () => ({
-  useMetronomeEngine: () => ({ bpm: 85, enabled: false, beatsPerBar: 4 }),
+jest.mock("@/features/practice/hooks/useMetronomeSettings", () => ({
+  useMetronomeSettings: () => ({ bpm: 85, enabled: false, beatsPerBar: 4 }),
 }));
 jest.mock("@/shared/hooks/useKeepAwakeWhileFocused", () => ({ useKeepAwakeWhileFocused: () => {} }));
 let mockOnTimeUpdate: ((time: number) => void) | null = null;

@@ -3,7 +3,7 @@
  *
  * 動画読み込み前はPracticeScreenのヘッダーから、読み込み後はPracticeTabのヘッダーから、
  * どちらも同じシートを開く（開閉状態はusePracticeStoreのtoolsSheetOpenで一元管理）。
- * メトロノームはPracticeTab側のuseMetronomeEngineの状態をpropsで受け取るだけで、
+ * メトロノームはPracticeTab側のuseMetronomeSettingsの状態をpropsで受け取るだけで、
  * ここで音出しロジックは持たない。
  */
 
