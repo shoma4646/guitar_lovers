@@ -9,18 +9,16 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState } from "react-native";
 import { useFocusEffect } from "expo-router";
-import { TUNING_THRESHOLD_CENTS } from "@/shared/constants/tuning";
+import {
+  msUntilTunedFlip,
+  nextTuneHold,
+  type NearestString,
+  type TuneHold,
+} from "@/features/tuner/lib/tunedStrings";
 
-/** 許容範囲内がこの時間続いたら弦をチューニング済みにする */
-const TUNED_HOLD_MS = 500;
-
-/** チューニング済みの弦で許容範囲外がこの時間続いたら✓を外す。音程の一瞬の揺れでは外さない */
-const DETUNED_HOLD_MS = 1000;
+export type { NearestString } from "@/features/tuner/lib/tunedStrings";
 
 const UNTUNED_STRINGS: readonly boolean[] = [false, false, false, false, false, false];
-
-/** 検出音に最も近い弦と、その弦からのセント差 */
-export type NearestString = { index: number; cents: number };
 
 export type TunedStrings = {
   /** 弦ごと（6弦〜1弦の順）のチューニング完了状態 */
@@ -35,7 +33,7 @@ export type TunedStrings = {
  */
 export function useTunedStrings(nearest: NearestString | null): TunedStrings {
   const [tunedStrings, setTunedStrings] = useState<readonly boolean[]>(UNTUNED_STRINGS);
-  const holdRef = useRef<{ stringIndex: number; inTune: boolean; since: number } | null>(null);
+  const holdRef = useRef<TuneHold | null>(null);
 
   const resetTunedStrings = useCallback(() => {
     setTunedStrings(UNTUNED_STRINGS);
@@ -59,21 +57,14 @@ export function useTunedStrings(nearest: NearestString | null): TunedStrings {
 
   // 検出値は表示と判定が変わったときしか届かないため、同じ判定が続く間も判定できるようタイマーで待つ
   useEffect(() => {
-    if (nearest === null) {
-      holdRef.current = null;
-      return;
-    }
-    const stringIndex = nearest.index;
-    const inTune = Math.abs(nearest.cents) <= TUNING_THRESHOLD_CENTS;
     const now = Date.now();
-    const previous = holdRef.current;
-    const hold =
-      previous !== null && previous.stringIndex === stringIndex && previous.inTune === inTune
-        ? previous
-        : { stringIndex, inTune, since: now };
+    const hold = nextTuneHold(holdRef.current, nearest, now);
     holdRef.current = hold;
-    if (tunedStrings[stringIndex] === inTune) return;
+    if (hold === null) return;
+    const remainingMs = msUntilTunedFlip(tunedStrings, hold, now);
+    if (remainingMs === null) return;
 
+    const { stringIndex, inTune } = hold;
     const applyJudgement = () =>
       setTunedStrings((prev) => {
         if (prev[stringIndex] === inTune) return prev;
@@ -81,7 +72,6 @@ export function useTunedStrings(nearest: NearestString | null): TunedStrings {
         next[stringIndex] = inTune;
         return next;
       });
-    const remainingMs = (inTune ? TUNED_HOLD_MS : DETUNED_HOLD_MS) - (now - hold.since);
     if (remainingMs <= 0) {
       applyJudgement();
       return;
