@@ -126,7 +126,7 @@ export function AddVideoSheet({ visible, onClose }: Props) {
           </View>
         ) : (
           <Button
-            label="コピーしたURLを貼り付けて読み込む"
+            label="URLを貼り付けて読み込む"
             icon="content_paste"
             variant="tonal"
             fullWidth

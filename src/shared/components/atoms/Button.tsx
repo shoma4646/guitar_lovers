@@ -40,6 +40,9 @@ type Props = {
 const HEIGHT: Record<ButtonSize, number> = { sm: 44, md: 48, lg: 52 };
 const FONT_SIZE: Record<ButtonSize, number> = { sm: 14, md: 15, lg: 16 };
 
+/** 高さ固定のボタンに長いラベルが収まらないとき、ここまで文字を縮めて1行に収める */
+const MIN_LABEL_FONT_SCALE = 0.8;
+
 const SURFACE: Record<ButtonVariant, { background: string; border?: string; foreground: string }> = {
   primary: { background: colors.primary, foreground: colors.onPrimary },
   tonal: { background: colors.primaryFixed, foreground: colors.onPrimaryFixedVariant },
@@ -100,8 +103,11 @@ export function Button({
       ]}
     >
       {icon ? <Icon name={icon} size={18} color={surface.foreground} /> : null}
-      <View>
+      <View style={{ flexShrink: 1 }}>
         <Text
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={MIN_LABEL_FONT_SCALE}
           maxFontSizeMultiplier={1.4}
           style={{ color: surface.foreground, fontSize: FONT_SIZE[size], fontWeight: "700" }}
         >
