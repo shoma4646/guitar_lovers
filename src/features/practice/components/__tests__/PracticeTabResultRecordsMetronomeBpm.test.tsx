@@ -11,6 +11,7 @@ import {
 import { usePracticeStore } from "@/stores/practice";
 import type { PracticePhrase } from "@/shared/types/models";
 import { PracticeTab } from "../PracticeTab";
+import { todayGoalBpm } from "@/features/practice/testing/todayGoalBpm";
 
 const GOAL_BPM = 85;
 const MOCK_METRONOME_BPM = 80;
@@ -118,7 +119,7 @@ describe("PracticeTab の記録するBPM", () => {
     await savePracticePhrase(PHRASE);
 
     act(() => {
-      usePracticeStore.getState().startPhrasePractice(PHRASE, GOAL_BPM);
+      usePracticeStore.getState().startPhrasePractice(PHRASE, todayGoalBpm(GOAL_BPM));
     });
     render(
       <QueryClientProvider client={queryClient}>
@@ -144,7 +145,7 @@ describe("PracticeTab の記録する回数", () => {
     await savePracticePhrase(PHRASE);
     act(() => {
       const store = usePracticeStore.getState();
-      store.startPhrasePractice(PHRASE, GOAL_BPM);
+      store.startPhrasePractice(PHRASE, todayGoalBpm(GOAL_BPM));
       for (let i = 0; i < reps; i++) store.incrementCompletedReps();
     });
     render(

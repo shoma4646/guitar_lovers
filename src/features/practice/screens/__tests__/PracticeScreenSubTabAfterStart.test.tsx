@@ -2,6 +2,7 @@ import { act, render, screen } from "@testing-library/react-native";
 import { usePracticeStore } from "@/stores/practice";
 import type { PracticePhrase } from "@/shared/types/models";
 import { PracticeScreen } from "../PracticeScreen";
+import { todayGoalBpm } from "@/features/practice/testing/todayGoalBpm";
 
 jest.mock("@/features/practice/components/MetronomeEngine", () => ({ MetronomeEngine: () => null }));
 jest.mock("@react-native-async-storage/async-storage", () => ({
@@ -62,7 +63,7 @@ describe("メニュー集・お気に入りを開いたまま別の画面から�
     render(<PracticeScreen />);
 
     act(() => {
-      usePracticeStore.getState().startPhrasePractice(phrase, 85);
+      usePracticeStore.getState().startPhrasePractice(phrase, todayGoalBpm(85));
     });
 
     expect(screen.getByTestId("mock-practice-tab")).toBeTruthy();

@@ -15,13 +15,13 @@ import { pickTodayPick } from "@/features/practice/lib/progression";
 import { usePhraseLongPressActions } from "@/features/practice/hooks/usePhraseLongPressActions";
 import { useTodayMenu } from "@/features/practice/hooks/useTodayMenu";
 import { PhraseMenuRow, needsLeadingIcon } from "./PhraseMenuRow";
-import type { PracticePhrase } from "@/shared/types/models";
+import type { PracticePhrase, TodayGoalBpm } from "@/shared/types/models";
 
 /** カード内に表示する行数。それ以上は「すべてのフレーズ」シートへ */
 const VISIBLE_COUNT = 3;
 
 type Props = {
-  onStartPhrase: (phrase: PracticePhrase, startBpm: number) => void;
+  onStartPhrase: (phrase: PracticePhrase, startBpm: TodayGoalBpm) => void;
   onOpenAllPhrases: () => void;
 };
 

@@ -4,7 +4,7 @@
  */
 
 import { create } from "zustand";
-import type { ABLoop, Bookmark, PracticePhrase } from "@/shared/types/models";
+import type { ABLoop, Bookmark, PracticePhrase, TodayGoalBpm } from "@/shared/types/models";
 import { clampBpm } from "@/shared/constants/bpm";
 import { isYouTubeVideoId } from "@/shared/lib/schemas/youtubeVideoId";
 import type { PlaybackRate } from "@/shared/constants/playback";
@@ -21,7 +21,7 @@ export const DEFAULT_TARGET_REPS = 3;
 export type ActivePhrasePractice = {
   phrase: PracticePhrase;
   /** 練習開始時の今日の目標BPM */
-  goalBpm: number;
+  goalBpm: TodayGoalBpm;
   /** 今日の目標BPMで弾く目標回数 */
   targetReps: number;
   /** 弾き終えた回数 */
@@ -140,17 +140,17 @@ interface PracticeState {
    * 今日の練習メニューからフレーズ練習を開始する
    * 動画・区間・再生速度・メトロノームBPM・練習中フレーズを一貫して設定し、回数0から始める
    */
-  startPhrasePractice: (phrase: PracticePhrase, goalBpm: number) => void;
+  startPhrasePractice: (phrase: PracticePhrase, goalBpm: TodayGoalBpm) => void;
   /**
    * 読み込み済みの動画のまま、練習中のフレーズとメトロノームBPMだけを設定して回数0から始める
    * 動画・区間・ブックマークは作り直さない。フレーズの動画が読み込み中の動画と違えばstartPhrasePracticeと同じく読み込む
    */
-  startPracticeOnLoadedVideo: (phrase: PracticePhrase, goalBpm: number) => void;
+  startPracticeOnLoadedVideo: (phrase: PracticePhrase, goalBpm: TodayGoalBpm) => void;
   /**
    * 練習中のフレーズの区間・再生速度・メトロノームBPMだけをフレーズの設定に戻す
    * 弾き終えた回数と開始時刻は保つ。練習中のフレーズと別のフレーズを渡したときは何もしない
    */
-  restorePhraseSettings: (phrase: PracticePhrase, goalBpm: number) => void;
+  restorePhraseSettings: (phrase: PracticePhrase, goalBpm: TodayGoalBpm) => void;
   /** プレイヤーの準備完了を記録する。長さが分からなければnullを渡し、分かっている長さは消さない */
   markPlayerReady: (duration: number | null) => void;
   /** 準備後に判明した動画の長さを記録する */
@@ -223,7 +223,7 @@ function phraseLoadOptions(phrase: PracticePhrase) {
   };
 }
 
-function newActivePhrasePractice(phrase: PracticePhrase, goalBpm: number): ActivePhrasePractice {
+function newActivePhrasePractice(phrase: PracticePhrase, goalBpm: TodayGoalBpm): ActivePhrasePractice {
   return {
     phrase,
     goalBpm,

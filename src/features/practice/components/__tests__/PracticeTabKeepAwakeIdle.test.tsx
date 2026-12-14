@@ -3,6 +3,7 @@ import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
 import { usePracticeStore } from "@/stores/practice";
 import type { PracticePhrase } from "@/shared/types/models";
 import { PracticeTab } from "../PracticeTab";
+import { todayGoalBpm } from "@/features/practice/testing/todayGoalBpm";
 
 const PHRASE: PracticePhrase = {
   id: "p1",
@@ -119,7 +120,7 @@ afterEach(() => {
 
 function startPractice() {
   act(() => {
-    usePracticeStore.getState().startPhrasePractice(PHRASE, 85);
+    usePracticeStore.getState().startPhrasePractice(PHRASE, todayGoalBpm(85));
   });
   render(<PracticeTab onOpenAddVideo={jest.fn()} />);
   act(() => {

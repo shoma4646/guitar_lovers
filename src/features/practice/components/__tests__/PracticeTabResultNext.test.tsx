@@ -4,6 +4,7 @@ import { AccessibilityInfo, Alert } from "react-native";
 import { usePracticeStore } from "@/stores/practice";
 import type { PracticePhrase } from "@/shared/types/models";
 import { PracticeTab } from "../PracticeTab";
+import { todayGoalBpm } from "@/features/practice/testing/todayGoalBpm";
 
 const PHRASE: PracticePhrase = {
   id: "p1",
@@ -92,7 +93,7 @@ beforeEach(() => {
 
 function startAndRender() {
   act(() => {
-    usePracticeStore.getState().startPhrasePractice(PHRASE, 85);
+    usePracticeStore.getState().startPhrasePractice(PHRASE, todayGoalBpm(85));
   });
   render(<PracticeTab onOpenAddVideo={jest.fn()} />);
   const props = mockResultSheet.props;

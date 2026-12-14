@@ -2,6 +2,7 @@ import { act, render } from "@testing-library/react-native";
 import { usePracticeStore } from "@/stores/practice";
 import type { PracticePhrase } from "@/shared/types/models";
 import { PracticeTab } from "../PracticeTab";
+import { todayGoalBpm } from "@/features/practice/testing/todayGoalBpm";
 
 const PHRASE: PracticePhrase = {
   id: "p1",
@@ -102,7 +103,7 @@ beforeEach(() => {
 
 function renderReadyPlayer(phrase: PracticePhrase) {
   act(() => {
-    usePracticeStore.getState().startPhrasePractice(phrase, 85);
+    usePracticeStore.getState().startPhrasePractice(phrase, todayGoalBpm(85));
   });
   render(<PracticeTab onOpenAddVideo={jest.fn()} />);
   act(() => {
@@ -123,7 +124,7 @@ describe("PracticeTab のプレイヤー再利用", () => {
     mockPlayer.posted = [];
 
     act(() => {
-      usePracticeStore.getState().startPhrasePractice(SAME_VIDEO_NEXT, 90);
+      usePracticeStore.getState().startPhrasePractice(SAME_VIDEO_NEXT, todayGoalBpm(90));
     });
 
     expect(usePracticeStore.getState().videoLoadNonce).toBe(nonce);
@@ -141,7 +142,7 @@ describe("PracticeTab のプレイヤー再利用", () => {
     renderReadyPlayer(PHRASE);
 
     act(() => {
-      usePracticeStore.getState().startPhrasePractice(OTHER_VIDEO, 90);
+      usePracticeStore.getState().startPhrasePractice(OTHER_VIDEO, todayGoalBpm(90));
     });
 
     expect(mockPlayer.mounts).toBe(2);
@@ -149,7 +150,7 @@ describe("PracticeTab のプレイヤー再利用", () => {
 
   it("練習画面ごと外れたら、プレイヤーは準備済みでなくなる", () => {
     act(() => {
-      usePracticeStore.getState().startPhrasePractice(PHRASE, 85);
+      usePracticeStore.getState().startPhrasePractice(PHRASE, todayGoalBpm(85));
     });
     const { unmount } = render(<PracticeTab onOpenAddVideo={jest.fn()} />);
     act(() => {

@@ -2,6 +2,7 @@ import { act, render } from "@testing-library/react-native";
 import { usePracticeStore } from "@/stores/practice";
 import type { PracticePhrase } from "@/shared/types/models";
 import { PracticeScreen } from "../PracticeScreen";
+import { todayGoalBpm } from "@/features/practice/testing/todayGoalBpm";
 
 const PHRASE: PracticePhrase = {
   id: "p1",
@@ -54,7 +55,7 @@ function lastPaddingBottom(): number | undefined {
 describe("PracticeScreen の練習中バーとタブバーの隙間", () => {
   it("練習中はScreenFrameの下余白を0にし、練習中バーをタブバーに接させる", () => {
     act(() => {
-      usePracticeStore.getState().startPhrasePractice(PHRASE, 85);
+      usePracticeStore.getState().startPhrasePractice(PHRASE, todayGoalBpm(85));
     });
     render(<PracticeScreen />);
 
@@ -72,7 +73,7 @@ describe("PracticeScreen の練習中バーとタブバーの隙間", () => {
 
   it("練習を終えると従来どおりの下余白に戻る", () => {
     act(() => {
-      usePracticeStore.getState().startPhrasePractice(PHRASE, 85);
+      usePracticeStore.getState().startPhrasePractice(PHRASE, todayGoalBpm(85));
     });
     render(<PracticeScreen />);
     act(() => {

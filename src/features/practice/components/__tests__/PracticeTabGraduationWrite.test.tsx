@@ -4,6 +4,7 @@ import { Alert } from "react-native";
 import { usePracticeStore } from "@/stores/practice";
 import type { PracticePhrase } from "@/shared/types/models";
 import { PracticeTab } from "../PracticeTab";
+import { todayGoalBpm } from "@/features/practice/testing/todayGoalBpm";
 
 const PHRASE: PracticePhrase = {
   id: "p1",
@@ -99,7 +100,7 @@ describe("PracticeTab で目標BPMに届いた結果を記録したときのフ�
       defaultOptions: { queries: { gcTime: Infinity }, mutations: { gcTime: Infinity } },
     });
     act(() => {
-      usePracticeStore.getState().startPhrasePractice(PHRASE, 120);
+      usePracticeStore.getState().startPhrasePractice(PHRASE, todayGoalBpm(120));
     });
     render(
       <QueryClientProvider client={queryClient}>

@@ -4,6 +4,7 @@ import type { SavePhraseInput } from "../SavePhraseSheet";
 import { usePracticeStore } from "@/stores/practice";
 import type { PracticePhrase } from "@/shared/types/models";
 import { PracticeTab } from "../PracticeTab";
+import { todayGoalBpm } from "@/features/practice/testing/todayGoalBpm";
 
 const PHRASE: PracticePhrase = {
   id: "p1",
@@ -160,7 +161,7 @@ describe("PracticeTab: 保存していない区間・ブックマークがある
 
   it("今日のメニューから開いた直後（区間が保存済みフレーズと一致）は確認なしで閉じる", () => {
     act(() => {
-      usePracticeStore.getState().startPhrasePractice(PHRASE, 85);
+      usePracticeStore.getState().startPhrasePractice(PHRASE, todayGoalBpm(85));
     });
     render(<PracticeTab onOpenAddVideo={jest.fn()} />);
 
@@ -225,7 +226,7 @@ describe("PracticeTab: ABループの「×」", () => {
 
   it("保存済みフレーズと同じ区間なら確認なしで解除する", () => {
     act(() => {
-      usePracticeStore.getState().startPhrasePractice(PHRASE, 85);
+      usePracticeStore.getState().startPhrasePractice(PHRASE, todayGoalBpm(85));
     });
     render(<PracticeTab onOpenAddVideo={jest.fn()} />);
 

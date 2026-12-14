@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import { usePracticeStore } from "@/stores/practice";
 import type { PracticePhrase } from "@/shared/types/models";
 import { PracticeTab } from "../PracticeTab";
+import { todayGoalBpm } from "@/features/practice/testing/todayGoalBpm";
 
 function makePhrase(id: string, name: string, videoId: string): PracticePhrase {
   return {
@@ -85,7 +86,7 @@ beforeEach(() => {
 
 function renderUnplayablePractice() {
   act(() => {
-    usePracticeStore.getState().startPhrasePractice(UNPLAYABLE, 85);
+    usePracticeStore.getState().startPhrasePractice(UNPLAYABLE, todayGoalBpm(85));
     usePracticeStore.getState().setPlayerError(150);
   });
   render(<PracticeTab onOpenAddVideo={jest.fn()} />);

@@ -6,6 +6,7 @@ import { TodayPickCard } from "@/features/practice/components/TodayPickCard";
 import { usePracticeStore } from "@/stores/practice";
 import type { PhraseAttempt, PracticePhrase } from "@/shared/types/models";
 import { ProgressScreen } from "../ProgressScreen";
+import { todayGoalBpm } from "@/features/practice/testing/todayGoalBpm";
 
 jest.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 34, left: 0, right: 0 }),
@@ -101,7 +102,7 @@ describe("進捗タブの「今日の1本を開く」", () => {
   it("同じフレーズを練習中なら、確認を出さず回数も0に戻さずに練習タブへ戻るだけにする", async () => {
     act(() => {
       const store = usePracticeStore.getState();
-      store.startPhrasePractice(mockPhrase, 105);
+      store.startPhrasePractice(mockPhrase, todayGoalBpm(105));
       store.incrementCompletedReps();
       store.incrementCompletedReps();
     });

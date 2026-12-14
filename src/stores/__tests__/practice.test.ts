@@ -1,6 +1,7 @@
 import * as fc from "fast-check";
 import { DEFAULT_TARGET_REPS, extractVideoId, practiceTimerSeconds, usePracticeStore } from "../practice";
 import type { PracticePhrase } from "@/shared/types/models";
+import { todayGoalBpm } from "@/features/practice/testing/todayGoalBpm";
 
 const initialState = usePracticeStore.getState();
 
@@ -269,7 +270,7 @@ describe("extractVideoId（URLの書き方の揺れ）", () => {
 
 describe("startPhrasePractice", () => {
   it("目標回数を既定値、弾き終えた回数を0にして練習を始める", () => {
-    usePracticeStore.getState().startPhrasePractice(makePhrase(), 85);
+    usePracticeStore.getState().startPhrasePractice(makePhrase(), todayGoalBpm(85));
 
     const { activePhrasePractice, metronomeBpm } = usePracticeStore.getState();
     expect(activePhrasePractice).toMatchObject({
@@ -283,10 +284,10 @@ describe("startPhrasePractice", () => {
 
   it("同じフレーズを開始し直すと弾き終えた回数は0に戻る", () => {
     const { startPhrasePractice, incrementCompletedReps } = usePracticeStore.getState();
-    startPhrasePractice(makePhrase(), 85);
+    startPhrasePractice(makePhrase(), todayGoalBpm(85));
     incrementCompletedReps();
 
-    startPhrasePractice(makePhrase(), 85);
+    startPhrasePractice(makePhrase(), todayGoalBpm(85));
 
     expect(usePracticeStore.getState().activePhrasePractice?.completedReps).toBe(0);
   });
@@ -298,7 +299,7 @@ describe("動画を読み込むと練習サブタブは「練習」に戻る", (
     (subTab) => {
       usePracticeStore.getState().setPracticeSubTab(subTab);
 
-      usePracticeStore.getState().startPhrasePractice(makePhrase(), 85);
+      usePracticeStore.getState().startPhrasePractice(makePhrase(), todayGoalBpm(85));
 
       expect(usePracticeStore.getState().practiceSubTab).toBe("practice");
     },
@@ -329,7 +330,7 @@ describe("startPracticeOnLoadedVideo", () => {
     prepareLoadedVideo();
     const before = usePracticeStore.getState();
 
-    usePracticeStore.getState().startPracticeOnLoadedVideo(makePhrase(), 90);
+    usePracticeStore.getState().startPracticeOnLoadedVideo(makePhrase(), todayGoalBpm(90));
 
     const after = usePracticeStore.getState();
     expect(after.videoLoadNonce).toBe(before.videoLoadNonce);
@@ -344,11 +345,11 @@ describe("startPracticeOnLoadedVideo", () => {
     const phrase = makePhrase({ id: "p2" });
 
     prepareLoadedVideo();
-    usePracticeStore.getState().startPracticeOnLoadedVideo(phrase, 90);
+    usePracticeStore.getState().startPracticeOnLoadedVideo(phrase, todayGoalBpm(90));
     const viaSave = usePracticeStore.getState();
 
     usePracticeStore.setState(initialState, true);
-    usePracticeStore.getState().startPhrasePractice(phrase, 90);
+    usePracticeStore.getState().startPhrasePractice(phrase, todayGoalBpm(90));
     const viaReselect = usePracticeStore.getState();
 
     expect(viaSave.activePhrasePractice).toEqual(viaReselect.activePhrasePractice);
@@ -359,12 +360,12 @@ describe("startPracticeOnLoadedVideo", () => {
 
   it("別のフレーズの練習中でも、新しいフレーズの回数0から始め、前の結果記録用IDを持ち越さない", () => {
     const store = usePracticeStore.getState();
-    store.startPhrasePractice(makePhrase({ id: "old", videoId: "abc123def45" }), 85);
+    store.startPhrasePractice(makePhrase({ id: "old", videoId: "abc123def45" }), todayGoalBpm(85));
     store.markPlayerReady(120);
     store.incrementCompletedReps();
     store.beginResultEntry("attempt-old");
 
-    usePracticeStore.getState().startPracticeOnLoadedVideo(makePhrase({ id: "new" }), 90);
+    usePracticeStore.getState().startPracticeOnLoadedVideo(makePhrase({ id: "new" }), todayGoalBpm(90));
 
     const state = usePracticeStore.getState();
     expect(state.activePhrasePractice).toMatchObject({ phrase: { id: "new" }, completedReps: 0, goalBpm: 90 });
@@ -376,7 +377,7 @@ describe("startPracticeOnLoadedVideo", () => {
     prepareLoadedVideo();
     const before = usePracticeStore.getState();
 
-    usePracticeStore.getState().startPracticeOnLoadedVideo(makePhrase({ videoId: "zyx987wvu65" }), 90);
+    usePracticeStore.getState().startPracticeOnLoadedVideo(makePhrase({ videoId: "zyx987wvu65" }), todayGoalBpm(90));
 
     const after = usePracticeStore.getState();
     expect(after.loadedVideoId).toBe("zyx987wvu65");
@@ -390,7 +391,7 @@ describe("restorePhraseSettings", () => {
     const { startPhrasePractice, incrementCompletedReps, clearABLoop, setPlaybackRate, setMetronomeBpm } =
       usePracticeStore.getState();
     const phrase = makePhrase({ startSec: 12, endSec: 34, playbackRate: 0.75 });
-    startPhrasePractice(phrase, 85);
+    startPhrasePractice(phrase, todayGoalBpm(85));
     incrementCompletedReps();
     incrementCompletedReps();
     const startedAt = usePracticeStore.getState().activePhrasePractice?.startedAt;
@@ -398,7 +399,7 @@ describe("restorePhraseSettings", () => {
     setPlaybackRate(1);
     setMetronomeBpm(100);
 
-    usePracticeStore.getState().restorePhraseSettings(phrase, 85);
+    usePracticeStore.getState().restorePhraseSettings(phrase, todayGoalBpm(85));
 
     const state = usePracticeStore.getState();
     expect(state.abLoop).toEqual({ pointA: 12, pointB: 34, enabled: true });
@@ -410,11 +411,11 @@ describe("restorePhraseSettings", () => {
 
   it("練習中のフレーズと別のフレーズを渡したときは何もしない", () => {
     const { startPhrasePractice, clearABLoop } = usePracticeStore.getState();
-    startPhrasePractice(makePhrase(), 85);
+    startPhrasePractice(makePhrase(), todayGoalBpm(85));
     clearABLoop();
     const before = usePracticeStore.getState();
 
-    usePracticeStore.getState().restorePhraseSettings(makePhrase({ id: "p2", startSec: 1, endSec: 2 }), 60);
+    usePracticeStore.getState().restorePhraseSettings(makePhrase({ id: "p2", startSec: 1, endSec: 2 }), todayGoalBpm(60));
 
     const after = usePracticeStore.getState();
     expect(after.abLoop).toEqual(before.abLoop);
@@ -426,7 +427,7 @@ describe("restorePhraseSettings", () => {
 describe("incrementCompletedReps", () => {
   it("増やした後の回数を返し、目標回数を超えても数え続ける", () => {
     const { startPhrasePractice, incrementCompletedReps } = usePracticeStore.getState();
-    startPhrasePractice(makePhrase(), 85);
+    startPhrasePractice(makePhrase(), todayGoalBpm(85));
 
     expect([1, 2, 3, 4].map(() => incrementCompletedReps())).toEqual([1, 2, 3, 4]);
     expect(usePracticeStore.getState().activePhrasePractice?.completedReps).toBe(4);
@@ -439,7 +440,7 @@ describe("incrementCompletedReps", () => {
 
   it("別の動画を読み込むと練習中の状態ごと解除される", () => {
     const { startPhrasePractice, incrementCompletedReps, loadVideo } = usePracticeStore.getState();
-    startPhrasePractice(makePhrase(), 85);
+    startPhrasePractice(makePhrase(), todayGoalBpm(85));
     incrementCompletedReps();
 
     loadVideo("zyx987wvu65");
@@ -452,7 +453,7 @@ describe("incrementCompletedReps", () => {
 describe("decrementCompletedReps", () => {
   it("減らした後の回数を返し、0未満にはしない", () => {
     const { startPhrasePractice, incrementCompletedReps, decrementCompletedReps } = usePracticeStore.getState();
-    startPhrasePractice(makePhrase(), 85);
+    startPhrasePractice(makePhrase(), todayGoalBpm(85));
     incrementCompletedReps();
     incrementCompletedReps();
 
@@ -469,7 +470,7 @@ describe("decrementCompletedReps", () => {
 describe("pendingAttemptIdの寿命", () => {
   it("記録の入力を2回始めても、1回目に払い出したIDを返す", () => {
     const { startPhrasePractice, beginResultEntry } = usePracticeStore.getState();
-    startPhrasePractice(makePhrase(), 85);
+    startPhrasePractice(makePhrase(), todayGoalBpm(85));
     const first = beginResultEntry("id-1");
 
     expect(beginResultEntry("id-2")).toBe(first);
@@ -479,20 +480,20 @@ describe("pendingAttemptIdの寿命", () => {
   it("同じフレーズを開始し直しても保存失敗後のpendingAttemptIdは保持される", () => {
     const { startPhrasePractice, beginResultEntry } = usePracticeStore.getState();
     const phrase = makePhrase();
-    startPhrasePractice(phrase, 85);
+    startPhrasePractice(phrase, todayGoalBpm(85));
     const pendingId = beginResultEntry("pending-1");
 
-    startPhrasePractice(phrase, 85);
+    startPhrasePractice(phrase, todayGoalBpm(85));
 
     expect(usePracticeStore.getState().pendingAttemptId).toBe(pendingId);
   });
 
   it("別のフレーズを開始するとpendingAttemptIdはクリアされる", () => {
     const { startPhrasePractice, beginResultEntry } = usePracticeStore.getState();
-    startPhrasePractice(makePhrase({ id: "p1" }), 85);
+    startPhrasePractice(makePhrase({ id: "p1" }), todayGoalBpm(85));
     beginResultEntry("pending-1");
 
-    startPhrasePractice(makePhrase({ id: "p2" }), 85);
+    startPhrasePractice(makePhrase({ id: "p2" }), todayGoalBpm(85));
 
     expect(usePracticeStore.getState().pendingAttemptId).toBeNull();
   });
@@ -501,7 +502,7 @@ describe("pendingAttemptIdの寿命", () => {
 describe("reloadVideo", () => {
   it("読み込み失敗の状態から、練習中のフレーズと区間を保ったまま動画を読み込み直す", () => {
     const phrase = makePhrase();
-    usePracticeStore.getState().startPhrasePractice(phrase, 85);
+    usePracticeStore.getState().startPhrasePractice(phrase, todayGoalBpm(85));
     usePracticeStore.getState().incrementCompletedReps();
     usePracticeStore.getState().setPlayerError(-1);
     const before = usePracticeStore.getState();
@@ -523,11 +524,11 @@ describe("loadVideo のプレイヤー再利用", () => {
   it("準備済みの同じ動画の別フレーズへ切り替えると、作り直さずに区間と開始位置だけを差し替える", () => {
     const first = makePhrase({ id: "p1", startSec: 10, endSec: 20 });
     const second = makePhrase({ id: "p2", startSec: 30.9, endSec: 40, playbackRate: 0.75 });
-    usePracticeStore.getState().startPhrasePractice(first, 85);
+    usePracticeStore.getState().startPhrasePractice(first, todayGoalBpm(85));
     usePracticeStore.getState().markPlayerReady(200);
     const before = usePracticeStore.getState();
 
-    usePracticeStore.getState().startPhrasePractice(second, 90);
+    usePracticeStore.getState().startPhrasePractice(second, todayGoalBpm(90));
 
     const after = usePracticeStore.getState();
     expect(after.videoLoadNonce).toBe(before.videoLoadNonce);
@@ -540,10 +541,10 @@ describe("loadVideo のプレイヤー再利用", () => {
   });
 
   it("同じ動画でもプレイヤーの準備前なら作り直す", () => {
-    usePracticeStore.getState().startPhrasePractice(makePhrase({ id: "p1" }), 85);
+    usePracticeStore.getState().startPhrasePractice(makePhrase({ id: "p1" }), todayGoalBpm(85));
     const before = usePracticeStore.getState();
 
-    usePracticeStore.getState().startPhrasePractice(makePhrase({ id: "p2" }), 85);
+    usePracticeStore.getState().startPhrasePractice(makePhrase({ id: "p2" }), todayGoalBpm(85));
 
     const after = usePracticeStore.getState();
     expect(after.videoLoadNonce).toBe(before.videoLoadNonce + 1);
@@ -551,11 +552,11 @@ describe("loadVideo のプレイヤー再利用", () => {
   });
 
   it("別の動画なら準備済みでも作り直し、準備前・長さ不明に戻す", () => {
-    usePracticeStore.getState().startPhrasePractice(makePhrase({ id: "p1" }), 85);
+    usePracticeStore.getState().startPhrasePractice(makePhrase({ id: "p1" }), todayGoalBpm(85));
     usePracticeStore.getState().markPlayerReady(200);
     const before = usePracticeStore.getState();
 
-    usePracticeStore.getState().startPhrasePractice(makePhrase({ id: "p2", videoId: "zyx987wvu65" }), 85);
+    usePracticeStore.getState().startPhrasePractice(makePhrase({ id: "p2", videoId: "zyx987wvu65" }), todayGoalBpm(85));
 
     const after = usePracticeStore.getState();
     expect(after.videoLoadNonce).toBe(before.videoLoadNonce + 1);
@@ -565,19 +566,19 @@ describe("loadVideo のプレイヤー再利用", () => {
   });
 
   it("読み込みエラー中は同じ動画でも作り直す", () => {
-    usePracticeStore.getState().startPhrasePractice(makePhrase({ id: "p1" }), 85);
+    usePracticeStore.getState().startPhrasePractice(makePhrase({ id: "p1" }), todayGoalBpm(85));
     usePracticeStore.getState().markPlayerReady(200);
     usePracticeStore.getState().setPlayerError(150);
     const before = usePracticeStore.getState();
 
-    usePracticeStore.getState().startPhrasePractice(makePhrase({ id: "p2" }), 85);
+    usePracticeStore.getState().startPhrasePractice(makePhrase({ id: "p2" }), todayGoalBpm(85));
 
     expect(usePracticeStore.getState().videoLoadNonce).toBe(before.videoLoadNonce + 1);
     expect(usePracticeStore.getState().playerError).toBeNull();
   });
 
   it("reloadVideo は準備済みでも従来どおり作り直す", () => {
-    usePracticeStore.getState().startPhrasePractice(makePhrase({ id: "p1" }), 85);
+    usePracticeStore.getState().startPhrasePractice(makePhrase({ id: "p1" }), todayGoalBpm(85));
     usePracticeStore.getState().markPlayerReady(200);
     const before = usePracticeStore.getState();
 
@@ -593,11 +594,11 @@ describe("loadVideo のプレイヤー再利用", () => {
 
 describe("プレイヤーの準備と動画の長さ", () => {
   it("長さ不明（null）の準備完了でも準備済みになり、同じ動画への切り替えでプレイヤーを作り直さない", () => {
-    usePracticeStore.getState().startPhrasePractice(makePhrase({ id: "p1" }), 85);
+    usePracticeStore.getState().startPhrasePractice(makePhrase({ id: "p1" }), todayGoalBpm(85));
     usePracticeStore.getState().markPlayerReady(null);
     const before = usePracticeStore.getState();
 
-    usePracticeStore.getState().startPhrasePractice(makePhrase({ id: "p2" }), 85);
+    usePracticeStore.getState().startPhrasePractice(makePhrase({ id: "p2" }), todayGoalBpm(85));
 
     const after = usePracticeStore.getState();
     expect(before.playerReady).toBe(true);
