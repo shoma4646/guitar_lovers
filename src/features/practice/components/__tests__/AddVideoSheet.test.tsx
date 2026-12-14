@@ -34,6 +34,8 @@ jest.mock("expo-clipboard", () => {
   };
 });
 
+const PASTE_BUTTON_LABEL = "URLを貼り付けて読み込む";
+
 const initialState = usePracticeStore.getState();
 
 describe("AddVideoSheet の動画エラー表示", () => {
@@ -96,7 +98,7 @@ describe("AddVideoSheet のクリップボードからの読み込み", () => {
       render(<AddVideoSheet visible onClose={onClose} />);
 
       expect(screen.queryByTestId("clipboard-paste-button")).toBeNull();
-      fireEvent.press(screen.getByRole("button", { name: "コピーしたURLを貼り付けて読み込む" }));
+      fireEvent.press(screen.getByRole("button", { name: PASTE_BUTTON_LABEL }));
 
       await waitFor(() => expect(usePracticeStore.getState().loadedVideoId).toBe("dQw4w9WgXcQ"));
       expect(onClose).toHaveBeenCalledTimes(1);
@@ -108,7 +110,7 @@ describe("AddVideoSheet のクリップボードからの読み込み", () => {
       mockClipboardText = text;
       render(<AddVideoSheet visible onClose={onClose} />);
 
-      fireEvent.press(screen.getByRole("button", { name: "コピーしたURLを貼り付けて読み込む" }));
+      fireEvent.press(screen.getByRole("button", { name: PASTE_BUTTON_LABEL }));
 
       expect(await screen.findByText("YouTubeの動画URLではないようです")).toBeTruthy();
       expect(usePracticeStore.getState().loadedVideoId).toBeNull();
@@ -122,7 +124,7 @@ describe("AddVideoSheet のクリップボードからの読み込み", () => {
       mockClipboardText = text;
       render(<AddVideoSheet visible onClose={onClose} />);
 
-      fireEvent.press(screen.getByRole("button", { name: "コピーしたURLを貼り付けて読み込む" }));
+      fireEvent.press(screen.getByRole("button", { name: PASTE_BUTTON_LABEL }));
 
       expect(await screen.findByText("コピーされたURLがありません")).toBeTruthy();
       expect(
@@ -137,7 +139,7 @@ describe("AddVideoSheet のクリップボードからの読み込み", () => {
       mockClipboardText = "  https://www.youtube.com/watch?v=dQw4w9WgXcQ\n";
       render(<AddVideoSheet visible onClose={onClose} />);
 
-      fireEvent.press(screen.getByRole("button", { name: "コピーしたURLを貼り付けて読み込む" }));
+      fireEvent.press(screen.getByRole("button", { name: PASTE_BUTTON_LABEL }));
 
       await waitFor(() => expect(usePracticeStore.getState().loadedVideoId).toBe("dQw4w9WgXcQ"));
       expect(screen.getByLabelText("YouTube URL入力").props.value).toBe(mockClipboardText);
@@ -153,7 +155,7 @@ describe("AddVideoSheet のクリップボードからの読み込み", () => {
       mockPastePayload = { type: "text", text: "https://youtu.be/dQw4w9WgXcQ" };
       render(<AddVideoSheet visible onClose={onClose} />);
 
-      expect(screen.queryByRole("button", { name: "コピーしたURLを貼り付けて読み込む" })).toBeNull();
+      expect(screen.queryByRole("button", { name: PASTE_BUTTON_LABEL })).toBeNull();
       fireEvent.press(screen.getByTestId("clipboard-paste-button"));
 
       expect(usePracticeStore.getState().loadedVideoId).toBe("dQw4w9WgXcQ");
@@ -206,7 +208,7 @@ describe("AddVideoSheet のエラーの読み上げ", () => {
     mockClipboardText = "";
     render(<AddVideoSheet visible onClose={jest.fn()} />);
 
-    fireEvent.press(screen.getByRole("button", { name: "コピーしたURLを貼り付けて読み込む" }));
+    fireEvent.press(screen.getByRole("button", { name: PASTE_BUTTON_LABEL }));
 
     await waitFor(() =>
       expect(announceSpy).toHaveBeenCalledWith(
