@@ -17,7 +17,7 @@ import * as Haptics from "expo-haptics";
 import { usePracticeStore, type PlaybackRate } from "@/stores/practice";
 import { colors, radius } from "@/shared/theme";
 import { IconButton } from "@/shared/components/atoms/IconButton";
-import type { PracticePhrase } from "@/shared/types/models";
+import type { PracticePhrase, TodayGoalBpm } from "@/shared/types/models";
 import { useSavePracticePhrase } from "@/features/practice/api/useSavePracticePhrase";
 import { useRecordPhraseResult } from "@/features/practice/api/useRecordPhraseResult";
 import { usePhraseAttempts } from "@/features/practice/api/usePhraseAttempts";
@@ -26,7 +26,7 @@ import { PhraseNotFoundError } from "@/shared/services/storage";
 import { useRunAfterDismiss } from "@/shared/hooks/useRunAfterDismiss";
 import { useVideoPresets } from "@/features/practice/api/useVideoPresets";
 import { useReminderPermissionPrompt } from "@/features/reminder/hooks/useReminderPermissionPrompt";
-import { resolveCurrentBpm } from "@/features/practice/lib/progression";
+import { resolveCurrentBpm, resolveTodayProgress } from "@/features/practice/lib/progression";
 import { buildPhraseAttempt, buildPracticePhrase } from "@/features/practice/lib/practiceRecords";
 import { filterOpenMenuEntries, pickNextMenuEntry, planAfterResult } from "@/features/practice/lib/afterResult";
 import { summarizePhraseProgress } from "@/features/progress/lib/phraseProgress";
@@ -288,7 +288,7 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
         ]);
       confirmSwitch(
         () => {
-          startPracticeOnLoadedVideo(phrase, input.currentBpm);
+          startPracticeOnLoadedVideo(phrase, resolveTodayProgress(phrase, [], new Date()).targetBeforeToday);
           announceSaved();
         },
         announceSaved,
@@ -310,7 +310,7 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
   // 確認ダイアログを経由せずフレーズ練習を開始する。「記録して次の1本へ」など、直前に
   // recordResultAsyncで保存済みで未保存の記録が無いことが分かっている遷移から使う
   const startPhraseDirectly = useCallback(
-    (phrase: PracticePhrase, startBpm: number) => {
+    (phrase: PracticePhrase, startBpm: TodayGoalBpm) => {
       startPhrasePractice(phrase, startBpm);
       // 読み込み前の一覧はScrollViewだが、読み込み後は同じ画面のまま切り替わるため
       // 一覧を開いていた場合に備えて先頭へ戻しておく（読み込み後は無関係でno-op）
@@ -320,7 +320,7 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
   );
 
   const handleStartPhrase = useCallback(
-    (phrase: PracticePhrase, startBpm: number) => {
+    (phrase: PracticePhrase, startBpm: TodayGoalBpm) => {
       // 今練習中のフレーズを選び直したときは、回数を残したまま区間・速度・BPMだけを戻す
       if (activePractice?.phrase.id === phrase.id) {
         restorePhraseSettings(phrase, startBpm);

@@ -5,6 +5,7 @@ import { useMetronomeBeatStore } from "@/stores/metronomeBeat";
 import type { PracticePhrase } from "@/shared/types/models";
 import { PracticeTab } from "../PracticeTab";
 import { MetronomeEngine } from "../MetronomeEngine";
+import { todayGoalBpm } from "@/features/practice/testing/todayGoalBpm";
 
 const PHRASE: PracticePhrase = {
   id: "p1",
@@ -121,7 +122,7 @@ afterEach(() => {
 describe("PracticeTab のメトロノーム再生中の描き直し", () => {
   it("メトロノームの拍が進んでも、練習画面・動画プレイヤー・メニューシートは描き直されない", () => {
     act(() => {
-      usePracticeStore.getState().startPhrasePractice(PHRASE, 85);
+      usePracticeStore.getState().startPhrasePractice(PHRASE, todayGoalBpm(85));
       // 練習タイマーの1秒ごとの描き直しを混ぜず、拍だけの影響を見る
       usePracticeStore.getState().stopPracticeTimer();
       usePracticeStore.getState().setMetronomeBpm(180);

@@ -3,6 +3,7 @@ import { AppState, type AppStateStatus } from "react-native";
 import { usePracticeStore } from "@/stores/practice";
 import type { PracticePhrase } from "@/shared/types/models";
 import { PracticeTab } from "../PracticeTab";
+import { todayGoalBpm } from "@/features/practice/testing/todayGoalBpm";
 
 const PHRASE: PracticePhrase = {
   id: "p1",
@@ -126,7 +127,7 @@ afterEach(() => {
 /** 動画を読み込み、練習タブにフォーカスを当てる。返り値はフォーカスを外す関数 */
 function renderLoadingPlayer(): () => void {
   act(() => {
-    usePracticeStore.getState().startPhrasePractice({ ...PHRASE, startSec: 12.7 }, 85);
+    usePracticeStore.getState().startPhrasePractice({ ...PHRASE, startSec: 12.7 }, todayGoalBpm(85));
   });
   render(<PracticeTab onOpenAddVideo={jest.fn()} />);
   let cleanup: void | (() => void) = undefined;

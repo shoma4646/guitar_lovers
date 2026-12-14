@@ -15,12 +15,12 @@ import { usePhraseAttempts } from "@/features/practice/api/usePhraseAttempts";
 import { usePhraseLongPressActions } from "@/features/practice/hooks/usePhraseLongPressActions";
 import { useTodayMenu } from "@/features/practice/hooks/useTodayMenu";
 import { PhraseMenuRow, needsLeadingIcon } from "./PhraseMenuRow";
-import type { PracticePhrase } from "@/shared/types/models";
+import type { PracticePhrase, TodayGoalBpm } from "@/shared/types/models";
 
 type Props = {
   visible: boolean;
   onClose: () => void;
-  onStartPhrase: (phrase: PracticePhrase, startBpm: number) => void;
+  onStartPhrase: (phrase: PracticePhrase, startBpm: TodayGoalBpm) => void;
 };
 
 export function AllPhrasesSheet({ visible, onClose, onStartPhrase }: Props) {

@@ -3,6 +3,7 @@ import { StyleSheet } from "react-native";
 import { usePracticeStore } from "@/stores/practice";
 import type { PracticePhrase } from "@/shared/types/models";
 import { PracticeTab } from "../PracticeTab";
+import { todayGoalBpm } from "@/features/practice/testing/todayGoalBpm";
 
 const PHRASE: PracticePhrase = {
   id: "p1",
@@ -84,7 +85,7 @@ describe("PracticeTab の動画読み込み後ヘッダー（文字サイズを�
 
   it("練習中のタイトル・サブタイトル・タイマーの拡大率に上限を付ける", () => {
     act(() => {
-      usePracticeStore.getState().startPhrasePractice(PHRASE, 85);
+      usePracticeStore.getState().startPhrasePractice(PHRASE, todayGoalBpm(85));
     });
     render(<PracticeTab onOpenAddVideo={jest.fn()} />);
 
@@ -97,7 +98,7 @@ describe("PracticeTab の動画読み込み後ヘッダー（文字サイズを�
 describe("PracticeTab の動画読み込み後ヘッダーの見出し", () => {
   it("タイトルは見出しとして扱い、サブタイトルとタイマーは見出しにしない", () => {
     act(() => {
-      usePracticeStore.getState().startPhrasePractice(PHRASE, 85);
+      usePracticeStore.getState().startPhrasePractice(PHRASE, todayGoalBpm(85));
     });
     render(<PracticeTab onOpenAddVideo={jest.fn()} />);
 

@@ -24,13 +24,13 @@ import { usePhraseLongPressActions } from "@/features/practice/hooks/usePhraseLo
 import { formatDuration, formatSpokenDuration, shouldShowHours } from "@/features/practice/lib/formatters";
 import { MetronomeControls } from "./MetronomeControls";
 import { PhraseMenuRow, needsLeadingIcon } from "./PhraseMenuRow";
-import type { Bookmark, PracticePhrase } from "@/shared/types/models";
+import type { Bookmark, PracticePhrase, TodayGoalBpm } from "@/shared/types/models";
 
 type Props = {
   visible: boolean;
   onClose: () => void;
   activePhraseId: string | null;
-  onSelectPhrase: (phrase: PracticePhrase, startBpm: number) => void;
+  onSelectPhrase: (phrase: PracticePhrase, startBpm: TodayGoalBpm) => void;
   metronomeBpm: number;
   metronomeEnabled: boolean;
   metronomeBeatsPerBar: number;

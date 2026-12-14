@@ -41,6 +41,11 @@ export type PracticePhrase = z.infer<typeof practicePhraseSchema>;
 /** フレーズ1回分の練習結果 */
 export type PhraseAttempt = z.infer<typeof phraseAttemptSchema>;
 
+declare const todayGoalBpmBrand: unique symbol;
+
+/** 今日の目標BPM。resolveTodayProgress だけが作るため、到達BPMなど別の数値を練習開始へ渡すと型検査で弾かれる */
+export type TodayGoalBpm = number & { readonly [todayGoalBpmBrand]: true };
+
 /** 動画プリセット */
 export type VideoPreset = z.infer<typeof videoPresetSchema>;
 

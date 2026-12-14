@@ -3,6 +3,7 @@ import { AccessibilityInfo, Alert, StyleSheet } from "react-native";
 import { usePracticeStore } from "@/stores/practice";
 import type { PracticePhrase } from "@/shared/types/models";
 import { VideoErrorCard } from "../VideoErrorCard";
+import { todayGoalBpm } from "@/features/practice/testing/todayGoalBpm";
 
 const phrase: PracticePhrase = {
   id: "p1",
@@ -45,7 +46,7 @@ describe("VideoErrorCard", () => {
   });
 
   function startPracticeWithError(code: number, reps: number) {
-    usePracticeStore.getState().startPhrasePractice(phrase, 85);
+    usePracticeStore.getState().startPhrasePractice(phrase, todayGoalBpm(85));
     for (let i = 0; i < reps; i += 1) usePracticeStore.getState().incrementCompletedReps();
     usePracticeStore.getState().setPlayerError(code);
   }

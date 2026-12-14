@@ -3,6 +3,7 @@ import { Alert } from "react-native";
 import { usePracticeStore } from "@/stores/practice";
 import type { PracticePhrase } from "@/shared/types/models";
 import { PracticeTab } from "../PracticeTab";
+import { todayGoalBpm } from "@/features/practice/testing/todayGoalBpm";
 
 const PHRASE: PracticePhrase = {
   id: "p1",
@@ -75,7 +76,7 @@ describe("PracticeTab で練習中のフレーズを選び直す", () => {
     const alertSpy = jest.spyOn(Alert, "alert");
     const store = usePracticeStore.getState();
     act(() => {
-      store.startPhrasePractice(PHRASE, 85);
+      store.startPhrasePractice(PHRASE, todayGoalBpm(85));
       store.incrementCompletedReps();
       store.incrementCompletedReps();
       store.clearABLoop();

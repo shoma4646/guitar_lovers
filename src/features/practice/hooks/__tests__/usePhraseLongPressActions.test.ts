@@ -3,6 +3,7 @@ import { Alert, type AlertButton } from "react-native";
 import { usePracticeStore } from "@/stores/practice";
 import type { PracticePhrase } from "@/shared/types/models";
 import { usePhraseLongPressActions } from "../usePhraseLongPressActions";
+import { todayGoalBpm } from "@/features/practice/testing/todayGoalBpm";
 
 type MutateOptions = { onSuccess?: () => void };
 
@@ -44,7 +45,7 @@ beforeEach(() => {
   usePracticeStore.setState({
     activePhrasePractice: {
       phrase: activePhrase,
-      goalBpm: 100,
+      goalBpm: todayGoalBpm(100),
       targetReps: 3,
       completedReps: 1,
       startedAt: 0,

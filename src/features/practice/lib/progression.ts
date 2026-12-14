@@ -1,4 +1,4 @@
-import type { PhraseAttempt, PracticePhrase } from "@/shared/types/models";
+import type { PhraseAttempt, PracticePhrase, TodayGoalBpm } from "@/shared/types/models";
 import { BPM_MAX } from "@/shared/constants/bpm";
 import { isSameLocalDay } from "@/features/reminder/lib/reminderTime";
 
@@ -11,7 +11,7 @@ export type TodayMenuPriority = "retry" | "stale" | "fresh" | "graduated";
 /** フレーズの「今日の記録を除いた目標」と、その目標に対する当日の達成状況 */
 export type TodayProgress = {
   /** 今日始める前に提示されていた目標BPM（当日の記録を除いて計算するため1日を通して変わらない） */
-  targetBeforeToday: number;
+  targetBeforeToday: TodayGoalBpm;
   /** 当日のok記録のうち最大のBPM（無ければundefined） */
   todayBestOkBpm: number | undefined;
   /** todayBestOkBpmがtargetBeforeToday以上なら達成 */
@@ -112,7 +112,7 @@ export function resolveTodayProgress(
     resolveCurrentBpmBeforeToday(phrase, attemptsBeforeToday),
     getLatestAttempt(attemptsBeforeToday),
     phrase.targetBpm,
-  );
+  ) as TodayGoalBpm;
 
   const todayOkBpms = attempts
     .filter((a) => a.result === "ok" && isSameLocalDay(new Date(a.date), now))

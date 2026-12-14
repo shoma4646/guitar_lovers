@@ -13,6 +13,7 @@ import {
 import { usePracticeStore } from "@/stores/practice";
 import type { PracticePhrase } from "@/shared/types/models";
 import { PracticeTab } from "../PracticeTab";
+import { todayGoalBpm } from "@/features/practice/testing/todayGoalBpm";
 
 const PHRASE: PracticePhrase = {
   id: "p1",
@@ -131,7 +132,7 @@ describe("PracticeTab の記録の再送", () => {
     jest.spyOn(console, "error").mockImplementation(() => {});
 
     act(() => {
-      usePracticeStore.getState().startPhrasePractice(PHRASE, 85);
+      usePracticeStore.getState().startPhrasePractice(PHRASE, todayGoalBpm(85));
     });
     render(
       <QueryClientProvider client={queryClient}>

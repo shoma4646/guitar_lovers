@@ -4,6 +4,7 @@ import type { SavePhraseInput } from "../SavePhraseSheet";
 import { usePracticeStore } from "@/stores/practice";
 import type { PracticePhrase } from "@/shared/types/models";
 import { PracticeTab } from "../PracticeTab";
+import { todayGoalBpm } from "@/features/practice/testing/todayGoalBpm";
 
 const PHRASE: PracticePhrase = {
   id: "p1",
@@ -202,7 +203,7 @@ describe("PracticeTab で区間をフレーズとして保存した直後", () =
     function prepareActivePracticeWithReps() {
       act(() => {
         const store = usePracticeStore.getState();
-        store.startPhrasePractice(PHRASE, 85);
+        store.startPhrasePractice(PHRASE, todayGoalBpm(85));
         store.markPlayerReady(120);
         store.incrementCompletedReps();
         store.setABLoop({ pointA: 30, pointB: 40, enabled: true });

@@ -3,6 +3,7 @@ import { Alert } from "react-native";
 import { usePracticeStore } from "@/stores/practice";
 import type { PracticePhrase } from "@/shared/types/models";
 import { PracticeTab } from "../PracticeTab";
+import { todayGoalBpm } from "@/features/practice/testing/todayGoalBpm";
 
 const PHRASE: PracticePhrase = {
   id: "p1",
@@ -134,7 +135,7 @@ function resultSheet(): ResultSheetProps {
 /** フレーズ練習を始め、プレイヤーを準備済みにしてから「終了」を押す */
 function startPracticeAndFinish({ metronomeEnabled }: { metronomeEnabled: boolean }) {
   act(() => {
-    usePracticeStore.getState().startPhrasePractice(PHRASE, 85);
+    usePracticeStore.getState().startPhrasePractice(PHRASE, todayGoalBpm(85));
     usePracticeStore.getState().setMetronomeEnabled(metronomeEnabled);
   });
   render(<PracticeTab onOpenAddVideo={jest.fn()} />);

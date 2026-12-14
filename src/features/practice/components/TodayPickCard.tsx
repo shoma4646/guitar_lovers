@@ -30,7 +30,7 @@ import {
 } from "@/features/practice/lib/phraseRowLabel";
 import { usePhraseLongPressActions } from "@/features/practice/hooks/usePhraseLongPressActions";
 import { useTodayMenu } from "@/features/practice/hooks/useTodayMenu";
-import type { PracticePhrase } from "@/shared/types/models";
+import type { PracticePhrase, TodayGoalBpm } from "@/shared/types/models";
 
 const FIRST_STEPS = ["YouTubeのURLを貼る", "A・Bで区間を囲んで保存", "翌日からワンタップで練習"];
 
@@ -41,7 +41,7 @@ const TODAY_PICK_REASONS: Record<Exclude<TodayMenuPriority, "graduated">, string
 };
 
 type Props = {
-  onStartPhrase: (phrase: PracticePhrase, startBpm: number) => void;
+  onStartPhrase: (phrase: PracticePhrase, startBpm: TodayGoalBpm) => void;
   /** 空状態でサンプル動画から練習を試すためのコールバック */
   onTryPreset: () => void;
   /** 空状態・全卒業時の主ボタンから動画追加シートを開くためのコールバック */
