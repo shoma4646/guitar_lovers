@@ -4,13 +4,16 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Notifications from "expo-notifications";
 import { Platform } from "react-native";
 import { savePracticePhrase, updateReminderSettings } from "@/shared/services/storage";
+import { createTestQueryClient } from "@/shared/testing/createTestQueryClient";
 import type { PracticePhrase } from "@/shared/types/models";
+import { createCachedReminderInputsLoader } from "../../api/cachedReminderInputs";
 import { isReminderNotificationData } from "../../lib/planReminder";
 import {
   ensureReminderPermission,
   getLastSyncError,
   getReminderPermission,
   getScheduledReminderFireAt,
+  loadNextReminderPlan,
   REMINDER_NOTIFICATION_ID,
   syncReminder,
 } from "../reminderScheduler";
@@ -55,6 +58,21 @@ function makePhrase(id: string): PracticePhrase {
   };
 }
 
+/** 呼ぶたびに空のキャッシュから始め、端末の最新の保存値を読む */
+const loadFromStorage = () => createCachedReminderInputsLoader(createTestQueryClient())();
+
+describe("データの読み込み方の指定", () => {
+  it("省略すると型エラーになる", () => {
+    const callsWithoutLoader = [
+      // @ts-expect-error 読み込み方は必須
+      () => syncReminder(),
+      // @ts-expect-error 読み込み方は必須
+      () => loadNextReminderPlan(),
+    ];
+    expect(callsWithoutLoader).toHaveLength(2);
+  });
+});
+
 describe("syncReminder", () => {
   beforeEach(async () => {
     await AsyncStorage.clear();
@@ -67,7 +85,7 @@ describe("syncReminder", () => {
   it("許可済みでフレーズがあれば、固定identifierで取り消してから予約する", async () => {
     await savePracticePhrase(makePhrase("p1"));
 
-    await syncReminder();
+    await syncReminder(loadFromStorage);
 
     expect(cancel).toHaveBeenCalledWith(REMINDER_NOTIFICATION_ID);
     expect(schedule).toHaveBeenCalledTimes(1);
@@ -88,8 +106,8 @@ describe("syncReminder", () => {
   it("続けて呼んでも毎回同じidentifierで作り直す", async () => {
     await savePracticePhrase(makePhrase("p1"));
 
-    await syncReminder();
-    await syncReminder();
+    await syncReminder(loadFromStorage);
+    await syncReminder(loadFromStorage);
 
     expect(schedule).toHaveBeenCalledTimes(2);
     expect(schedule.mock.calls.map(([request]) => request.identifier)).toEqual([
@@ -105,7 +123,7 @@ describe("syncReminder", () => {
     await savePracticePhrase(makePhrase("p1"));
     getPermissionsAsync.mockResolvedValue(permission(false));
 
-    await syncReminder();
+    await syncReminder(loadFromStorage);
 
     expect(cancel).toHaveBeenCalledWith(REMINDER_NOTIFICATION_ID);
     expect(schedule).not.toHaveBeenCalled();
@@ -115,7 +133,7 @@ describe("syncReminder", () => {
     await savePracticePhrase(makePhrase("p1"));
     await updateReminderSettings({ enabled: false });
 
-    await syncReminder();
+    await syncReminder(loadFromStorage);
 
     expect(cancel).toHaveBeenCalledWith(REMINDER_NOTIFICATION_ID);
     expect(schedule).not.toHaveBeenCalled();
@@ -124,7 +142,7 @@ describe("syncReminder", () => {
   it("実行中に何度呼ばれても、終わった後の作り直しは1回にまとめる", async () => {
     await savePracticePhrase(makePhrase("p1"));
 
-    await Promise.all([syncReminder(), syncReminder(), syncReminder()]);
+    await Promise.all([syncReminder(loadFromStorage), syncReminder(loadFromStorage), syncReminder(loadFromStorage)]);
 
     expect(getPermissionsAsync).toHaveBeenCalledTimes(2);
     expect(schedule).toHaveBeenCalledTimes(2);
@@ -140,9 +158,9 @@ describe("syncReminder", () => {
         }),
     );
 
-    const first = syncReminder();
+    const first = syncReminder(loadFromStorage);
     await updateReminderSettings({ enabled: false });
-    const second = syncReminder();
+    const second = syncReminder(loadFromStorage);
     releasePermission();
     await Promise.all([first, second]);
 
@@ -154,7 +172,7 @@ describe("syncReminder", () => {
     await savePracticePhrase(makePhrase("p1"));
     schedule.mockRejectedValueOnce(new Error("boom"));
 
-    await expect(syncReminder()).resolves.toBeUndefined();
+    await expect(syncReminder(loadFromStorage)).resolves.toBeUndefined();
 
     expect(getLastSyncError()).not.toBeNull();
   });
@@ -162,9 +180,9 @@ describe("syncReminder", () => {
   it("失敗の後に成功すればgetLastSyncErrorはnullに戻る", async () => {
     await savePracticePhrase(makePhrase("p1"));
     schedule.mockRejectedValueOnce(new Error("boom"));
-    await syncReminder();
+    await syncReminder(loadFromStorage);
 
-    await syncReminder();
+    await syncReminder(loadFromStorage);
 
     expect(getLastSyncError()).toBeNull();
   });
@@ -181,7 +199,7 @@ describe("getScheduledReminderFireAt", () => {
 
   /** syncReminderで予約した内容を、OSが返す形のtriggerに差し替えて読み出し結果に流す */
   async function scheduleAndReturnAs(trigger: (fireAt: Date) => unknown) {
-    await syncReminder();
+    await syncReminder(loadFromStorage);
     const { identifier, content, trigger: input } = schedule.mock.calls[0][0];
     getAllScheduled.mockResolvedValue([{ identifier, content, trigger: trigger(input.date) }]);
     return input.date as Date;
@@ -345,7 +363,7 @@ describe.each(["android", "ios"] as const)("%s での通知許可と予約のチ
     it("予約は「練習リマインド」チャンネルを作ってからそのチャンネル宛てにする", async () => {
       await savePracticePhrase(makePhrase("p1"));
 
-      await syncReminder();
+      await syncReminder(loadFromStorage);
 
       expect(schedule).toHaveBeenCalledTimes(1);
       expect(schedule.mock.calls[0][0].trigger.channelId).toBe("practice-reminder");
@@ -361,7 +379,7 @@ describe.each(["android", "ios"] as const)("%s での通知許可と予約のチ
       await savePracticePhrase(makePhrase("p1"));
 
       await ensureReminderPermission();
-      await syncReminder();
+      await syncReminder(loadFromStorage);
 
       expect(requestPermissionsAsync).toHaveBeenCalledTimes(1);
       expect(schedule).toHaveBeenCalledTimes(1);

@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { saveTunerSettings } from "@/shared/services/storage";
 import type { TunerSettings } from "@/shared/lib/schemas/tunerSettings";
 import { showMutationError } from "@/shared/lib/showMutationError";
+import { SKIP_REMINDER_SYNC_META } from "@/features/reminder/services/reminderSyncSubscription";
 import { tunerQueryKeys } from "./useTunerSettings";
 
 /**
@@ -11,6 +12,7 @@ import { tunerQueryKeys } from "./useTunerSettings";
 export function useSaveTunerSettings() {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: SKIP_REMINDER_SYNC_META,
     mutationFn: (settings: TunerSettings) => saveTunerSettings(settings),
     onSuccess: (saved) => {
       queryClient.setQueryData<TunerSettings>(tunerQueryKeys.settings, saved);

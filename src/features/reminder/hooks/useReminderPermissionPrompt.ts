@@ -7,6 +7,7 @@ import {
   getReminderPermission,
   syncReminder,
 } from "@/features/reminder/services/reminderScheduler";
+import { createCachedReminderInputsLoader } from "@/features/reminder/api/cachedReminderInputs";
 import { reminderQueryKeys } from "@/features/reminder/api/useReminderSettings";
 
 /**
@@ -52,7 +53,7 @@ export function useReminderPermissionPrompt(): () => Promise<void> {
               if (granted) {
                 await updateReminderSettings({ enabled: true });
               }
-              await syncReminder();
+              await syncReminder(createCachedReminderInputsLoader(queryClient));
               queryClient.invalidateQueries({ queryKey: reminderQueryKeys.all });
             })().catch((e) => console.error("[reminder] 通知許可の依頼に失敗", e));
           },

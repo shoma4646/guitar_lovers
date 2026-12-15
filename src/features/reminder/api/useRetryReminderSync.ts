@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { syncReminder } from "@/features/reminder/services/reminderScheduler";
+import { createCachedReminderInputsLoader } from "./cachedReminderInputs";
 import { reminderQueryKeys } from "./useReminderSettings";
 
 /**
@@ -9,7 +10,7 @@ import { reminderQueryKeys } from "./useReminderSettings";
 export function useRetryReminderSync() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: () => syncReminder(),
+    mutationFn: () => syncReminder(createCachedReminderInputsLoader(queryClient)),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: reminderQueryKeys.all }),
   });
 }
