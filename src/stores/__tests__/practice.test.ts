@@ -520,6 +520,47 @@ describe("reloadVideo", () => {
   });
 });
 
+describe("rebuildPlayer", () => {
+  it("練習の内容を保ったまま、渡した再生位置から一時停止の状態でプレイヤーを作り直す", () => {
+    usePracticeStore.getState().startPhrasePractice(makePhrase(), todayGoalBpm(85));
+    usePracticeStore.getState().incrementCompletedReps();
+    usePracticeStore.getState().beginResultEntry("pending-1");
+    usePracticeStore.getState().addBookmark({ id: "b1", time: 5, label: "1", createdAt: "2026-09-01T00:00:00.000Z" });
+    usePracticeStore.getState().markPlayerReady(200);
+    usePracticeStore.getState().setPlaybackRate(0.75);
+    const before = usePracticeStore.getState();
+
+    usePracticeStore.getState().rebuildPlayer(14.6);
+
+    expect(usePracticeStore.getState()).toEqual({
+      ...before,
+      playerReady: false,
+      duration: null,
+      videoStartSeconds: 14.6,
+      videoInitialRate: 0.75,
+      videoLoadNonce: before.videoLoadNonce + 1,
+      videoStartsPaused: true,
+    });
+  });
+
+  it("その後に「もう一度読み込む」を押したら、同じ再生位置から再生を始める", () => {
+    usePracticeStore.getState().startPhrasePractice(makePhrase(), todayGoalBpm(85));
+    usePracticeStore.getState().rebuildPlayer(14.6);
+
+    usePracticeStore.getState().reloadVideo();
+
+    expect(usePracticeStore.getState()).toMatchObject({ videoStartSeconds: 14.6, videoStartsPaused: false });
+  });
+
+  it("動画を開いていなければ何もしない", () => {
+    const before = usePracticeStore.getState();
+
+    usePracticeStore.getState().rebuildPlayer(14.6);
+
+    expect(usePracticeStore.getState()).toEqual(before);
+  });
+});
+
 describe("loadVideo のプレイヤー再利用", () => {
   it("準備済みの同じ動画の別フレーズへ切り替えると、作り直さずに区間と開始位置だけを差し替える", () => {
     const first = makePhrase({ id: "p1", startSec: 10, endSec: 20 });

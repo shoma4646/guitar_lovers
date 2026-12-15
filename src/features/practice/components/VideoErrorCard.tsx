@@ -16,12 +16,10 @@ import {
   describePlayerError,
   describePlayerErrorTitle,
   isPermanentPlayerError,
+  PLAYER_LOAD_FAILED_CODE,
 } from "@/features/practice/lib/playerError";
 import { useCloseVideo } from "@/features/practice/hooks/useCloseVideo";
 import { usePhraseLongPressActions } from "@/features/practice/hooks/usePhraseLongPressActions";
-
-/** 読み込み失敗（通信エラー）を表すプレイヤーのエラーコード */
-const LOAD_FAILED_CODE = -1;
 
 type Props = {
   /** YouTube IFrame Player APIのエラーコード */
@@ -41,7 +39,7 @@ export function VideoErrorCard({ code, onStartNextPhrase, onOpenAddVideo }: Prop
 
   const title = describePlayerErrorTitle(code);
   const message = describePlayerError(code);
-  const canReload = code === LOAD_FAILED_CODE;
+  const canReload = code === PLAYER_LOAD_FAILED_CODE;
   const unplayablePhrase = activePhrase !== null && isPermanentPlayerError(code) ? activePhrase : null;
   const canStartNext = unplayablePhrase !== null && onStartNextPhrase !== undefined;
 

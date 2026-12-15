@@ -83,6 +83,7 @@ type BootOptions = {
    */
   ready?: boolean;
   initialRate?: number;
+  startsPaused?: boolean;
   /** 準備完了時点で getDuration が返す長さ（既定 120） */
   duration?: number;
 };
@@ -114,8 +115,13 @@ function createFakeNavigator(): Record<string, unknown> {
 }
 
 /** 生成HTMLの<script>を、YouTube IFrame APIとWebViewブリッジの偽物の上で実行する */
-function bootPlayerScript({ ready = true, initialRate = 1, duration = 120 }: BootOptions = {}) {
-  const html = buildYouTubeHtml("abc123def45", 0, initialRate);
+function bootPlayerScript({
+  ready = true,
+  initialRate = 1,
+  startsPaused = false,
+  duration = 120,
+}: BootOptions = {}) {
+  const html = buildYouTubeHtml("abc123def45", 0, initialRate, startsPaused);
   const source = /<script>([\s\S]*)<\/script>/.exec(html)?.[1] ?? "";
   const posted: Record<string, unknown>[] = [];
   const player: FakePlayer = {
@@ -481,6 +487,19 @@ describe("プレイヤーHTMLが準備完了前に受けた命令", () => {
 
     send(script, { action: "play" });
 
+    expect(player.playVideo).toHaveBeenCalledTimes(1);
+  });
+
+  it("止めた状態で始める指定なら、準備完了時に再生せず、再生の命令を受けてから保留したシークを反映して再生する", () => {
+    const { script, player, becomeReady } = bootPlayerScript({ ready: false, startsPaused: true });
+
+    becomeReady();
+    send(script, { action: "seek", time: 14.6 });
+    expect(player.playVideo).not.toHaveBeenCalled();
+    expect(player.seekTo).not.toHaveBeenCalled();
+
+    send(script, { action: "play" });
+    expect(player.seekTo.mock.calls).toEqual([[14.6, true]]);
     expect(player.playVideo).toHaveBeenCalledTimes(1);
   });
 

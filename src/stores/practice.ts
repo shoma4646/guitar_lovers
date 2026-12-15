@@ -48,7 +48,7 @@ interface PracticeState {
   playbackRate: PlaybackRate;
   /**
    * 動画読み込み時の初期再生位置（秒）
-   * loadVideo呼び出し時のみ更新する。setABLoopでのA点調整では変えない
+   * loadVideo・rebuildPlayer呼び出し時のみ更新する。setABLoopでのA点調整では変えない
    * （WebViewの再読み込みをフレーズ練習開始時のみに限定するため）
    */
   videoStartSeconds: number;
@@ -59,7 +59,7 @@ interface PracticeState {
    */
   videoInitialRate: PlaybackRate;
   /**
-   * プレイヤーを作り直すloadVideo・reloadVideoのたびにインクリメントされる値
+   * プレイヤーを作り直すloadVideo・reloadVideo・rebuildPlayerのたびにインクリメントされる値
    * WebViewのkeyに渡し、HTML文字列が同一でも強制再マウント（＝再読み込み）させるために使う
    */
   videoLoadNonce: number;
@@ -68,7 +68,7 @@ interface PracticeState {
    * 画面側はこの変化を受けて、videoStartSeconds・videoInitialRate・区間をプレイヤーへ送り直す
    */
   videoRetargetNonce: number;
-  /** 準備完了時に再生を始めず一時停止にするか。起動時に練習の続きを戻しただけで音が出ないよう、戻した動画だけtrueにする */
+  /** 準備完了時に再生を始めず一時停止にするか。利用者が再生を求めていないのに音が出ないよう、起動時に戻した動画とrebuildPlayerで作り直した動画だけtrueにする */
   videoStartsPaused: boolean;
 
   // --- 練習の続き ---
@@ -143,6 +143,11 @@ interface PracticeState {
   clearVideo: () => void;
   /** 読み込み済みの動画を読み込み直す。練習中のフレーズ・区間・再生速度は保ち、プレイヤーのエラーを消す */
   reloadVideo: () => void;
+  /**
+   * 途中で動かなくなったプレイヤーを、一時停止の状態で作り直す。練習中のフレーズ・区間・ブックマーク・再生速度は保つ
+   * @param resumeSeconds - 作り直したプレイヤーを合わせる再生位置（秒）
+   */
+  rebuildPlayer: (resumeSeconds: number) => void;
   /**
    * 今日の練習メニューからフレーズ練習を開始する
    * 動画・区間・再生速度・メトロノームBPM・練習中フレーズを一貫して設定し、回数0から始める
@@ -402,6 +407,20 @@ export const usePracticeStore = create<PracticeState>((set, get) => ({
             videoLoadNonce: state.videoLoadNonce + 1,
             videoStartsPaused: false,
             playerError: null,
+          }
+    ),
+
+  rebuildPlayer: (resumeSeconds) =>
+    set((state) =>
+      state.loadedVideoId === null
+        ? {}
+        : {
+            playerReady: false,
+            duration: null,
+            videoStartSeconds: resumeSeconds,
+            videoInitialRate: state.playbackRate,
+            videoLoadNonce: state.videoLoadNonce + 1,
+            videoStartsPaused: true,
           }
     ),
 

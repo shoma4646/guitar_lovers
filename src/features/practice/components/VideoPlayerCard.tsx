@@ -9,6 +9,7 @@
 import { forwardRef, memo, useCallback, useRef, useState, type ForwardedRef } from "react";
 import { ActivityIndicator, View, StyleSheet, Text, useWindowDimensions } from "react-native";
 import WebView from "react-native-webview";
+import { usePlayerLoadTimeout } from "@/features/practice/hooks/usePlayerLoadTimeout";
 import {
   handlePlayerNavigationRequest,
   isUnexpectedTopNavigation,
@@ -16,6 +17,7 @@ import {
   parsePlayerMessage,
   PLAYER_ORIGIN_WHITELIST,
 } from "@/features/practice/lib/webViewNavigation";
+import { PLAYER_LOAD_FAILED_CODE } from "@/features/practice/lib/playerError";
 import { buildYouTubeHtml, YOUTUBE_EMBED_ORIGIN } from "@/features/practice/lib/youtubeHtml";
 import { SCREEN_HORIZONTAL_PADDING } from "@/shared/constants/layout";
 import { colors } from "@/shared/theme";
@@ -26,6 +28,8 @@ type Props = {
   startSeconds?: number;
   /** 初期再生速度。フレーズ練習の再開時にそのフレーズの速度から始めるために使う。マウント時の値だけを使う */
   initialRate?: number;
+  /** 準備ができても再生を始めないか。マウント時の値だけを使う */
+  startsPaused?: boolean;
   /** プレイヤーの準備ができるまで。枠に読み込み中の表示を重ねる */
   isLoading: boolean;
   onTimeUpdate: (time: number) => void;
@@ -33,10 +37,12 @@ type Props = {
   onPlayerReady: (duration: number | null) => void;
   /** 準備完了時に分からなかった長さが、後から分かったとき */
   onDurationKnown: (duration: number) => void;
-  /** YouTube IFrame APIのエラーコード、またはWebView自体の読み込み失敗時は-1を渡す */
+  /** YouTube IFrame APIのエラーコード、またはWebView自体の読み込み失敗・読み込みの時間切れではPLAYER_LOAD_FAILED_CODEを渡す */
   onPlayerError: (code: number) => void;
   /** プレイヤー枠がプレイヤーHTML以外のページへ置き換わり始めたとき。読み込みは止めてあり、呼び出し側でプレイヤーを作り直す */
   onUnexpectedNavigation: () => void;
+  /** 動画を表示しているOSのプロセスが終了したとき。このプレイヤーは表示も命令も受け付けないため、呼び出し側で作り直す */
+  onProcessGone: () => void;
 };
 
 /** YouTube API の Required Minimum Functionality が定める埋め込みプレイヤーの最小の縦横（200×200） */
@@ -54,21 +60,25 @@ export const VideoPlayerCard = memo(
       videoId,
       startSeconds = 0,
       initialRate = 1,
+      startsPaused = false,
       isLoading,
       onTimeUpdate,
       onPlayerReady,
       onDurationKnown,
       onPlayerError,
       onUnexpectedNavigation,
+      onProcessGone,
     },
     ref,
   ) {
     const { width: screenWidth } = useWindowDimensions();
     // sourceが変わるとWebViewがページごと読み込み直すため、作り直しはkeyの変更（再マウント）だけに任せる
     const [source] = useState(() => ({
-      html: buildYouTubeHtml(videoId, startSeconds, initialRate),
+      html: buildYouTubeHtml(videoId, startSeconds, initialRate, startsPaused),
       baseUrl: YOUTUBE_EMBED_ORIGIN,
     }));
+    const handleLoadFailed = useCallback(() => onPlayerError(PLAYER_LOAD_FAILED_CODE), [onPlayerError]);
+    usePlayerLoadTimeout(isLoading, handleLoadFailed);
     const webViewRef = useRef<WebView | null>(null);
     const setWebViewRef = useCallback(
       (webView: WebView | null) => {
@@ -122,7 +132,9 @@ export const VideoPlayerCard = memo(
               onPlayerError(message.code);
             }
           }}
-          onError={() => onPlayerError(-1)}
+          onError={handleLoadFailed}
+          onContentProcessDidTerminate={onProcessGone}
+          onRenderProcessGone={onProcessGone}
         />
         {isLoading && (
           <View
