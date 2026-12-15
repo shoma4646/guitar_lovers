@@ -53,6 +53,7 @@ import { PLAYER_LOAD_FAILED_CODE } from "@/features/practice/lib/playerError";
 import type { SendToPlayer } from "@/features/practice/lib/playerFocus";
 import { useSyncPlayerLoop } from "@/features/practice/hooks/useSyncPlayerLoop";
 import { useKeepAwakeWhileFocused } from "@/shared/hooks/useKeepAwakeWhileFocused";
+import { useHardwareBackWhileFocused } from "@/shared/hooks/useHardwareBackWhileFocused";
 import { useInactivityTimeout } from "@/shared/hooks/useInactivityTimeout";
 import { useFitsOneScreen } from "@/shared/hooks/useFitsOneScreen";
 import {
@@ -130,6 +131,7 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
   // 動画読み込み前後・PracticeScreenのヘッダーからも同じシートを開けるよう、開閉状態はストアで持つ
   const showMenu = usePracticeStore((s) => s.toolsSheetOpen);
   const setShowMenu = usePracticeStore((s) => s.setToolsSheetOpen);
+  const showAddVideo = usePracticeStore((s) => s.addVideoSheetOpen);
 
   const router = useRouter();
   const { mutateAsync: savePhraseAsync } = useSavePracticePhrase();
@@ -479,6 +481,8 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
   }, [presets, confirmSwitch, loadVideo]);
 
   const handleCloseVideo = useCloseVideo();
+  const isSheetOpen = showMenu || showAddVideo || showResultSheet || showSavePhrase;
+  useHardwareBackWhileFocused(loadedVideoId !== null && !isSheetOpen, handleCloseVideo);
   const handleClearLoop = useClearLoopWithConfirm();
 
   const handleTapPoint = useCallback(
@@ -647,6 +651,7 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
       <ScrollWhenOverflow enabled={!fitsOneScreen}>
         <View style={{ gap: 10 }}>
           <View testID="practice-video-header" style={styles.header}>
+            <IconButton name="arrow_back" accessibilityLabel="今日の練習へ戻る" onPress={handleCloseVideo} />
             <IconButton name="menu" accessibilityLabel="メニューを開く" onPress={() => setShowMenu(true)} />
             <View style={{ flex: 1 }}>
               <Text accessibilityRole="header" style={styles.headerTitle} numberOfLines={1} maxFontSizeMultiplier={1.3}>
