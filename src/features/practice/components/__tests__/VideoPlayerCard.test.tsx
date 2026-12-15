@@ -8,6 +8,7 @@ import { VideoPlayerCard } from "../VideoPlayerCard";
 type MockWebViewProps = {
   thirdPartyCookiesEnabled?: boolean;
   allowsLinkPreview?: boolean;
+  allowsFullscreenVideo?: boolean;
   onLoadStart?: (event: { nativeEvent: { url: string } }) => void;
   onMessage?: (event: { nativeEvent: { data: string; url: string } }) => void;
   onError?: () => void;
@@ -86,6 +87,14 @@ describe("VideoPlayerCard の長押しの守り", () => {
     renderCard();
 
     expect(mockWebView.props?.allowsLinkPreview).toBe(false);
+  });
+});
+
+describe("VideoPlayerCard の全画面再生", () => {
+  it("全画面再生を許可しない（Androidの戻る操作が、全画面の解除ではなく動画を閉じる操作になるため）", () => {
+    renderCard();
+
+    expect(mockWebView.props?.allowsFullscreenVideo ?? false).toBe(false);
   });
 });
 

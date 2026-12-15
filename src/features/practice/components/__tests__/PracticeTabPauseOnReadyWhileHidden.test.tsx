@@ -60,6 +60,7 @@ jest.mock("@/features/practice/hooks/useSaveTimerSession", () => ({
   useSaveTimerSession: () => ({ saveTimerSession: jest.fn(), isSaving: false }),
 }));
 jest.mock("@/features/practice/hooks/useCloseVideo", () => ({ useCloseVideo: () => jest.fn() }));
+jest.mock("@/shared/hooks/useHardwareBackWhileFocused", () => ({ useHardwareBackWhileFocused: () => {} }));
 jest.mock("@/features/practice/hooks/useMetronomeSettings", () => ({
   useMetronomeSettings: () => ({ bpm: 85, enabled: false, beatsPerBar: 4 }),
 }));
