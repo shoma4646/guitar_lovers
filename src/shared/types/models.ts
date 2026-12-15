@@ -77,11 +77,3 @@ export interface PracticeStats {
   /** 集計の基準日（今日）の曜日番号（月曜=0〜日曜=6） */
   todayWeekIndex: number;
 }
-
-/** メトロノームの設定 */
-export interface MetronomeConfig {
-  /** BPM */
-  bpm: number;
-  /** 有効かどうか */
-  enabled: boolean;
-}

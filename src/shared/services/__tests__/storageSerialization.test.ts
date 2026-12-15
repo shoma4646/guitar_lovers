@@ -9,7 +9,6 @@ import {
   deletePracticeSession,
   recordPhraseResult,
   removeFavoriteVideo,
-  savePhraseAttempt,
   savePracticePhrase,
   savePracticeSession,
   updateReminderSettings,
@@ -74,10 +73,6 @@ const op = {
     command(`recordPhraseResult(${id},${phraseId},${result},${bpm})`, () =>
       recordPhraseResult({ id, phraseId, date: "2026-09-02T00:00:00.000Z", bpm, result }),
     ),
-  saveAttempt: (id: string, phraseId: string) =>
-    command(`savePhraseAttempt(${id},${phraseId})`, () =>
-      savePhraseAttempt({ id, phraseId, date: "2026-09-02T00:00:00.000Z", bpm: 80, result: "ng" }),
-    ),
   updateReminder: (enabled: boolean) =>
     command(`updateReminderSettings(${enabled})`, () => updateReminderSettings({ enabled })),
 };
@@ -99,7 +94,6 @@ const commandArb: fc.Arbitrary<Command> = fc.oneof(
   fc
     .tuple(attemptId, phraseId, fc.constantFrom("ok" as const, "ng" as const), fc.integer({ min: 60, max: 140 }))
     .map(([id, pid, result, bpm]) => op.recordResult(id, pid, result, bpm)),
-  fc.tuple(attemptId, phraseId).map(([id, pid]) => op.saveAttempt(id, pid)),
   fc.boolean().map(op.updateReminder),
 );
 
@@ -116,7 +110,7 @@ async function seed(): Promise<void> {
   await addRecentVideo({ videoId: VIDEO_IDS[0], title: "動画0", lastWatchedAt: "2026-09-01T00:00:00.000Z" });
   await savePracticePhrase(makePhrase("p0"));
   await savePracticePhrase(makePhrase("p1"));
-  await savePhraseAttempt({ id: "a0", phraseId: "p0", date: "2026-09-01T00:00:00.000Z", bpm: 80, result: "ok" });
+  await recordPhraseResult({ id: "a0", phraseId: "p0", date: "2026-09-01T00:00:00.000Z", bpm: 80, result: "ok" });
 }
 
 /** ストレージの全キーの値と、各操作の成否を比較できる形で取り出す */
@@ -142,7 +136,7 @@ async function runAllAtOnce(commands: Command[]) {
   return snapshot(await Promise.allSettled(commands.map((c) => c.run())));
 }
 
-/** 6つの保存操作それぞれについて、直列化が外れると必ず結果が食い違う組み合わせ */
+/** 直列化が外れると必ず結果が食い違う組み合わせ */
 const LOST_UPDATE_EXAMPLES: Command[][] = [
   [op.saveSession("s1", 2), op.saveSession("s2", 3)],
   [op.saveSession("s1", 2), op.deleteSession("s0")],
@@ -151,6 +145,7 @@ const LOST_UPDATE_EXAMPLES: Command[][] = [
   [op.addRecent(1, 2), op.addRecent(2, 3)],
   [op.savePhrase("p2"), op.deletePhrase("p0")],
   [op.deletePhrase("p0"), op.deletePhrase("p1")],
+  [op.recordResult("a1", "p0", "ng", 80), op.recordResult("a2", "p1", "ng", 80)],
 ];
 
 describe("保存操作の直列化", () => {

@@ -9,7 +9,7 @@ import { act, renderHook, waitFor } from "@testing-library/react-native";
 import { createTestQueryClient } from "@/shared/testing/createTestQueryClient";
 import {
   STORAGE_KEYS,
-  savePhraseAttempt,
+  recordPhraseResult,
   savePracticePhrase,
   savePracticeSession,
   updateReminderSettings,
@@ -17,7 +17,6 @@ import {
 import { useArchivePracticePhrase } from "@/features/practice/api/useArchivePracticePhrase";
 import { useDeletePracticePhrase } from "@/features/practice/api/useDeletePracticePhrase";
 import { useRecordPhraseResult } from "@/features/practice/api/useRecordPhraseResult";
-import { useSavePhraseAttempt } from "@/features/practice/api/useSavePhraseAttempt";
 import { useSavePracticePhrase } from "@/features/practice/api/useSavePracticePhrase";
 import { useUpdatePracticePhrase } from "@/features/practice/api/useUpdatePracticePhrase";
 import { useDeletePracticeSession } from "@/features/progress/api/useDeletePracticeSession";
@@ -121,7 +120,6 @@ function renderMutations(queryClient: QueryClient, { withBridge = false } = {}) 
       archive: useArchivePracticePhrase(),
       remove: useDeletePracticePhrase(),
       record: useRecordPhraseResult(),
-      saveAttempt: useSavePhraseAttempt(),
       saveSession: useSavePracticeSession(),
       removeSession: useDeletePracticeSession(),
       updateSettings: useUpdateReminderSettings(),
@@ -178,7 +176,7 @@ afterEach(() => {
 describe("リマインド時刻の変更での予約の作り直し", () => {
   beforeEach(async () => {
     await savePracticePhrase(makePhrase("p1"));
-    await savePhraseAttempt({
+    await recordPhraseResult({
       id: "a1",
       phraseId: "p1",
       date: new Date(2026, 8, 15, 21, 0).toISOString(),
@@ -309,7 +307,6 @@ describe("練習データを書き換えた後の時刻変更", () => {
     ["フレーズのアーカイブ", savePhrase, (m) => m.archive.mutateAsync("p1")],
     ["フレーズの削除", savePhrase, (m) => m.remove.mutateAsync("p1")],
     ["結果の記録", savePhrase, (m) => m.record.mutateAsync(TODAY_ATTEMPT)],
-    ["結果の保存", savePhrase, (m) => m.saveAttempt.mutateAsync(TODAY_ATTEMPT)],
     ["セッションの保存", savePhrase, (m) => m.saveSession.mutateAsync(TODAY_SESSION)],
     [
       "セッションの削除",

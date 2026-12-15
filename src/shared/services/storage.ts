@@ -783,14 +783,6 @@ async function savePhraseAttemptUnlocked(attempt: PhraseAttempt): Promise<void> 
 }
 
 /**
- * フレーズ練習結果を保存する。同じIDが既にあれば置き換える（再送しても重複しない）
- * @param attempt - 保存する練習結果
- */
-export function savePhraseAttempt(attempt: PhraseAttempt): Promise<void> {
-  return serialized(() => savePhraseAttemptUnlocked(attempt));
-}
-
-/**
  * フレーズ練習の結果を記録し、弾けた場合はフレーズの到達BPMを引き上げる
  * 対象フレーズが無ければ例外にする（削除済みフレーズへの孤児記録を防ぐ）。
  * attemptのIDをキーにした置き換え保存なので、途中で失敗しても再実行できる。
