@@ -6,7 +6,7 @@ import * as Notifications from "expo-notifications";
 import RootLayout from "@/app/_layout";
 import { REMINDER_DATA_TYPE } from "@/features/reminder/lib/planReminder";
 
-const mockMounts = { reminderBridge: 0, recentVideoRecorder: 0 };
+const mockMounts = { reminderBridge: 0, recentVideoRecorder: 0, practiceDraftKeeper: 0 };
 let mockStackThrows = false;
 
 function mockMountCounter(key: keyof typeof mockMounts) {
@@ -39,6 +39,9 @@ jest.mock("@/features/reminder/components/ReminderBridge", () => ({
 jest.mock("@/features/practice/components/RecentVideoRecorder", () => ({
   RecentVideoRecorder: mockMountCounter("recentVideoRecorder"),
 }));
+jest.mock("@/features/practice/components/PracticeDraftKeeper", () => ({
+  PracticeDraftKeeper: mockMountCounter("practiceDraftKeeper"),
+}));
 
 type NotificationHandler = Parameters<typeof Notifications.setNotificationHandler>[0];
 
@@ -57,6 +60,7 @@ describe("RootLayout の配線", () => {
   beforeEach(() => {
     mockMounts.reminderBridge = 0;
     mockMounts.recentVideoRecorder = 0;
+    mockMounts.practiceDraftKeeper = 0;
     mockStackThrows = false;
     appStateListener = undefined;
     removeAppStateListener = jest.fn();
@@ -70,10 +74,10 @@ describe("RootLayout の配線", () => {
     jest.restoreAllMocks();
   });
 
-  it("ReminderBridge と RecentVideoRecorder をそれぞれ1回マウントする", () => {
+  it("ReminderBridge・RecentVideoRecorder・PracticeDraftKeeper をそれぞれ1回マウントする", () => {
     render(<RootLayout />);
 
-    expect(mockMounts).toEqual({ reminderBridge: 1, recentVideoRecorder: 1 });
+    expect(mockMounts).toEqual({ reminderBridge: 1, recentVideoRecorder: 1, practiceDraftKeeper: 1 });
   });
 
   it.each([

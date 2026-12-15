@@ -79,7 +79,8 @@ import { VideoErrorCard } from "./VideoErrorCard";
 
 const FINISH_NOTICE = "記録しました";
 const NO_NEXT_PHRASE_MESSAGE = "今日のメニューで次に練習するフレーズはありません";
-const FINISH_NOTICE_VISIBLE_MS = 4000;
+const RESTORED_NOTICE = "前回の続きを復元しました";
+const NOTICE_VISIBLE_MS = 4000;
 
 /** 「記録して次の1本へ」で、記録できたことと次に始まるフレーズ・BPMを伝える文 */
 function nextPhraseNotice(phraseName: string, startBpm: number): string {
@@ -117,6 +118,7 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
   const videoInitialRate = usePracticeStore((s) => s.videoInitialRate);
   const videoLoadNonce = usePracticeStore((s) => s.videoLoadNonce);
   const videoRetargetNonce = usePracticeStore((s) => s.videoRetargetNonce);
+  const videoStartsPaused = usePracticeStore((s) => s.videoStartsPaused);
   // 「今日の練習メニュー」から開始した練習中フレーズ。サブタブ切替をまたいで保持するためストアで管理する
   const activePractice = usePracticeStore((s) => s.activePhrasePractice);
   const setActivePractice = usePracticeStore((s) => s.setActivePhrasePractice);
@@ -204,9 +206,9 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
       // HTMLへ焼き込む開始位置は秒単位に切り捨てられるため、準備ができた時点で正確なA点へ合わせる
       if (videoStartSeconds > 0) sendToPlayer({ action: "seek", time: videoStartSeconds });
       // 準備中にタブを離れた・裏に回ったときの一時停止が届いていない場合に備え、見えていなければ止め直す
-      if (isPlayerHidden()) sendToPlayer({ action: "pause" });
+      if (isPlayerHidden() || videoStartsPaused) sendToPlayer({ action: "pause" });
     },
-    [markPlayerReady, resendLoopToPlayer, videoStartSeconds, sendToPlayer, isPlayerHidden],
+    [markPlayerReady, resendLoopToPlayer, videoStartSeconds, videoStartsPaused, sendToPlayer, isPlayerHidden],
   );
 
   // プレイヤーごと画面が外れたら準備済みでなくなるため、次のloadVideoで作り直させる
@@ -333,12 +335,21 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
 
   const metronomeEnabledBeforeFinishRef = useRef(false);
   const clearVideo = usePracticeStore((s) => s.clearVideo);
-  const [finishNotice, setFinishNotice] = useState<string | null>(null);
+  const [shownNotice, setShownNotice] = useState<string | null>(null);
   useEffect(() => {
-    if (finishNotice === null) return;
-    const timer = setTimeout(() => setFinishNotice(null), FINISH_NOTICE_VISIBLE_MS);
+    if (shownNotice === null) return;
+    const timer = setTimeout(() => setShownNotice(null), NOTICE_VISIBLE_MS);
     return () => clearTimeout(timer);
-  }, [finishNotice]);
+  }, [shownNotice]);
+
+  const restoredNoticePending = usePracticeStore((s) => s.restoredNoticePending);
+  const markRestoredNoticeShown = usePracticeStore((s) => s.markRestoredNoticeShown);
+  useEffect(() => {
+    if (!restoredNoticePending) return;
+    setShownNotice(RESTORED_NOTICE);
+    AccessibilityInfo.announceForAccessibility(RESTORED_NOTICE);
+    markRestoredNoticeShown();
+  }, [restoredNoticePending, markRestoredNoticeShown]);
 
   const handleFinishPractice = useCallback(() => {
     beginResultEntry(randomUUID());
@@ -414,7 +425,7 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
           const notice = plan.next
             ? FINISH_NOTICE
             : `${FINISH_NOTICE}。${NO_NEXT_PHRASE_MESSAGE}`;
-          setFinishNotice(notice);
+          setShownNotice(notice);
           AccessibilityInfo.announceForAccessibility(notice);
         } else if (!plan.next) {
           Alert.alert(FINISH_NOTICE, NO_NEXT_PHRASE_MESSAGE);
@@ -423,7 +434,7 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
           startPhraseDirectly(plan.next.phrase, plan.next.startBpm);
           setMetronomeEnabled(metronomeEnabledBeforeFinishRef.current);
           const notice = nextPhraseNotice(plan.next.phrase.name, usePracticeStore.getState().metronomeBpm);
-          setFinishNotice(notice);
+          setShownNotice(notice);
           AccessibilityInfo.announceForAccessibility(notice);
           void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         }
@@ -542,9 +553,9 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
   const headerTitle = activePractice?.phrase.name ?? (videoTitle || "動画を再生中");
   const headerSubtitle = activePractice ? `今日の1本・残り${remainingCount}本` : null;
 
-  const finishNoticeBanner = finishNotice !== null && (
-    <View testID="practice-finish-notice" style={styles.finishNotice}>
-      <Text style={styles.finishNoticeText}>{finishNotice}</Text>
+  const noticeBanner = shownNotice !== null && (
+    <View testID="practice-finish-notice" style={styles.notice}>
+      <Text style={styles.noticeText}>{shownNotice}</Text>
     </View>
   );
 
@@ -590,7 +601,7 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
           showsVerticalScrollIndicator={false}
         >
           <View style={{ gap: 12 }}>
-            {finishNoticeBanner}
+            {noticeBanner}
             <TodayPickCard
               onStartPhrase={handleStartPhrase}
               onTryPreset={handleTryPreset}
@@ -644,7 +655,7 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
             <IconButton name="settings" accessibilityLabel="設定を開く" onPress={() => router.push("/settings")} />
           </View>
 
-          {finishNoticeBanner}
+          {noticeBanner}
 
           {playerError !== null ? (
             <VideoErrorCard
@@ -790,13 +801,13 @@ const styles = StyleSheet.create({
     // 画面の横paddingはPracticeScreenのScreenFrameが担うため、ここでは付けない
     paddingBottom: 32,
   },
-  finishNotice: {
+  notice: {
     borderRadius: radius.md,
     paddingHorizontal: 16,
     paddingVertical: 12,
     backgroundColor: colors.primaryContainer,
   },
-  finishNoticeText: {
+  noticeText: {
     fontSize: 14,
     fontWeight: "700",
     color: colors.onPrimaryContainer,

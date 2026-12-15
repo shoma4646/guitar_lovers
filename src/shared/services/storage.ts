@@ -1,6 +1,6 @@
 /**
  * AsyncStorageを使用したローカルストレージサービス
- * 練習セッション・お気に入り・最近視聴した動画・練習フレーズ・練習結果・各種設定の永続化を担当する
+ * 練習セッション・お気に入り・最近視聴した動画・練習フレーズ・練習結果・練習の続き・各種設定の永続化を担当する
  */
 
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -17,6 +17,7 @@ import { favoriteVideoSchema } from "@/shared/lib/schemas/favoriteVideo";
 import { recentVideoSchema } from "@/shared/lib/schemas/recentVideo";
 import { practicePhraseSchema } from "@/shared/lib/schemas/practicePhrase";
 import { phraseAttemptSchema } from "@/shared/lib/schemas/phraseAttempt";
+import { practiceDraftSchema, type PracticeDraft } from "@/shared/lib/schemas/practiceDraft";
 import {
   DEFAULT_REMINDER_SETTINGS,
   reminderSettingsSchema,
@@ -38,6 +39,7 @@ export const STORAGE_KEYS = {
   RECENT_VIDEOS: "@guitar_lovers/recent_videos",
   PRACTICE_PHRASES: "@guitar_lovers/practice_phrases",
   PHRASE_ATTEMPTS: "@guitar_lovers/phrase_attempts",
+  PRACTICE_DRAFT: "@guitar_lovers/practice_draft",
   REMINDER_SETTINGS: "@guitar_lovers/reminder_settings",
   TUNER_SETTINGS: "@guitar_lovers/tuner_settings",
   MIC_PERMISSION_REQUESTED_AT: "@guitar_lovers/mic_permission_requested_at",
@@ -812,5 +814,51 @@ export function recordPhraseResult(attempt: PhraseAttempt): Promise<void> {
         updatedAt: attempt.date,
       });
     }
+  });
+}
+
+// ============================================================
+// 練習の続き
+// ============================================================
+
+function parsePracticeDraft(json: string): PracticeDraft | null {
+  try {
+    return practiceDraftSchema.safeParse(JSON.parse(json)).data ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * 端末に保存した練習の続きを取得する。未保存・内容が壊れている・版が違うときはnull
+ * 当日限りのデータなので、読めない内容は退避せずに消す
+ */
+export function getPracticeDraft(): Promise<PracticeDraft | null> {
+  return serialized(async () => {
+    const json = await readRaw(STORAGE_KEYS.PRACTICE_DRAFT);
+    if (json === null) return null;
+    const draft = parsePracticeDraft(json);
+    if (draft === null) {
+      console.error("[storage] 練習の続きを読めないため破棄します");
+      await AsyncStorage.removeItem(STORAGE_KEYS.PRACTICE_DRAFT);
+    }
+    return draft;
+  });
+}
+
+/**
+ * 練習の続きを保存する。nullを渡すと保存済みの内容を消す
+ * 保存できない内容のときも、古い内容を次の起動で戻さないよう消してからStorageValidationErrorにする
+ * @param draft - 保存する練習の続き
+ */
+export function savePracticeDraft(draft: PracticeDraft | null): Promise<void> {
+  return serialized(async () => {
+    const parsed = practiceDraftSchema.nullable().safeParse(draft);
+    if (parsed.success && parsed.data !== null) {
+      await writeObject(STORAGE_KEYS.PRACTICE_DRAFT, parsed.data);
+      return;
+    }
+    await AsyncStorage.removeItem(STORAGE_KEYS.PRACTICE_DRAFT);
+    if (!parsed.success) throw new StorageValidationError(STORAGE_KEYS.PRACTICE_DRAFT, parsed.error);
   });
 }
