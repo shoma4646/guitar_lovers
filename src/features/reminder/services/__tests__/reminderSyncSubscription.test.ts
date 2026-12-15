@@ -13,6 +13,7 @@ import { useAddRecentVideo } from "@/features/practice/api/useAddRecentVideo";
 import { useSavePracticeSession } from "@/features/progress/api/useSavePracticeSession";
 import { useDeletePracticeSession } from "@/features/progress/api/useDeletePracticeSession";
 import { useUpdateReminderSettings } from "@/features/reminder/api/useUpdateReminderSettings";
+import { useSaveTunerSettings } from "@/features/tuner/api/useSaveTunerSettings";
 import { subscribeReminderSync } from "../reminderSyncSubscription";
 
 jest.mock("@react-native-async-storage/async-storage", () =>
@@ -33,6 +34,7 @@ jest.mock("@/shared/services/storage", () => {
     addRecentVideo: resolved(),
     savePracticeSession: resolved(),
     deletePracticeSession: resolved(),
+    saveTunerSettings: jest.fn().mockResolvedValue({ preset: "standard" }),
     updateReminderSettings: jest.fn().mockResolvedValue({
       enabled: true,
       timeOverride: null,
@@ -128,6 +130,7 @@ const UNRELATED_TO_REMINDER: [string, AnyMutation, unknown][] = [
   ["お気に入りの追加", useToggleFavoriteVideo, { type: "add", video: VIDEO }],
   ["お気に入りの解除", useToggleFavoriteVideo, { type: "remove", videoId: "abc123def45" }],
   ["最近見た動画の追加", useAddRecentVideo, { videoId: "abc123def45", title: "テスト動画", lastWatchedAt: "2026-09-02T00:00:00.000Z" }],
+  ["チューナー設定の保存", useSaveTunerSettings, { preset: "standard" }],
 ];
 
 async function runHookMutation(useMutationHook: AnyMutation, variables: unknown) {

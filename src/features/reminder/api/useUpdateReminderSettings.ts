@@ -3,6 +3,7 @@ import { updateReminderSettings } from "@/shared/services/storage";
 import type { ReminderSettings } from "@/shared/lib/schemas/reminderSettings";
 import { showMutationError } from "@/shared/lib/showMutationError";
 import { syncReminder } from "@/features/reminder/services/reminderScheduler";
+import { createCachedReminderInputsLoader } from "./cachedReminderInputs";
 import { reminderQueryKeys } from "./useReminderSettings";
 
 const UPDATE_REMINDER_SETTINGS_MUTATION_KEY = ["reminder", "updateSettings"] as const;
@@ -18,7 +19,7 @@ export function useUpdateReminderSettings() {
     mutationKey: UPDATE_REMINDER_SETTINGS_MUTATION_KEY,
     mutationFn: async (patch: Partial<ReminderSettings>) => {
       const next = await updateReminderSettings(patch);
-      await syncReminder();
+      await syncReminder(createCachedReminderInputsLoader(queryClient));
       return next;
     },
     onMutate: async (patch) => {
