@@ -38,6 +38,7 @@ function setup(onSubmit = jest.fn(), completedReps = 2, hasNextPhrase = true, ph
       phrase={phrase}
       bpm={85}
       progress={null}
+      attempts={[]}
       phraseElapsedSeconds={phraseElapsedSeconds}
       completedReps={completedReps}
       onChangeCompletedReps={onChangeCompletedReps}
@@ -123,6 +124,7 @@ describe("PhraseResultSheet の見出し", () => {
         phrase={{ ...phrase, name: longName }}
         bpm={85}
         progress={null}
+        attempts={[]}
         phraseElapsedSeconds={60}
         completedReps={0}
         onChangeCompletedReps={jest.fn()}

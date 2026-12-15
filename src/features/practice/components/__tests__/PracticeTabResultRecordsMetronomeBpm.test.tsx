@@ -6,10 +6,11 @@ import { createAppQueryClient } from "@/shared/lib/createAppQueryClient";
 import {
   getPhraseAttempts,
   getPracticePhrases,
+  savePhraseAttempt,
   savePracticePhrase,
 } from "@/shared/services/storage";
 import { usePracticeStore } from "@/stores/practice";
-import type { PracticePhrase } from "@/shared/types/models";
+import type { PhraseAttempt, PracticePhrase } from "@/shared/types/models";
 import { PracticeTab } from "../PracticeTab";
 import { todayGoalBpm } from "@/features/practice/testing/todayGoalBpm";
 
@@ -69,6 +70,7 @@ jest.mock("../PracticeSessionBar", () => ({
   },
 }));
 type ResultSheetProps = {
+  attempts: PhraseAttempt[];
   onClose: () => void;
   onSubmit: (input: { result: "ok" | "partial" | "ng" }, action: "next" | "finish") => Promise<void>;
 };
@@ -174,5 +176,33 @@ describe("PracticeTab の記録する回数", () => {
 
     expect(attempts).toHaveLength(1);
     expect(attempts[0]).not.toHaveProperty("reps");
+  });
+});
+
+describe("PracticeTab が結果シートへ渡す練習結果", () => {
+  it("練習中のフレーズの保存済みの練習結果だけを渡す", async () => {
+    await savePracticePhrase(PHRASE);
+    const own: PhraseAttempt = {
+      id: "own",
+      phraseId: PHRASE.id,
+      date: "2026-09-10T10:00:00.000Z",
+      bpm: 75,
+      result: "ok",
+    };
+    await savePhraseAttempt(own);
+    await savePhraseAttempt({ ...own, id: "other", phraseId: "p2", bpm: 200 });
+
+    act(() => {
+      usePracticeStore.getState().startPhrasePractice(PHRASE, todayGoalBpm(GOAL_BPM));
+    });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <PracticeTab onOpenAddVideo={jest.fn()} />
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+
+    expect(resultSheet().attempts).toEqual([own]);
   });
 });

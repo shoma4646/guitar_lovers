@@ -126,6 +126,35 @@ export function resolveTodayProgress(
   };
 }
 
+/**
+ * 今回の結果を記録したと仮定したときの、翌日の目標BPMを返す
+ *
+ * initialBpmを持たない古いフレーズは到達BPMを起点にするため、実際の翌日の目標と異なることがある
+ * @param phrase - 対象フレーズ
+ * @param attempts - 対象フレーズの保存済みの練習結果一覧（順不同で可。今回の結果は含めない）
+ * @param current - これから記録するBPMと結果
+ * @param now - 記録する日時
+ */
+export function previewNextTargetBpm(
+  phrase: Pick<PracticePhrase, "id" | "currentBpm" | "targetBpm" | "initialBpm">,
+  attempts: PhraseAttempt[],
+  current: Pick<PhraseAttempt, "bpm" | "result">,
+  now: Date,
+): number {
+  const recorded: PhraseAttempt = {
+    id: "",
+    phraseId: phrase.id,
+    date: now.toISOString(),
+    bpm: current.bpm,
+    result: current.result,
+  };
+  const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 12);
+  // initialBpmが無いまま渡すと、到達BPMより遅いok記録だけのときに表示が到達BPMを下回る
+  const initialBpm = phrase.initialBpm ?? phrase.currentBpm;
+  return resolveTodayProgress({ ...phrase, initialBpm }, [recorded, ...attempts], tomorrow)
+    .targetBeforeToday;
+}
+
 function resolveCurrentBpmBeforeToday(
   phrase: Pick<PracticePhrase, "currentBpm" | "initialBpm">,
   attemptsBeforeToday: PhraseAttempt[],
