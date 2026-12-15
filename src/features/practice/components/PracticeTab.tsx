@@ -49,6 +49,7 @@ import { useBookmarkUndo } from "@/features/practice/hooks/useBookmarkUndo";
 import { nextBookmarkLabel } from "@/features/practice/lib/bookmarkLabel";
 import { useClearLoopWithConfirm } from "@/features/practice/hooks/useClearLoopWithConfirm";
 import { usePausePlayerOnBlur } from "@/features/practice/hooks/usePausePlayerOnBlur";
+import { PLAYER_LOAD_FAILED_CODE } from "@/features/practice/lib/playerError";
 import type { SendToPlayer } from "@/features/practice/lib/playerFocus";
 import { useSyncPlayerLoop } from "@/features/practice/hooks/useSyncPlayerLoop";
 import { useKeepAwakeWhileFocused } from "@/shared/hooks/useKeepAwakeWhileFocused";
@@ -148,6 +149,7 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
   const playerError = usePracticeStore((s) => s.playerError);
   const setPlayerError = usePracticeStore((s) => s.setPlayerError);
   const reloadVideo = usePracticeStore((s) => s.reloadVideo);
+  const rebuildPlayer = usePracticeStore((s) => s.rebuildPlayer);
   const pendingAttemptId = usePracticeStore((s) => s.pendingAttemptId);
   const beginResultEntry = usePracticeStore((s) => s.beginResultEntry);
 
@@ -199,17 +201,29 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
     [currentTimeShared, markActivity],
   );
 
+  const isRebuildingPlayerRef = useRef(false);
   const handlePlayerReady = useCallback(
     (videoDuration: number | null) => {
+      isRebuildingPlayerRef.current = false;
       markPlayerReady(videoDuration);
       resendLoopToPlayer();
-      // HTMLへ焼き込む開始位置は秒単位に切り捨てられるため、準備ができた時点で正確なA点へ合わせる
+      // HTMLへ焼き込む開始位置は秒単位に切り捨てられるため、準備ができた時点で正確な開始位置へ合わせる
       if (videoStartSeconds > 0) sendToPlayer({ action: "seek", time: videoStartSeconds });
       // 準備中にタブを離れた・裏に回ったときの一時停止が届いていない場合に備え、見えていなければ止め直す
       if (isPlayerHidden() || videoStartsPaused) sendToPlayer({ action: "pause" });
     },
     [markPlayerReady, resendLoopToPlayer, videoStartSeconds, videoStartsPaused, sendToPlayer, isPlayerHidden],
   );
+
+  const handlePlayerProcessGone = useCallback(() => {
+    // 作り直した直後にまた落ちるなら、繰り返しても読み込み中のまま抜け出せないため案内に切り替える
+    if (isRebuildingPlayerRef.current) {
+      setPlayerError(PLAYER_LOAD_FAILED_CODE);
+      return;
+    }
+    isRebuildingPlayerRef.current = true;
+    rebuildPlayer(currentTimeRef.current);
+  }, [rebuildPlayer, setPlayerError]);
 
   // プレイヤーごと画面が外れたら準備済みでなくなるため、次のloadVideoで作り直させる
   useEffect(() => () => resetPlayerReady(), [resetPlayerReady]);
@@ -675,12 +689,14 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
                 videoId={loadedVideoId}
                 startSeconds={videoStartSeconds}
                 initialRate={videoInitialRate}
+                startsPaused={videoStartsPaused}
                 isLoading={!isPlayerReady}
                 onTimeUpdate={handleTimeUpdate}
                 onPlayerReady={handlePlayerReady}
                 onDurationKnown={setDuration}
                 onPlayerError={setPlayerError}
                 onUnexpectedNavigation={reloadVideo}
+                onProcessGone={handlePlayerProcessGone}
               />
 
               <PlaybackRateChips

@@ -19,11 +19,13 @@ const LOOP_CHECK_INTERVAL_MS = 50;
  *   postMessageレース（player未初期化時に送ると無視される）を避けるため
  *   playerVars.startへ焼き込む
  * @param initialRate - 初期再生速度。同じ理由でonReady内で直接setPlaybackRateする
+ * @param startsPaused - 準備完了時に再生を始めず、再生の命令か再生ボタンを待つか
  */
 export function buildYouTubeHtml(
   videoId: string,
   startSeconds = 0,
   initialRate = 1,
+  startsPaused = false,
 ): string {
   const safeId = videoId.replace(/[^a-zA-Z0-9_-]/g, "");
   const safeStart = Math.max(0, Math.floor(startSeconds));
@@ -59,7 +61,7 @@ export function buildYouTubeHtml(
     var player;
     var playerReady = false;
     var hasStarted = false;
-    var wantPlaying = true;
+    var wantPlaying = ${!startsPaused};
     var pendingSeek = null;
     var desiredRate = ${safeRate};
     var durationPosted = false;

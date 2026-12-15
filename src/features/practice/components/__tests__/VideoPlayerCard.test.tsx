@@ -45,6 +45,7 @@ function renderCard({ isLoading = false }: { isLoading?: boolean } = {}) {
   const onDurationKnown = jest.fn();
   const onPlayerError = jest.fn();
   const onUnexpectedNavigation = jest.fn();
+  const onProcessGone = jest.fn();
   const ref = createRef<WebView>();
   render(
     <VideoPlayerCard
@@ -56,6 +57,7 @@ function renderCard({ isLoading = false }: { isLoading?: boolean } = {}) {
       onDurationKnown={onDurationKnown}
       onPlayerError={onPlayerError}
       onUnexpectedNavigation={onUnexpectedNavigation}
+      onProcessGone={onProcessGone}
     />,
   );
   return { onTimeUpdate, onPlayerReady, onDurationKnown, onPlayerError, onUnexpectedNavigation, ref };
