@@ -7,7 +7,6 @@ import { useUpdatePracticePhrase } from "@/features/practice/api/useUpdatePracti
 import { useArchivePracticePhrase } from "@/features/practice/api/useArchivePracticePhrase";
 import { useDeletePracticePhrase } from "@/features/practice/api/useDeletePracticePhrase";
 import { useRecordPhraseResult } from "@/features/practice/api/useRecordPhraseResult";
-import { useSavePhraseAttempt } from "@/features/practice/api/useSavePhraseAttempt";
 import { useToggleFavoriteVideo } from "@/features/practice/api/useToggleFavoriteVideo";
 import { useAddRecentVideo } from "@/features/practice/api/useAddRecentVideo";
 import { useSavePracticeSession } from "@/features/progress/api/useSavePracticeSession";
@@ -28,7 +27,6 @@ jest.mock("@/shared/services/storage", () => {
     archivePracticePhrase: resolved(),
     deletePracticePhrase: resolved(),
     recordPhraseResult: resolved(),
-    savePhraseAttempt: resolved(),
     addFavoriteVideo: resolved(),
     removeFavoriteVideo: resolved(),
     addRecentVideo: resolved(),
@@ -120,7 +118,6 @@ const AFFECTS_REMINDER: [string, AnyMutation, unknown][] = [
   ["フレーズのアーカイブ", useArchivePracticePhrase, "p1"],
   ["フレーズ削除", useDeletePracticePhrase, "p1"],
   ["結果記録", useRecordPhraseResult, ATTEMPT],
-  ["結果保存", useSavePhraseAttempt, ATTEMPT],
   ["セッション保存", useSavePracticeSession, { id: "s1", date: "2026-09-02T00:00:00.000Z", duration: 60 }],
   ["セッション削除", useDeletePracticeSession, "s1"],
   ["リマインド設定の変更", useUpdateReminderSettings, { enabled: true }],

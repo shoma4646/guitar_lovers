@@ -6,7 +6,7 @@ import { createAppQueryClient } from "@/shared/lib/createAppQueryClient";
 import {
   getPhraseAttempts,
   getPracticePhrases,
-  savePhraseAttempt,
+  recordPhraseResult,
   savePracticePhrase,
 } from "@/shared/services/storage";
 import { usePracticeStore } from "@/stores/practice";
@@ -189,8 +189,9 @@ describe("PracticeTab が結果シートへ渡す練習結果", () => {
       bpm: 75,
       result: "ok",
     };
-    await savePhraseAttempt(own);
-    await savePhraseAttempt({ ...own, id: "other", phraseId: "p2", bpm: 200 });
+    await recordPhraseResult(own);
+    await savePracticePhrase({ ...PHRASE, id: "p2" });
+    await recordPhraseResult({ ...own, id: "other", phraseId: "p2", bpm: 200 });
 
     act(() => {
       usePracticeStore.getState().startPhrasePractice(PHRASE, todayGoalBpm(GOAL_BPM));

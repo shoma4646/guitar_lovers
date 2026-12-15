@@ -20,7 +20,6 @@ import {
   migrateIfNeeded,
   recordPhraseResult,
   removeFavoriteVideo,
-  savePhraseAttempt,
   savePracticePhrase,
   savePracticeSession,
   updatePracticePhrase,
@@ -198,8 +197,8 @@ describe("フレーズの削除とアーカイブ", () => {
   it("フレーズ削除で関連する練習結果も削除される", async () => {
     await savePracticePhrase(makePhrase("keep"));
     await savePracticePhrase(makePhrase("gone"));
-    await savePhraseAttempt(makeAttempt("a1", "gone"));
-    await savePhraseAttempt(makeAttempt("a2", "keep"));
+    await recordPhraseResult(makeAttempt("a1", "gone"));
+    await recordPhraseResult(makeAttempt("a2", "keep"));
 
     await deletePracticePhrase("gone");
 
@@ -681,10 +680,11 @@ describe("書き込み時の検証", () => {
   }
 
   it("回数0の練習結果は保存せず、保存済みの記録は変わらない", async () => {
-    await savePhraseAttempt(makeAttempt("a1", "p"));
+    await savePracticePhrase(makePhrase("p"));
+    await recordPhraseResult(makeAttempt("a1", "p"));
 
     await expect(
-      savePhraseAttempt({ ...makeAttempt("a2", "p"), reps: 0 }),
+      recordPhraseResult({ ...makeAttempt("a2", "p"), reps: 0 }),
     ).rejects.toBeInstanceOf(StorageValidationError);
 
     expect((await getPhraseAttempts()).map((a) => a.id)).toEqual(["a1"]);
@@ -871,7 +871,6 @@ describe("読み出し失敗時の扱い（上書き消失防止）", () => {
   const writes: [string, string, () => Promise<unknown>][] = [
     ["recordPhraseResult（結果の読み出し失敗）", STORAGE_KEYS.PHRASE_ATTEMPTS, () => recordPhraseResult({ ...makeAttempt("a2", "p1"), bpm: 90 })],
     ["recordPhraseResult（フレーズの読み出し失敗）", STORAGE_KEYS.PRACTICE_PHRASES, () => recordPhraseResult({ ...makeAttempt("a2", "p1"), bpm: 90 })],
-    ["savePhraseAttempt", STORAGE_KEYS.PHRASE_ATTEMPTS, () => savePhraseAttempt(makeAttempt("a2", "p1"))],
     ["savePracticeSession", STORAGE_KEYS.PRACTICE_SESSIONS, () => savePracticeSession(session)],
     ["deletePracticeSession", STORAGE_KEYS.PRACTICE_SESSIONS, () => deletePracticeSession("s1")],
     ["deletePracticePhrase（結果の読み出し失敗）", STORAGE_KEYS.PHRASE_ATTEMPTS, () => deletePracticePhrase("p1")],
@@ -916,10 +915,10 @@ describe("読み出し失敗時の扱い（上書き消失防止）", () => {
 
   it("読み出しが回復すれば、以前の記録がそのまま読める", async () => {
     const restore = failGetItemFor(STORAGE_KEYS.PHRASE_ATTEMPTS);
-    await expect(savePhraseAttempt(makeAttempt("a2", "p1"))).rejects.toBeInstanceOf(StorageReadError);
+    await expect(recordPhraseResult(makeAttempt("a2", "p1"))).rejects.toBeInstanceOf(StorageReadError);
     restore();
 
-    await savePhraseAttempt(makeAttempt("a2", "p1"));
+    await recordPhraseResult(makeAttempt("a2", "p1"));
 
     expect((await getPhraseAttempts()).map((a) => a.id)).toEqual(["a2", "a1"]);
   });

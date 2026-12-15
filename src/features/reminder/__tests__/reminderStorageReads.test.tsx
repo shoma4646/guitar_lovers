@@ -9,7 +9,7 @@ import { connectQueryFocusToAppState } from "@/shared/lib/queryFocus";
 import {
   STORAGE_KEYS,
   getReminderSettings,
-  savePhraseAttempt,
+  recordPhraseResult,
   savePracticePhrase,
   updateReminderSettings,
 } from "@/shared/services/storage";
@@ -101,7 +101,7 @@ describe("端末内の練習データの読み込み回数", () => {
     });
     await savePracticePhrase(PHRASE);
     for (let i = 0; i < 5; i++) {
-      await savePhraseAttempt({
+      await recordPhraseResult({
         id: `old${i}`,
         phraseId: "p1",
         date: `2026-09-0${i + 2}T00:00:00.000Z`,
