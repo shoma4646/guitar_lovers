@@ -4,6 +4,7 @@
  */
 
 import { create } from "zustand";
+import type { PracticeDraft } from "@/shared/lib/schemas/practiceDraft";
 import type { ABLoop, Bookmark, PracticePhrase, TodayGoalBpm } from "@/shared/types/models";
 import { clampBpm } from "@/shared/constants/bpm";
 import { isYouTubeVideoId } from "@/shared/lib/schemas/youtubeVideoId";
@@ -67,6 +68,12 @@ interface PracticeState {
    * 画面側はこの変化を受けて、videoStartSeconds・videoInitialRate・区間をプレイヤーへ送り直す
    */
   videoRetargetNonce: number;
+  /** 準備完了時に再生を始めず一時停止にするか。起動時に練習の続きを戻しただけで音が出ないよう、戻した動画だけtrueにする */
+  videoStartsPaused: boolean;
+
+  // --- 練習の続き ---
+  /** 練習の続きを戻したことを、まだ画面で知らせていないか */
+  restoredNoticePending: boolean;
 
   // --- 練習サブタブ ---
   /** Practice画面のサブタブ選択状態。画面遷移をまたいで保持し、loadVideoのたびに「練習」へ戻す */
@@ -180,6 +187,13 @@ interface PracticeState {
   /** 結果記録を開始し、未発番なら新しいattempt IDを発番して返す（再送時は同じIDを返す） */
   beginResultEntry: (newId: string) => string;
   setPlayerError: (code: number | null) => void;
+  /**
+   * 端末に保存した練習の続きを戻す。プレイヤーの準備状態・動画の長さは戻さない
+   * 既に動画を開いている・タイマーを使っている場合、その部分は今の状態を優先して戻さない
+   */
+  restorePracticeDraft: (draft: PracticeDraft) => void;
+  /** 練習の続きを戻したことを知らせ終えたと記録する */
+  markRestoredNoticeShown: () => void;
 }
 
 // RNのURLクラスは正規表現による簡易実装でJest(Node)と解析結果が異なるため、new URL()を使わず自前で分解する
@@ -244,6 +258,28 @@ export function practiceTimerSeconds(
   return Math.floor((timer.elapsedMs + runningMs) / 1000);
 }
 
+function restoredVideoState(video: NonNullable<PracticeDraft["video"]>, current: PracticeState) {
+  return {
+    loadedVideoId: video.id,
+    videoTitle: video.title,
+    playerReady: false,
+    duration: null,
+    playbackRate: video.playbackRate,
+    videoStartSeconds: video.abLoop.pointA ?? 0,
+    videoInitialRate: video.playbackRate,
+    videoLoadNonce: current.videoLoadNonce + 1,
+    videoStartsPaused: true,
+    abLoop: video.abLoop,
+    bookmarks: video.bookmarks,
+    activePhrasePractice: video.activePractice,
+    pendingAttemptId: video.pendingAttemptId,
+    playerError: null,
+    metronomeBpm: video.metronomeBpm,
+    // 動画読み込み後はサブタブ切替が隠れるため、プレイヤーのあるpracticeを表示する
+    practiceSubTab: "practice" as const,
+  };
+}
+
 /**
  * 練習画面グローバルストア
  */
@@ -259,6 +295,8 @@ export const usePracticeStore = create<PracticeState>((set, get) => ({
   videoInitialRate: 1.0,
   videoLoadNonce: 0,
   videoRetargetNonce: 0,
+  videoStartsPaused: false,
+  restoredNoticePending: false,
   practiceSubTab: "practice",
   activePhrasePractice: null,
   pendingAttemptId: null,
@@ -297,6 +335,7 @@ export const usePracticeStore = create<PracticeState>((set, get) => ({
         playbackRate: nextPlaybackRate,
         videoLoadNonce: reusePlayer ? state.videoLoadNonce : state.videoLoadNonce + 1,
         videoRetargetNonce: reusePlayer ? state.videoRetargetNonce + 1 : state.videoRetargetNonce,
+        videoStartsPaused: false,
         abLoop: options?.abLoop ?? { pointA: null, pointB: null, enabled: false },
         bookmarks: [],
         // 別の動画・別のフレーズに切り替えたら、前のフレーズへ結果が記録されないよう練習中状態を解除する
@@ -361,6 +400,7 @@ export const usePracticeStore = create<PracticeState>((set, get) => ({
             duration: null,
             videoInitialRate: state.playbackRate,
             videoLoadNonce: state.videoLoadNonce + 1,
+            videoStartsPaused: false,
             playerError: null,
           }
     ),
@@ -438,6 +478,19 @@ export const usePracticeStore = create<PracticeState>((set, get) => ({
     return completedReps;
   },
   setPlayerError: (code) => set({ playerError: code }),
+
+  restorePracticeDraft: (draft) =>
+    set((state) => {
+      const video = state.loadedVideoId === null ? draft.video : null;
+      const timer = state.practiceStartTime === null && state.elapsedMs === 0 ? draft.timer : null;
+      if (video === null && timer === null) return state;
+      return {
+        ...(video !== null ? restoredVideoState(video, state) : {}),
+        ...(timer !== null ? { elapsedMs: timer.elapsedMs, practiceStartTime: timer.startedAt } : {}),
+        restoredNoticePending: true,
+      };
+    }),
+  markRestoredNoticeShown: () => set({ restoredNoticePending: false }),
 }));
 
 /** URLからYouTube動画IDを抽出するユーティリティ（外部公開） */

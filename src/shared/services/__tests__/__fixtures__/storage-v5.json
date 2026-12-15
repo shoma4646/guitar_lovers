@@ -185,6 +185,42 @@
       "lastWatchedAt": "2026-10-20T21:00:00+09:00"
     }
   ],
+  "practiceDraft": {
+    "version": 1,
+    "savedAt": "2026-10-20T21:20:00.000Z",
+    "video": {
+      "id": "dQw4w9WgXcQ",
+      "title": "練習中の動画",
+      "abLoop": { "pointA": 30, "pointB": 45.5, "enabled": true },
+      "bookmarks": [
+        { "id": "bookmark-1", "time": 83, "label": "ブックマーク 1", "createdAt": "2026-10-20T21:05:00.000Z" }
+      ],
+      "playbackRate": 0.75,
+      "metronomeBpm": 105,
+      "activePractice": {
+        "phrase": {
+          "id": "phrase-in-progress",
+          "videoId": "dQw4w9WgXcQ",
+          "videoTitle": "練習中の動画",
+          "name": "速弾きフレーズ1",
+          "startSec": 30,
+          "endSec": 45.5,
+          "currentBpm": 100,
+          "targetBpm": 140,
+          "playbackRate": 0.75,
+          "createdAt": "2026-10-01T09:00:00.000Z",
+          "updatedAt": "2026-10-20T21:30:00.000Z",
+          "initialBpm": 80
+        },
+        "goalBpm": 105,
+        "targetReps": 3,
+        "completedReps": 2,
+        "startedAt": 1792530000000
+      },
+      "pendingAttemptId": "attempt-pending"
+    },
+    "timer": { "elapsedMs": 61500, "startedAt": 1792530600000 }
+  },
   "reminderSettings": {
     "enabled": true,
     "timeOverride": { "hour": 21, "minute": 15 },

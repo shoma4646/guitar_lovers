@@ -10,6 +10,7 @@ import { favoriteVideoSchema } from "@/shared/lib/schemas/favoriteVideo";
 import { recentVideoSchema } from "@/shared/lib/schemas/recentVideo";
 import { reminderSettingsSchema } from "@/shared/lib/schemas/reminderSettings";
 import { tunerSettingsSchema } from "@/shared/lib/schemas/tunerSettings";
+import { PRACTICE_DRAFT_VERSION, practiceDraftSchema } from "@/shared/lib/schemas/practiceDraft";
 
 jest.mock("@react-native-async-storage/async-storage", () => mockAsyncStorage);
 
@@ -26,5 +27,9 @@ describe("保存データの形式とスキーマバージョン", () => {
     };
 
     expect({ SCHEMA_VERSION, schemas }).toMatchSnapshot(`schema v${SCHEMA_VERSION}`);
+  });
+
+  it("練習の続きの形式を変えたときは、専用の版も上がっている（移行せず、版が違う保存データは捨てる）", () => {
+    expect(z.toJSONSchema(practiceDraftSchema)).toMatchSnapshot(`practice draft v${PRACTICE_DRAFT_VERSION}`);
   });
 });

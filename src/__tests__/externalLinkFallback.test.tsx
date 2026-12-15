@@ -43,6 +43,9 @@ jest.mock("@/features/reminder/components/ReminderBridge", () => ({ ReminderBrid
 jest.mock("@/features/practice/components/RecentVideoRecorder", () => ({
   RecentVideoRecorder: () => null,
 }));
+jest.mock("@/features/practice/components/PracticeDraftKeeper", () => ({
+  PracticeDraftKeeper: () => null,
+}));
 
 // expo-router/testing-libraryは読み込み時にreanimatedを空のモックへ差し替えるため、共通セットアップのモックを先に読み込んでおく
 jest.requireMock("react-native-reanimated");
