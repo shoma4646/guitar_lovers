@@ -1,9 +1,11 @@
+import { useState, type ComponentProps } from "react";
 import { Alert, StyleSheet } from "react-native";
 import { fireEvent, render, screen } from "@testing-library/react-native";
 import type { PracticeSession } from "@/shared/types/models";
+import { toLocalDay } from "@/shared/lib/localDay";
 import { colors, spacing } from "@/shared/theme";
 import tailwindConfig from "../../../../../tailwind.config.js";
-import { SessionRow } from "../SessionRow";
+import { SessionRow as ControlledSessionRow } from "../SessionRow";
 
 const tailwindFontSize: Record<string, readonly (string | { lineHeight: string })[]> =
   tailwindConfig.theme.extend.fontSize;
@@ -32,6 +34,21 @@ function makeSession(overrides: Partial<PracticeSession> = {}): PracticeSession 
     duration: 900,
     ...overrides,
   };
+}
+
+/** 一覧の代わりに、今日の暦日とメモの開閉の状態を渡す */
+function SessionRow(
+  props: Omit<ComponentProps<typeof ControlledSessionRow>, "today" | "notesExpanded" | "onToggleNotes">,
+) {
+  const [notesExpanded, setNotesExpanded] = useState(false);
+  return (
+    <ControlledSessionRow
+      {...props}
+      today={toLocalDay(NOW)}
+      notesExpanded={notesExpanded}
+      onToggleNotes={() => setNotesExpanded((expanded) => !expanded)}
+    />
+  );
 }
 
 describe("SessionRow", () => {

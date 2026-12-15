@@ -3,11 +3,11 @@
  *
  * - 左: タイトル（日付）+ サブ（notes or 種別）
  * - 右: 練習時間 +「今日」「昨日」（それ以外の日は見出しの日付と重なるため出さない）
- * - メモのある行はタップでメモの全文表示と1行表示を切り替える
+ * - メモのある行はタップでメモの全文表示と1行表示の切り替えを求める（開閉の状態は一覧が持つ）
  * - 長押し、またはスクリーンリーダーの「削除」アクションで削除確認ダイアログ
  */
 
-import { useCallback, useState } from "react";
+import { memo, useCallback } from "react";
 import {
   View,
   Text,
@@ -16,7 +16,9 @@ import {
   StyleSheet,
   type AccessibilityActionEvent,
 } from "react-native";
+import { shallow } from "zustand/shallow";
 import { colors, spacing } from "@/shared/theme";
+import { localDayToDate, type LocalDay } from "@/shared/lib/localDay";
 import type { PracticeSession } from "@/shared/types/models";
 import {
   formatDateShort,
@@ -52,15 +54,36 @@ type Props = {
   onDelete: (id: string) => void;
   /** 一覧の先頭行か。先頭以外は上に区切り線を引く */
   isFirst: boolean;
+  /** 端末ローカルの今日の暦日。「今日」「昨日」の判定に使う */
+  today: LocalDay;
+  /** メモを全文表示しているか */
+  notesExpanded: boolean;
+  /** メモの全文表示と1行表示の切り替えを求める */
+  onToggleNotes: (id: string) => void;
 };
 
-export function SessionRow({ session, onDelete, isFirst }: Props) {
+// 読み直した記録は内容が同じでも別のオブジェクトになるため、参照ではなく中身で比べる
+function areRowPropsEqual(
+  { session: prevSession, ...prevRest }: Props,
+  { session: nextSession, ...nextRest }: Props,
+): boolean {
+  return shallow(prevSession, nextSession) && shallow(prevRest, nextRest);
+}
+
+/** 練習記録1件の行。表示内容が変わらない限り描き直さない */
+export const SessionRow = memo(function SessionRow({
+  session,
+  onDelete,
+  isFirst,
+  today,
+  notesExpanded,
+  onToggleNotes,
+}: Props) {
   const dateShort = formatDateShort(session.date);
-  const relativeDay = formatRelativeDay(session.date, new Date());
+  const relativeDay = formatRelativeDay(session.date, localDayToDate(today));
   const namedDay = relativeDay === dateShort ? null : relativeDay;
   const hasNotes = Boolean(session.notes);
-  const [notesExpanded, setNotesExpanded] = useState(false);
-  const toggleNotes = useCallback(() => setNotesExpanded((expanded) => !expanded), []);
+  const toggleNotes = useCallback(() => onToggleNotes(session.id), [session.id, onToggleNotes]);
 
   const confirmDelete = useCallback(() => {
     Alert.alert("削除確認", "この練習記録を削除しますか？", [
@@ -151,7 +174,7 @@ export function SessionRow({ session, onDelete, isFirst }: Props) {
       </View>
     </Pressable>
   );
-}
+}, areRowPropsEqual);
 
 // 練習時間の1行目を日付の1行目と縦中央でそろえるため、text-body-lg と text-body-md の行の高さを使う
 const DATE_LINE_HEIGHT = 27;
