@@ -16,7 +16,7 @@ import { colors, radius } from "@/shared/theme";
 import { semantic } from "@/shared/theme/semantic";
 import { NUMERIC_MAX_FONT_SIZE_MULTIPLIER } from "@/shared/constants/layout";
 import { formatDuration, formatSpokenDuration } from "@/features/practice/lib/formatters";
-import { computeTodayTargetBpm } from "@/features/practice/lib/progression";
+import { previewNextTargetBpm } from "@/features/practice/lib/progression";
 import type { PhraseAttempt, PracticePhrase } from "@/shared/types/models";
 import type { PhraseProgressSummary } from "@/features/progress/lib/phraseProgress";
 
@@ -36,6 +36,8 @@ type Props = {
   bpm: number;
   /** 開始BPM・前回到達BPM・目標BPMのサマリ（今回の記録を含まない既存データから算出） */
   progress: PhraseProgressSummary | null;
+  /** このフレーズの保存済みの練習結果（今回の記録を含まない） */
+  attempts: PhraseAttempt[];
   /** このフレーズの練習を開始してからの経過時間（秒） */
   phraseElapsedSeconds: number;
   completedReps: number;
@@ -53,6 +55,7 @@ export function PhraseResultSheet({
   phrase,
   bpm,
   progress,
+  attempts,
   phraseElapsedSeconds,
   completedReps,
   onChangeCompletedReps,
@@ -72,18 +75,7 @@ export function PhraseResultSheet({
 
   if (!phrase) return null;
 
-  /**
-   * 次回の目標BPMの自動プレビュー。保存はしない（保存対象にできる既存フィールドが無いため）。
-   * progression.tsのcomputeTodayTargetBpmを、いま選んでいる結果(○/△/×)とこのBPMをそのまま
-   * 「今回の記録」とみなして呼び出し、実際に記録した場合に決まる値をそのまま表示する
-   */
-  const nextTargetBpm = progress
-    ? computeTodayTargetBpm(
-        result === "ok" ? Math.max(progress.currentBpm, bpm) : progress.currentBpm,
-        { id: "", phraseId: phrase.id, date: "", bpm, result },
-        progress.targetBpm,
-      )
-    : bpm;
+  const nextTargetBpm = previewNextTargetBpm(phrase, attempts, { bpm, result }, new Date());
 
   const diffFromPrevious = progress ? bpm - progress.currentBpm : 0;
   const bpmToGraduate = progress ? Math.max(0, progress.targetBpm - bpm) : 0;
@@ -232,6 +224,7 @@ export function PhraseResultSheet({
             次回の目標（自動）
           </Text>
           <Text
+            testID="phrase-result-next-target"
             style={{ fontSize: 16, fontWeight: "800", color: colors.onSurface, fontVariant: ["tabular-nums"] }}
           >
             {nextTargetBpm} BPM

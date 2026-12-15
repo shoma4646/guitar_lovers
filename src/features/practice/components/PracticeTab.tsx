@@ -759,6 +759,7 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
         phrase={activePractice?.phrase ?? null}
         bpm={metronomeBpm}
         progress={resultSheetProgress}
+        attempts={activePhraseAttempts}
         phraseElapsedSeconds={phraseElapsedSeconds}
         completedReps={activePractice?.completedReps ?? 0}
         onChangeCompletedReps={(delta) => (delta > 0 ? incrementCompletedReps() : decrementCompletedReps())}

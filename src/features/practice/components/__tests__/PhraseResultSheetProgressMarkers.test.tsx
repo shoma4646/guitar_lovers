@@ -40,6 +40,7 @@ function renderSheet(bpm: number, { startBpm = 80, currentBpm = 115, targetBpm =
       phrase={phrase}
       bpm={bpm}
       progress={progress}
+      attempts={[]}
       phraseElapsedSeconds={60}
       completedReps={2}
       onChangeCompletedReps={jest.fn()}
