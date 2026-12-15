@@ -3,6 +3,7 @@ import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import { Alert, Modal } from "react-native";
 import { deletePracticeSession, getPracticeSessions, savePracticeSession } from "@/shared/services/storage";
 import { createTestQueryClient } from "@/shared/testing/createTestQueryClient";
+import { formatRelativeDay } from "@/features/progress/lib/relativeDay";
 import { ProgressScreen } from "../ProgressScreen";
 
 jest.mock("react-native-safe-area-context", () => ({
@@ -22,6 +23,10 @@ jest.mock("@/shared/services/storage", () => ({
   deletePracticeSession: jest.fn(async () => undefined),
   StorageValidationError: class StorageValidationError extends Error {},
 }));
+jest.mock("@/features/progress/lib/relativeDay", () => {
+  const actual = jest.requireActual("@/features/progress/lib/relativeDay");
+  return { ...actual, formatRelativeDay: jest.fn(actual.formatRelativeDay) };
+});
 
 let client: QueryClient | undefined;
 
@@ -148,6 +153,36 @@ describe("ProgressScreen: 保存・削除に失敗したとき", () => {
     await flushRejections();
 
     expect(alertSpy).toHaveBeenLastCalledWith("保存に失敗しました", expect.any(String));
+  });
+});
+
+describe("ProgressScreen: 最近の記録の削除", () => {
+  it("1件削除して保存領域から読み直しても、残りの行を描き直さない", async () => {
+    let stored = [1, 2, 3, 4, 5].map((minutes) => ({
+      id: `s${minutes}`,
+      date: new Date(2026, 9, 20 - minutes, 9).toISOString(),
+      duration: minutes * 60,
+    }));
+    jest.mocked(getPracticeSessions).mockImplementation(async () => stored.map((session) => ({ ...session })));
+    jest.mocked(deletePracticeSession).mockImplementationOnce(async (id) => {
+      stored = stored.filter((session) => session.id !== id);
+    });
+    const alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+    renderScreen();
+    fireEvent.press(await screen.findByLabelText("最近の記録 5件"));
+    fireEvent(screen.getByLabelText(/練習2分/), "longPress");
+    jest.mocked(formatRelativeDay).mockClear();
+
+    const buttons = alertSpy.mock.calls[0][2];
+    act(() => buttons?.find((button) => button.text === "削除")?.onPress?.());
+
+    expect(await screen.findByText("最近の記録（4件）")).toBeTruthy();
+    expect(screen.queryByLabelText(/練習2分/)).toBeNull();
+    expect(screen.getAllByLabelText(/月\d+日.*、練習/)).toHaveLength(4);
+    expect(formatRelativeDay).not.toHaveBeenCalled();
+
+    alertSpy.mockRestore();
+    jest.mocked(getPracticeSessions).mockImplementation(async () => []);
   });
 });
 
