@@ -30,6 +30,8 @@ jest.mock("react-native-audio-api", () => ({
   AudioManager: { setAudioSessionOptions: jest.fn() },
   AudioContext: jest.fn().mockImplementation(() => ({
     currentTime: 0,
+    resume: jest.fn(async () => {}),
+    suspend: jest.fn(async () => {}),
     close: jest.fn(async () => {}),
   })),
 }));
