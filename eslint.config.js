@@ -14,6 +14,12 @@ module.exports = defineConfig([
     },
   },
   {
+    files: ["scripts/**/*.js"],
+    languageOptions: {
+      globals: { __dirname: "readonly" },
+    },
+  },
+  {
     files: ["src/**/*.{ts,tsx}", "jest.setup.js"],
     rules: {
       "no-restricted-imports": [

@@ -11,8 +11,8 @@ Guitar Loversをストア公開するための作業一覧。上から順に進�
 
 ## (b) 公開URL
 
-- [ ] `docs/privacy-policy.md` をHTML化し、gh-pagesブランチの`privacy.html`として配置する
-- [ ] `docs/support.md` をHTML化し、gh-pagesブランチの`support.html`として配置する
+- [ ] GitHub Actions の「Publish legal pages」workflow（`docs/privacy-policy.md` / `docs/support.md` を変更して main に入れると自動実行。手動実行も可）の最新の実行が成功していることを確認する
+- [ ] https://shoma4646.github.io/guitar_lovers/privacy.html と https://shoma4646.github.io/guitar_lovers/support.html がブラウザで開け、md の最新の内容になっていることを確認する（開けない場合はリポジトリ設定の Pages の公開元が gh-pages ブランチになっているか確認する）
 - [ ] `src/shared/constants/links.ts` の `PRIVACY_POLICY_URL` / `SUPPORT_URL` が実際に公開されたURLと一致しているか確認する
 - [ ] `docs/privacy-policy.md` / `docs/support.md` 内の `REPLACE_WITH_CONTACT_EMAIL` を実際の問い合わせ先メールアドレスへ差し替える（アプリ内の問い合わせ導線はサポートページ経由）
 
