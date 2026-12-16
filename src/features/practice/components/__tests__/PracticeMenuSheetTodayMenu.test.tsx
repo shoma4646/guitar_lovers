@@ -1,5 +1,6 @@
-import { render } from "@testing-library/react-native";
+import { act, render } from "@testing-library/react-native";
 import { buildTodayMenu } from "@/features/practice/lib/progression";
+import { usePracticeStore } from "@/stores/practice";
 import type { PhraseAttempt, PracticePhrase } from "@/shared/types/models";
 import { PracticeMenuSheet } from "../PracticeMenuSheet";
 
@@ -37,8 +38,15 @@ jest.mock("@/features/practice/lib/progression", () => {
   );
   return { ...actual, buildTodayMenu: jest.fn(actual.buildTodayMenu) };
 });
+let mockMetronomeControlsRenders = 0;
+jest.mock("../MetronomeControls", () => ({
+  MetronomeControls: () => {
+    mockMetronomeControlsRenders += 1;
+    return null;
+  },
+}));
 
-function sheet(visible: boolean, displaySeconds: number) {
+function sheet(visible: boolean) {
   return (
     <PracticeMenuSheet
       visible={visible}
@@ -50,7 +58,6 @@ function sheet(visible: boolean, displaySeconds: number) {
       metronomeBeatsPerBar={4}
       onStepMetronomeBpm={jest.fn()}
       onToggleMetronome={jest.fn()}
-      displaySeconds={displaySeconds}
       isTimerRunning
       onToggleTimer={jest.fn()}
       onSaveSession={jest.fn()}
@@ -67,25 +74,52 @@ function sheet(visible: boolean, displaySeconds: number) {
   );
 }
 
+const initialState = usePracticeStore.getState();
+
 beforeEach(() => {
+  jest.useFakeTimers({ now: 0 });
+  usePracticeStore.setState(initialState, true);
   (buildTodayMenu as jest.Mock).mockClear();
+  mockMetronomeControlsRenders = 0;
+});
+
+afterEach(() => {
+  jest.useRealTimers();
 });
 
 describe("PracticeMenuSheet の今日のメニューの計算", () => {
-  it("閉じている間はタイマーが進んで描き直されても今日のメニューを計算しない", () => {
-    const { rerender } = render(sheet(false, 0));
-    rerender(sheet(false, 1));
-    rerender(sheet(false, 2));
+  it("閉じている間は描き直されても今日のメニューを計算しない", () => {
+    const { rerender } = render(sheet(false));
+    rerender(sheet(false));
+    rerender(sheet(false));
 
     expect(buildTodayMenu).not.toHaveBeenCalled();
   });
 
-  it("開いている間もタイマーの1秒ごとには計算し直さない", () => {
-    const { rerender, getByText } = render(sheet(true, 0));
-    rerender(sheet(true, 1));
-    rerender(sheet(true, 2));
+  it("開いている間は描き直されても計算し直さない", () => {
+    const { rerender, getByText } = render(sheet(true));
+    rerender(sheet(true));
+    rerender(sheet(true));
 
     expect(buildTodayMenu).toHaveBeenCalledTimes(1);
     expect(getByText("イントロ")).toBeTruthy();
+  });
+});
+
+describe("PracticeMenuSheet の練習タイマー計測中の描き直し", () => {
+  it("開いている間、経過時間は1秒ごとに進み、ほかの欄は描き直されない", () => {
+    usePracticeStore.getState().startPracticeTimer();
+    const { getByText } = render(sheet(true));
+    const before = mockMetronomeControlsRenders;
+
+    for (const shown of ["00:01", "00:02", "00:03"]) {
+      act(() => {
+        jest.advanceTimersByTime(1_000);
+      });
+      expect(getByText(shown)).toBeTruthy();
+    }
+
+    expect(before).toBeGreaterThan(0);
+    expect(mockMetronomeControlsRenders).toBe(before);
   });
 });

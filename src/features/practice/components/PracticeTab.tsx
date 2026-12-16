@@ -30,7 +30,7 @@ import { resolveCurrentBpm, resolveTodayProgress } from "@/features/practice/lib
 import { buildPhraseAttempt, buildPracticePhrase } from "@/features/practice/lib/practiceRecords";
 import { filterOpenMenuEntries, pickNextMenuEntry, planAfterResult } from "@/features/practice/lib/afterResult";
 import { summarizePhraseProgress } from "@/features/progress/lib/phraseProgress";
-import { formatDuration, formatSpokenDuration } from "@/features/practice/lib/formatters";
+import { formatSpokenDuration } from "@/features/practice/lib/formatters";
 import {
   applyPoint,
   didClearOppositePoint,
@@ -43,7 +43,6 @@ import { stepBpm } from "@/features/practice/lib/tempo";
 import { useMetronomeSettings } from "@/features/practice/hooks/useMetronomeSettings";
 import { useConfirmPhraseSwitch } from "@/features/practice/hooks/useConfirmPhraseSwitch";
 import { useSaveTimerSession } from "@/features/practice/hooks/useSaveTimerSession";
-import { usePracticeTimerSeconds } from "@/features/practice/hooks/usePracticeTimerSeconds";
 import { useCloseVideo } from "@/features/practice/hooks/useCloseVideo";
 import { useBookmarkUndo } from "@/features/practice/hooks/useBookmarkUndo";
 import { nextBookmarkLabel } from "@/features/practice/lib/bookmarkLabel";
@@ -77,6 +76,7 @@ import { AllPhrasesSheet } from "./AllPhrasesSheet";
 import { PhraseResultSheet } from "./PhraseResultSheet";
 import { PracticeSessionBar } from "./PracticeSessionBar";
 import { PracticeMenuSheet } from "./PracticeMenuSheet";
+import { PracticeTimerText } from "./PracticeTimerText";
 import { VideoErrorCard } from "./VideoErrorCard";
 
 const FINISH_NOTICE = "記録しました";
@@ -179,7 +179,7 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
     PRACTICE_KEEP_AWAKE_TAG,
   );
 
-  const { seconds: displaySeconds, isRunning: isTimerRunning } = usePracticeTimerSeconds();
+  const isTimerRunning = usePracticeStore((s) => s.practiceStartTime !== null);
 
   // 再生位置の高頻度な値（onTimeUpdateは再生中200msごと）はここに集約する。
   // currentTimeRef=JS側の同期読み取り用、currentTimeShared=シークバー描画用で、
@@ -262,7 +262,6 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
   }, [sendToPlayer]);
 
   const { saveTimerSession, isSaving: isSavingSession } = useSaveTimerSession({
-    seconds: displaySeconds,
     videoId: loadedVideoId,
     onSaved: resetPracticeTimer,
     onDiscard: resetPracticeTimer,
@@ -588,7 +587,6 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
       metronomeBeatsPerBar={beatsPerBar}
       onStepMetronomeBpm={handleStepMetronomeBpm}
       onToggleMetronome={handleToggleMetronome}
-      displaySeconds={displaySeconds}
       isTimerRunning={isTimerRunning}
       onToggleTimer={isTimerRunning ? stopPracticeTimer : startPracticeTimer}
       onSaveSession={() => void saveTimerSession()}
@@ -663,13 +661,7 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
                 </Text>
               )}
             </View>
-            <Text
-              style={styles.headerTimer}
-              maxFontSizeMultiplier={1.3}
-              accessibilityLabel={`練習タイマー ${formatSpokenDuration(displaySeconds)}`}
-            >
-              {formatDuration(displaySeconds)}
-            </Text>
+            <PracticeTimerText style={styles.headerTimer} maxFontSizeMultiplier={1.3} />
             <IconButton name="tune" accessibilityLabel="チューナーを開く" onPress={() => router.push("/(tabs)/tuner")} />
             <IconButton name="settings" accessibilityLabel="設定を開く" onPress={() => router.push("/settings")} />
           </View>

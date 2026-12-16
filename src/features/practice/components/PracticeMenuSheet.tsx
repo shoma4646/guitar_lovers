@@ -24,6 +24,7 @@ import { usePhraseLongPressActions } from "@/features/practice/hooks/usePhraseLo
 import { formatDuration, formatSpokenDuration, shouldShowHours } from "@/features/practice/lib/formatters";
 import { MetronomeControls } from "./MetronomeControls";
 import { PhraseMenuRow, needsLeadingIcon } from "./PhraseMenuRow";
+import { PracticeTimerText } from "./PracticeTimerText";
 import type { Bookmark, PracticePhrase, TodayGoalBpm } from "@/shared/types/models";
 
 type Props = {
@@ -36,7 +37,6 @@ type Props = {
   metronomeBeatsPerBar: number;
   onStepMetronomeBpm: (delta: number) => void;
   onToggleMetronome: () => void;
-  displaySeconds: number;
   isTimerRunning: boolean;
   onToggleTimer: () => void;
   onSaveSession: () => void;
@@ -70,7 +70,6 @@ export function PracticeMenuSheet({
   metronomeBeatsPerBar,
   onStepMetronomeBpm,
   onToggleMetronome,
-  displaySeconds,
   isTimerRunning,
   onToggleTimer,
   onSaveSession,
@@ -133,12 +132,9 @@ export function PracticeMenuSheet({
               <Text accessibilityRole="header" style={{ fontSize: 12, fontWeight: "700", color: colors.onSurfaceVariant }}>
                 練習タイマー
               </Text>
-              <Text
+              <PracticeTimerText
                 style={{ fontSize: 28, fontWeight: "800", color: colors.onSurface, fontVariant: ["tabular-nums"] }}
-                accessibilityLabel={`練習タイマー ${formatSpokenDuration(displaySeconds)}`}
-              >
-                {formatDuration(displaySeconds)}
-              </Text>
+              />
             </View>
             <View style={{ flexDirection: "row", gap: 8 }}>
               <IconButton

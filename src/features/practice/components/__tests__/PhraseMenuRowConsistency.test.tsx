@@ -74,7 +74,6 @@ function renderMenuSheet(activePhraseId: string | null = null) {
       metronomeBeatsPerBar={4}
       onStepMetronomeBpm={jest.fn()}
       onToggleMetronome={jest.fn()}
-      displaySeconds={0}
       isTimerRunning={false}
       onToggleTimer={jest.fn()}
       onSaveSession={jest.fn()}
