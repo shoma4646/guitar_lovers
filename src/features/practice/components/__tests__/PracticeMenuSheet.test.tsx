@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react-native";
 import { StyleSheet } from "react-native";
+import { usePracticeStore } from "@/stores/practice";
 import type { Bookmark } from "@/shared/types/models";
 import { countNestedVerticalScrolls, isInsideVerticalScroll } from "@/shared/testing/sheetScroll";
 import { PracticeMenuSheet } from "../PracticeMenuSheet";
@@ -17,6 +18,12 @@ jest.mock("@/features/practice/hooks/usePhraseLongPressActions", () => ({
   usePhraseLongPressActions: () => jest.fn(),
 }));
 
+const initialState = usePracticeStore.getState();
+
+beforeEach(() => {
+  usePracticeStore.setState(initialState, true);
+});
+
 function renderSheet(isSavingSession: boolean, overrides: Partial<React.ComponentProps<typeof PracticeMenuSheet>> = {}) {
   return render(
     <PracticeMenuSheet
@@ -29,7 +36,6 @@ function renderSheet(isSavingSession: boolean, overrides: Partial<React.Componen
       metronomeBeatsPerBar={4}
       onStepMetronomeBpm={jest.fn()}
       onToggleMetronome={jest.fn()}
-      displaySeconds={900}
       isTimerRunning={false}
       onToggleTimer={jest.fn()}
       onSaveSession={jest.fn()}
@@ -115,7 +121,8 @@ describe("PracticeMenuSheet のブックマーク", () => {
   });
 
   it("練習タイマーは60分を超えると時:分:秒で表示する", () => {
-    renderSheet(false, { displaySeconds: 4500 });
+    usePracticeStore.setState({ elapsedMs: 4_500_000 });
+    renderSheet(false);
     expect(screen.getByText("1:15:00")).toBeTruthy();
   });
 
@@ -123,7 +130,8 @@ describe("PracticeMenuSheet のブックマーク", () => {
     [192, "練習タイマー 3分12秒", "03:12"],
     [3725, "練習タイマー 1時間2分5秒", "1:02:05"],
   ])("練習タイマー %i 秒の読み上げ名は「%s」で、表示は %s のまま", (seconds, spoken, shown) => {
-    renderSheet(false, { displaySeconds: seconds });
+    usePracticeStore.setState({ elapsedMs: seconds * 1000 });
+    renderSheet(false);
 
     const timer = screen.getByText(shown);
     expect(timer.props.accessibilityLabel).toBe(spoken);
