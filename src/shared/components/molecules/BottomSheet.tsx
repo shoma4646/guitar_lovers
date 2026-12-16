@@ -22,6 +22,7 @@ import Animated, { useAnimatedStyle, useSharedValue, withTiming } from "react-na
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { IconButton } from "../atoms/IconButton";
 import { colors, radius } from "@/shared/theme";
+import { useKeyboardHeight } from "@/shared/hooks/useKeyboardHeight";
 import { useReducedMotion } from "@/shared/hooks/useReducedMotion";
 import { EASING, ms } from "@/shared/lib/motion";
 
@@ -30,7 +31,7 @@ type Props = {
   onClose: () => void;
   title: string;
   children: ReactNode;
-  /** シートの最大高さ（ウィンドウの高さに対する割合） */
+  /** シートの最大高さ（ウィンドウの高さに対する割合）。キーボード表示中は、その上に収まる高さまでさらに抑える */
   maxHeightRatio?: number;
   /** 見出しの最大行数。超えた分は省略記号で切る */
   titleNumberOfLines?: number;
@@ -52,6 +53,10 @@ type Props = {
   hasUnsavedInput?: boolean;
 };
 
+/** 高さを抑えたシートの上端と、画面上の安全領域との間に残す余白 */
+const SHEET_TOP_MARGIN = 8;
+const SHEET_BOTTOM_PADDING = 16;
+
 const DISCARD_CONFIRM_TITLE = "入力した内容を破棄しますか？";
 
 export function BottomSheet({
@@ -69,6 +74,12 @@ export function BottomSheet({
 }: Props) {
   const insets = useSafeAreaInsets();
   const { height: windowHeight } = useWindowDimensions();
+  const keyboardHeight = useKeyboardHeight();
+  const isKeyboardVisible = keyboardHeight > 0;
+  const topSpace = insets.top + SHEET_TOP_MARGIN;
+  const maxHeight = isKeyboardVisible
+    ? Math.min(windowHeight * maxHeightRatio, windowHeight - topSpace - keyboardHeight)
+    : windowHeight * maxHeightRatio;
   const reduced = useReducedMotion();
   const progress = useSharedValue(0);
   const onDismissedRef = useRef(onDismissed);
@@ -128,7 +139,7 @@ export function BottomSheet({
       onRequestClose={requestClose}
       onDismiss={Platform.OS === "ios" ? onDismissed : undefined}
     >
-      <View style={{ flex: 1, justifyContent: "flex-end" }}>
+      <View style={{ flex: 1, justifyContent: "flex-end", paddingTop: topSpace }}>
         <Animated.View
           style={[StyleSheet.absoluteFill, { backgroundColor: colors.inverseSurface }, backdropStyle]}
         >
@@ -143,7 +154,12 @@ export function BottomSheet({
           />
         </Animated.View>
 
-        <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined}>
+        <KeyboardAvoidingView
+          behavior="padding"
+          // Androidはキーボードが隠れたときの通知の座標が画面の下端と合わず、有効なままだとシートの下に隙間が残る
+          enabled={Platform.OS === "ios" || isKeyboardVisible}
+          style={{ flexShrink: 1 }}
+        >
           <Animated.View
             testID="bottom-sheet"
             accessibilityViewIsModal
@@ -151,13 +167,15 @@ export function BottomSheet({
             style={[
               {
                 // 割合で書くと高さが中身で決まる親を基準に計算され、シートが中身より縮むため数値で渡す
-                maxHeight: windowHeight * maxHeightRatio,
+                maxHeight,
+                flexShrink: 1,
                 backgroundColor: colors.surface,
                 borderTopLeftRadius: radius.xl,
                 borderTopRightRadius: radius.xl,
                 paddingTop: 8,
                 paddingHorizontal: 16,
-                paddingBottom: insets.bottom + 16,
+                // キーボードがホームインジケータの領域を覆うため、表示中は安全領域の分を足すと空白が残る
+                paddingBottom: isKeyboardVisible ? SHEET_BOTTOM_PADDING : insets.bottom + SHEET_BOTTOM_PADDING,
               },
               sheetStyle,
             ]}
@@ -205,6 +223,7 @@ export function BottomSheet({
                 testID="bottom-sheet-scroll"
                 style={{ flexShrink: 1 }}
                 keyboardShouldPersistTaps="handled"
+                keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}
                 showsVerticalScrollIndicator={false}
               >
                 {children}

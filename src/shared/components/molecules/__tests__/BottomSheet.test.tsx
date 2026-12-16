@@ -1,15 +1,28 @@
 import { render, fireEvent, screen, act } from "@testing-library/react-native";
-import { Alert, Keyboard, Modal, Platform, StyleSheet, Text, type AlertButton } from "react-native";
+import {
+  Alert,
+  Keyboard,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  StyleSheet,
+  Text,
+  View,
+  type AlertButton,
+  type KeyboardEventName,
+} from "react-native";
+import * as fc from "fast-check";
 import { isInsideVerticalScroll } from "@/shared/testing/sheetScroll";
 import { BottomSheet } from "../BottomSheet";
 
 const mockWindow = { width: 320, height: 568, scale: 2, fontScale: 1 };
+const mockInsets = { top: 0, bottom: 34, left: 0, right: 0 };
 jest.mock("react-native/Libraries/Utilities/useWindowDimensions", () => ({
   __esModule: true,
   default: () => mockWindow,
 }));
 jest.mock("react-native-safe-area-context", () => ({
-  useSafeAreaInsets: () => ({ top: 0, bottom: 34, left: 0, right: 0 }),
+  useSafeAreaInsets: () => mockInsets,
 }));
 
 function setup(visible: boolean, onClose = jest.fn()) {
@@ -357,5 +370,159 @@ describe("BottomSheet の見出し", () => {
   it("タイトルは読み上げで見出しとして扱われる", () => {
     setup(true);
     expect(screen.getByRole("header", { name: "最近の記録" })).toBeTruthy();
+  });
+});
+
+describe("BottomSheet のキーボード表示中の高さ", () => {
+  const originalOS = Platform.OS;
+  const keyboardEvents = {
+    ios: { show: "keyboardWillShow", hide: "keyboardWillHide" },
+    android: { show: "keyboardDidShow", hide: "keyboardDidHide" },
+  } as const;
+  let listeners: Map<KeyboardEventName, Set<(event: unknown) => void>>;
+
+  beforeEach(() => {
+    listeners = new Map();
+    jest.spyOn(Keyboard, "addListener").mockImplementation((name, listener) => {
+      const registered = listeners.get(name) ?? new Set();
+      listeners.set(name, registered.add(listener as (event: unknown) => void));
+      return { remove: () => registered.delete(listener as (event: unknown) => void) } as unknown as ReturnType<
+        typeof Keyboard.addListener
+      >;
+    });
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+    Platform.OS = originalOS;
+    Object.assign(mockWindow, { height: 568 });
+    Object.assign(mockInsets, { top: 0, bottom: 34 });
+  });
+
+  async function emitKeyboard(type: "show" | "hide", height: number) {
+    const name = keyboardEvents[Platform.OS as "ios" | "android"][type];
+    const event = { endCoordinates: { screenX: 0, screenY: mockWindow.height - height, width: 320, height } };
+    await act(async () => listeners.get(name)?.forEach((listener) => listener(event)));
+  }
+
+  function sheetStyle() {
+    return StyleSheet.flatten(screen.getByTestId("bottom-sheet").props.style);
+  }
+
+  describe.each(["ios", "android"] as const)("%s", (os) => {
+    beforeEach(() => {
+      Platform.OS = os;
+    });
+
+    it("高さの上限からキーボードと上の安全領域の分を引き、隠れると元に戻す", async () => {
+      mockInsets.top = 20;
+      setup(true);
+
+      await emitKeyboard("show", 216);
+      expect(sheetStyle().maxHeight).toBeLessThan(568 - 20 - 216);
+      expect(sheetStyle().maxHeight).toBeGreaterThan(300);
+
+      await emitKeyboard("hide", 0);
+      expect(sheetStyle().maxHeight).toBeCloseTo(568 * 0.9);
+    });
+
+    it("下の余白は、キーボード表示中だけ安全領域の分を除く", async () => {
+      setup(true);
+      expect(sheetStyle().paddingBottom).toBe(34 + 16);
+
+      await emitKeyboard("show", 216);
+      expect(sheetStyle().paddingBottom).toBe(16);
+
+      await emitKeyboard("hide", 0);
+      expect(sheetStyle().paddingBottom).toBe(34 + 16);
+    });
+
+    function avoidingView() {
+      return screen.UNSAFE_getByType(KeyboardAvoidingView).findByType(View);
+    }
+
+    async function layoutSheetAt(y: number, height: number) {
+      const layout = { x: 0, y, width: 320, height };
+      await act(async () => avoidingView().props.onLayout({ persist: () => {}, nativeEvent: { layout } }));
+    }
+
+    it("キーボードの高さだけシートを持ち上げ、隠れると画面の下端へ隙間なく戻す", async () => {
+      setup(true);
+      await layoutSheetAt(178, 390);
+
+      await emitKeyboard("show", 216);
+      expect(StyleSheet.flatten(avoidingView().props.style).paddingBottom).toBe(216);
+
+      // Androidの隠れた通知は、画面の下端ではなくステータスバーとナビゲーションバーを除いた高さを返す
+      await emitKeyboard("hide", os === "android" ? 72 : 0);
+      expect(StyleSheet.flatten(avoidingView().props.style).paddingBottom).toBe(0);
+    });
+
+    it("ウィンドウごと縮んで既にキーボードの上にあるときは、二重に持ち上げない", async () => {
+      setup(true);
+      await layoutSheetAt(20, 568 - 216 - 20);
+
+      await emitKeyboard("show", 216);
+
+      expect(StyleSheet.flatten(avoidingView().props.style).paddingBottom).toBe(0);
+    });
+
+    it("表示領域が狭くなったら、シートは上へはみ出さずに縮む", () => {
+      setup(true);
+
+      expect(StyleSheet.flatten(avoidingView().props.style).flexShrink).toBe(1);
+      expect(sheetStyle().flexShrink).toBe(1);
+    });
+  });
+
+  it("キーボードの高さが変わったら、新しい高さに合わせ直す", async () => {
+    setup(true);
+    await emitKeyboard("show", 216);
+    const before = sheetStyle().maxHeight as number;
+
+    await emitKeyboard("show", 260);
+
+    expect(sheetStyle().maxHeight).toBeCloseTo(before - 44);
+  });
+
+  it("どの画面・キーボードの高さでも、シートとキーボードの合計が安全領域の下に収まり、元の上限も超えない", async () => {
+    await fc.assert(
+      fc.asyncProperty(
+        fc.integer({ min: 480, max: 1000 }),
+        fc.integer({ min: 0, max: 62 }),
+        fc.integer({ min: 100, max: 340 }),
+        async (windowHeight, top, keyboardHeight) => {
+          mockWindow.height = windowHeight;
+          mockInsets.top = top;
+          setup(true);
+          await emitKeyboard("show", keyboardHeight);
+
+          const maxHeight = sheetStyle().maxHeight as number;
+          expect(maxHeight).toBeGreaterThan(0);
+          expect(maxHeight + keyboardHeight + top).toBeLessThanOrEqual(windowHeight);
+          expect(maxHeight).toBeLessThanOrEqual(windowHeight * 0.9);
+          screen.unmount();
+        },
+      ),
+    );
+  });
+
+  it("アンマウントするとキーボードの購読をすべて解除する", () => {
+    setup(true);
+    expect([...listeners.values()].some((registered) => registered.size > 0)).toBe(true);
+
+    screen.unmount();
+
+    expect([...listeners.values()].every((registered) => registered.size === 0)).toBe(true);
+  });
+
+  it.each([
+    ["ios", "interactive"],
+    ["android", "on-drag"],
+  ] as const)("%sでは中身をスクロールするとキーボードを閉じられる（%s）", (os, mode) => {
+    Platform.OS = os;
+    setup(true);
+
+    expect(screen.getByTestId("bottom-sheet-scroll").props.keyboardDismissMode).toBe(mode);
   });
 });
