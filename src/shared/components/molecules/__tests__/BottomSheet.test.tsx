@@ -467,9 +467,12 @@ describe("BottomSheet のキーボード表示中の高さ", () => {
       expect(StyleSheet.flatten(avoidingView().props.style).paddingBottom).toBe(0);
     });
 
-    it("表示領域が狭くなったら、シートは上へはみ出さずに縮む", () => {
+    it("表示領域が狭くなったら、シートは上の安全領域を残して縮む", () => {
+      mockInsets.top = 20;
       setup(true);
 
+      const [frame] = screen.UNSAFE_getByType(Modal).findAllByType(View);
+      expect(StyleSheet.flatten(frame.props.style).paddingTop).toBeGreaterThan(20);
       expect(StyleSheet.flatten(avoidingView().props.style).flexShrink).toBe(1);
       expect(sheetStyle().flexShrink).toBe(1);
     });
