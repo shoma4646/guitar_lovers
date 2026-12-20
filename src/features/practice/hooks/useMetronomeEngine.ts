@@ -71,8 +71,8 @@ export function useMetronomeEngine(): void {
       iosCategory: "playback",
       iosOptions: ["mixWithOthers"],
     });
-    const audio = (audioRef.current ??= createMetronomeAudio());
-    const { ctx } = audio;
+    const isReusingAudio = audioRef.current !== null;
+    let audio = (audioRef.current ??= createMetronomeAudio());
     const { setActiveBeat } = useMetronomeBeatStore.getState();
     const uiTimers = new Set<ReturnType<typeof setTimeout>>();
     let clicks: ScheduledClick[] = [];
@@ -80,6 +80,7 @@ export function useMetronomeEngine(): void {
     let isStopped = false;
 
     const startBeats = () => {
+      const { ctx } = audio;
       let nextBeatTime = ctx.currentTime + FIRST_BEAT_DELAY_SEC;
       let beatIndex = 0;
 
@@ -110,17 +111,28 @@ export function useMetronomeEngine(): void {
       }, METRONOME_TICK_INTERVAL_MS);
     };
 
-    audio.resume().then(
-      () => {
-        if (!isStopped) startBeats();
-      },
-      (e) => {
-        if (isStopped) return;
-        console.error("[metronome] 音声エンジンを再開できません", e);
-        releaseAudio();
-        usePracticeStore.getState().setMetronomeEnabled(false);
-      },
-    );
+    const resumeAndStart = (canRecreate: boolean) => {
+      const resuming = audio;
+      resuming.resume().then(
+        () => {
+          if (!isStopped) startBeats();
+        },
+        (e) => {
+          if (isStopped || audioRef.current !== resuming) return;
+          releaseAudio();
+          // Androidは止めている間に出力先が変わると、使い回したエンジンを再開できないことがある
+          if (canRecreate) {
+            console.warn("[metronome] 音声エンジンを再開できないため作り直します", e);
+            audio = audioRef.current = createMetronomeAudio();
+            resumeAndStart(false);
+            return;
+          }
+          console.error("[metronome] 音声エンジンを再開できません", e);
+          usePracticeStore.getState().setMetronomeEnabled(false);
+        },
+      );
+    };
+    resumeAndStart(isReusingAudio);
 
     return () => {
       isStopped = true;
