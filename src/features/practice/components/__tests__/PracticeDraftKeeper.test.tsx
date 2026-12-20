@@ -139,6 +139,41 @@ describe("終了した後の起動で練習の続きを戻す", () => {
     expect(practiceTimerSeconds(store(), Date.now())).toBe(90);
   });
 
+  it("停止中のタイマーだけでも、計測済みの秒数を戻す", async () => {
+    await practiceThenKill(() => {
+      store().startPracticeTimer();
+      jest.advanceTimersByTime(25 * 60_000);
+      store().stopPracticeTimer();
+    });
+    jest.advanceTimersByTime(60_000);
+
+    await launch();
+
+    expect(store().practiceStartTime).toBeNull();
+    expect(practiceTimerSeconds(store(), Date.now())).toBe(25 * 60);
+  });
+
+  it("停止してからリセットしたタイマーは、記録済みの秒数を戻さず0のまま", async () => {
+    const { unmount } = render(<PracticeDraftKeeper />);
+    await settle();
+    act(() => {
+      store().startPracticeTimer();
+      jest.advanceTimersByTime(25 * 60_000);
+      store().stopPracticeTimer();
+    });
+    await settle();
+    act(() => store().resetPracticeTimer());
+    await settle();
+    unmount();
+    usePracticeStore.setState(initialState, true);
+
+    await launch();
+
+    expect(store().practiceStartTime).toBeNull();
+    expect(practiceTimerSeconds(store(), Date.now())).toBe(0);
+    expect(store().restoredNoticePending).toBe(false);
+  });
+
   it("計測中のまま3時間以上たっていても、終了していた間を含む長時間の確認の対象になる秒数で戻る", async () => {
     setNow(new Date(2026, 8, 20, 8, 0));
     await practiceThenKill(() => store().startPracticeTimer());
