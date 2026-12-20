@@ -391,6 +391,150 @@ describe("useMetronomeEngine", () => {
     expect(scheduleClick).toHaveBeenCalledTimes(1);
   });
 
+  describe("止めている間に出力先が変わり、使い回した音声エンジンを再開できないとき", () => {
+    const RESUME_ERROR = new Error("Failed to resume audio context.");
+
+    beforeEach(() => {
+      (AudioContext as unknown as jest.Mock).mockReset().mockImplementation(() => mockCreateContext());
+    });
+
+    /** ON→OFFで1つ目のエンジンを一時停止にし、次の再開を1回だけ失敗させる */
+    async function pauseThenBreakFirstContext() {
+      renderHook(() => useMetronomeEngine());
+      await setEnabled(true);
+      await setEnabled(false);
+      const [first] = audioContexts();
+      first.resume.mockRejectedValueOnce(RESUME_ERROR);
+      (scheduleClick as jest.Mock).mockClear();
+      return first;
+    }
+
+    /** 次に作るエンジンの再開を、戻り値の関数を呼ぶまで終わらせない */
+    function holdNextContextResume(): () => Promise<void> {
+      let finishResume!: () => void;
+      const ctx = mockCreateContext();
+      const resume = ctx.resume.getMockImplementation()!;
+      ctx.resume.mockImplementation(async () => {
+        await new Promise<void>((resolve) => {
+          finishResume = resolve;
+        });
+        await resume();
+      });
+      (AudioContext as unknown as jest.Mock).mockImplementationOnce(() => ctx);
+      return async () => act(async () => finishResume());
+    }
+
+    function unclosedContexts() {
+      return audioContexts().filter((ctx) => ctx.close.mock.calls.length === 0);
+    }
+
+    it("古いエンジンを1回だけ閉じて作り直し、ONのまま新しいエンジンで鳴らす", async () => {
+      const warnSpy = jest.spyOn(console, "warn").mockImplementation(() => {});
+      const first = await pauseThenBreakFirstContext();
+
+      await setEnabled(true);
+      act(() => {
+        jest.advanceTimersByTime(1_000);
+      });
+
+      expect(usePracticeStore.getState().metronomeEnabled).toBe(true);
+      expect(AudioContext).toHaveBeenCalledTimes(2);
+      expect(first.close).toHaveBeenCalledTimes(1);
+      const [, second] = audioContexts();
+      expect(scheduleClick).toHaveBeenCalled();
+      expect((scheduleClick as jest.Mock).mock.calls.every(([ctx]) => ctx === second)).toBe(true);
+      expect(warnSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it("作り直したエンジンも再開できなければOFFに戻し、それ以上作らない", async () => {
+      jest.spyOn(console, "warn").mockImplementation(() => {});
+      const errorSpy = jest.spyOn(console, "error").mockImplementation(() => {});
+      await pauseThenBreakFirstContext();
+      const broken = mockCreateContext();
+      broken.resume.mockRejectedValue(RESUME_ERROR);
+      (AudioContext as unknown as jest.Mock).mockImplementationOnce(() => broken);
+
+      await setEnabled(true);
+      act(() => {
+        jest.advanceTimersByTime(1_000);
+      });
+
+      expect(usePracticeStore.getState().metronomeEnabled).toBe(false);
+      expect(AudioContext).toHaveBeenCalledTimes(2);
+      expect(broken.close).toHaveBeenCalledTimes(1);
+      expect(unclosedContexts()).toEqual([]);
+      expect(scheduleClick).not.toHaveBeenCalled();
+      expect(errorSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it("作り直したエンジンの再開中にOFFにしたら鳴らさず、使い回すエンジンは新しい1つだけ残す", async () => {
+      jest.spyOn(console, "warn").mockImplementation(() => {});
+      await pauseThenBreakFirstContext();
+      const finishResume = holdNextContextResume();
+      await setEnabled(true);
+
+      await setEnabled(false);
+      await finishResume();
+      act(() => {
+        jest.advanceTimersByTime(1_000);
+      });
+
+      expect(scheduleClick).not.toHaveBeenCalled();
+      expect(AudioContext).toHaveBeenCalledTimes(2);
+      expect(unclosedContexts()).toEqual([audioContexts()[1]]);
+    });
+
+    it.each([
+      ["画面のフォーカスが外れた", async () => act(async () => mockFocusCleanups.forEach((cleanup) => cleanup()))],
+      [
+        "アプリが裏に回った",
+        async () => act(async () => appStateListeners.forEach((listener) => listener("background"))),
+      ],
+    ])("作り直したエンジンの再開中に%sら鳴らさず、閉じていないエンジンを残さない", async (_label, leave) => {
+      jest.spyOn(console, "warn").mockImplementation(() => {});
+      await pauseThenBreakFirstContext();
+      const finishResume = holdNextContextResume();
+      await setEnabled(true);
+
+      await leave();
+      await finishResume();
+      act(() => {
+        jest.advanceTimersByTime(1_000);
+      });
+
+      expect(scheduleClick).not.toHaveBeenCalled();
+      expect(AudioContext).toHaveBeenCalledTimes(2);
+      expect(unclosedContexts()).toEqual([]);
+    });
+
+    it("1つ目のエンジンが失敗した直後に裏へ回っていたら、作り直さない", async () => {
+      await pauseThenBreakFirstContext();
+      let rejectResume!: (e: Error) => void;
+      const [first] = audioContexts();
+      first.resume.mockReset().mockImplementation(
+        () =>
+          new Promise<void>((_resolve, reject) => {
+            rejectResume = reject;
+          }),
+      );
+      await setEnabled(true);
+      await act(async () => {
+        for (let i = 0; i < 10; i += 1) await Promise.resolve();
+      });
+      expect(first.resume).toHaveBeenCalled();
+
+      act(() => appStateListeners.forEach((listener) => listener("background")));
+      await act(async () => rejectResume(RESUME_ERROR));
+      act(() => {
+        jest.advanceTimersByTime(1_000);
+      });
+
+      expect(AudioContext).toHaveBeenCalledTimes(1);
+      expect(unclosedContexts()).toEqual([]);
+      expect(scheduleClick).not.toHaveBeenCalled();
+    });
+  });
+
   it("OFFにした後は、予約済みだった拍の振動・拍表示が届かない", async () => {
     renderHook(() => useMetronomeEngine());
     await setEnabled(true);
