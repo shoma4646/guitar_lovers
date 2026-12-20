@@ -73,7 +73,12 @@ jest.mock("@/features/practice/hooks/usePhraseLongPressActions", () => ({
 jest.mock("@/features/practice/hooks/useSaveTimerSession", () => ({
   useSaveTimerSession: () => ({ saveTimerSession: jest.fn(), isSaving: false }),
 }));
-jest.mock("@/shared/hooks/useKeepAwakeWhileFocused", () => ({ useKeepAwakeWhileFocused: () => {} }));
+let mockKeepAwakeActive: boolean | null = null;
+jest.mock("@/shared/hooks/useKeepAwakeWhileFocused", () => ({
+  useKeepAwakeWhileFocused: (active: boolean) => {
+    mockKeepAwakeActive = active;
+  },
+}));
 jest.mock("../VideoPlayerCard", () => ({ VideoPlayerCard: () => null }));
 
 type SheetMock = { visible: boolean; onClose: () => void };
@@ -122,6 +127,7 @@ beforeEach(() => {
   mockSheets.savePhrase = null;
   mockOpeners.savePhrase = null;
   mockOpeners.result = null;
+  mockKeepAwakeActive = null;
   backHandlers = [];
   alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
   jest.spyOn(BackHandler, "addEventListener").mockImplementation((_event, handler) => {
@@ -244,6 +250,52 @@ describe.each([
 
     pressAlertButton("切り替える");
     expectTodayShown();
+  });
+});
+
+function closeFromMenuSheet() {
+  fireEvent.press(screen.getByRole("button", { name: "メニューを開く" }));
+  fireEvent.press(screen.getByRole("button", { name: "動画を閉じる" }));
+}
+
+describe.each([
+  ["ヘッダーの「今日の練習へ戻る」", pressBackButton],
+  ["Android の戻る操作", () => expect(pressHardwareBack()).toBe(true)],
+  ["メニューのシートの「動画を閉じる」", closeFromMenuSheet],
+])("PracticeTab: メトロノームONで%sを使う", (_name, closeVideo) => {
+  function playMetronome() {
+    act(() => usePracticeStore.getState().setMetronomeEnabled(true));
+    expect(mockKeepAwakeActive).toBe(true);
+  }
+
+  it("メトロノームをOFFにし、今日の画面では画面の自動ロックを止めない", () => {
+    loadVideo();
+    renderTab();
+    playMetronome();
+
+    closeVideo();
+
+    expectTodayShown();
+    expect(usePracticeStore.getState().metronomeEnabled).toBe(false);
+    expect(mockKeepAwakeActive).toBe(false);
+  });
+
+  it("未記録の回数の確認でキャンセルするとONのまま、切り替えるを選ぶとOFFになる", () => {
+    prepareUnrecordedReps();
+    renderTab();
+    playMetronome();
+
+    closeVideo();
+    pressAlertButton("キャンセル");
+
+    expect(usePracticeStore.getState().loadedVideoId).toBe(PHRASE.videoId);
+    expect(usePracticeStore.getState().metronomeEnabled).toBe(true);
+    expect(mockKeepAwakeActive).toBe(true);
+
+    pressAlertButton("切り替える");
+    expectTodayShown();
+    expect(usePracticeStore.getState().metronomeEnabled).toBe(false);
+    expect(mockKeepAwakeActive).toBe(false);
   });
 });
 
