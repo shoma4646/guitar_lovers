@@ -187,12 +187,20 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
   const currentTimeRef = useRef(0);
   const currentTimeShared = useSharedValue(0);
 
+  const isVideoPlayingRef = useRef(false);
+  const handlePlayingChange = useCallback((playing: boolean) => {
+    isVideoPlayingRef.current = playing;
+  }, []);
+
   // プレイヤーを作り直すと開始位置から再生し直すため、前のプレイヤーの再生位置を持ち越さない
   useEffect(() => {
     const { videoStartSeconds: startSeconds } = usePracticeStore.getState();
     currentTimeRef.current = startSeconds;
     currentTimeShared.value = startSeconds;
   }, [videoLoadNonce, currentTimeShared]);
+  useEffect(() => {
+    isVideoPlayingRef.current = false;
+  }, [videoLoadNonce]);
 
   const handleTimeUpdate = useCallback(
     (time: number) => {
@@ -349,6 +357,7 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
   );
 
   const metronomeEnabledBeforeFinishRef = useRef(false);
+  const videoPlayingBeforeFinishRef = useRef(false);
   const clearVideo = usePracticeStore((s) => s.clearVideo);
   const [shownNotice, setShownNotice] = useState<string | null>(null);
   useEffect(() => {
@@ -372,6 +381,7 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
       activePractice ? Math.max(0, Math.floor((Date.now() - activePractice.startedAt) / 1000)) : 0,
     );
     metronomeEnabledBeforeFinishRef.current = metronomeEnabled;
+    videoPlayingBeforeFinishRef.current = isVideoPlayingRef.current;
     sendToPlayer({ action: "pause" });
     setMetronomeEnabled(false);
     setShowResultSheet(true);
@@ -380,7 +390,7 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
   const handleCloseResultSheet = useCallback(() => {
     setShowResultSheet(false);
     setMetronomeEnabled(metronomeEnabledBeforeFinishRef.current);
-    sendToPlayer({ action: "play" });
+    if (videoPlayingBeforeFinishRef.current) sendToPlayer({ action: "play" });
   }, [sendToPlayer, setMetronomeEnabled]);
 
   const fitsOneScreen = useFitsOneScreen(
@@ -694,6 +704,7 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
                 onPlayerError={setPlayerError}
                 onUnexpectedNavigation={reloadVideo}
                 onProcessGone={handlePlayerProcessGone}
+                onPlayingChange={handlePlayingChange}
               />
 
               <PlaybackRateChips

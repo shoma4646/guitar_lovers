@@ -43,6 +43,8 @@ type Props = {
   onUnexpectedNavigation: () => void;
   /** 動画を表示しているOSのプロセスが終了したとき。このプレイヤーは表示も命令も受け付けないため、呼び出し側で作り直す */
   onProcessGone: () => void;
+  /** 再生が始まった（true）・一時停止や終了で止まった（false）とき。読み込み待ちでは呼ばない */
+  onPlayingChange: (playing: boolean) => void;
 };
 
 /** YouTube API の Required Minimum Functionality が定める埋め込みプレイヤーの最小の縦横（200×200） */
@@ -68,6 +70,7 @@ export const VideoPlayerCard = memo(
       onPlayerError,
       onUnexpectedNavigation,
       onProcessGone,
+      onPlayingChange,
     },
     ref,
   ) {
@@ -128,6 +131,8 @@ export const VideoPlayerCard = memo(
               onPlayerReady(message.duration);
             } else if (message?.type === "duration") {
               onDurationKnown(message.duration);
+            } else if (message?.type === "state") {
+              onPlayingChange(message.playing);
             } else if (message?.type === "error") {
               onPlayerError(message.code);
             }

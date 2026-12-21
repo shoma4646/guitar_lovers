@@ -47,6 +47,7 @@ function renderCard({ isLoading = false }: { isLoading?: boolean } = {}) {
   const onPlayerError = jest.fn();
   const onUnexpectedNavigation = jest.fn();
   const onProcessGone = jest.fn();
+  const onPlayingChange = jest.fn();
   const ref = createRef<WebView>();
   render(
     <VideoPlayerCard
@@ -59,9 +60,18 @@ function renderCard({ isLoading = false }: { isLoading?: boolean } = {}) {
       onPlayerError={onPlayerError}
       onUnexpectedNavigation={onUnexpectedNavigation}
       onProcessGone={onProcessGone}
+      onPlayingChange={onPlayingChange}
     />,
   );
-  return { onTimeUpdate, onPlayerReady, onDurationKnown, onPlayerError, onUnexpectedNavigation, ref };
+  return {
+    onTimeUpdate,
+    onPlayerReady,
+    onDurationKnown,
+    onPlayerError,
+    onUnexpectedNavigation,
+    onPlayingChange,
+    ref,
+  };
 }
 
 function loadStart(url: string) {
@@ -213,13 +223,26 @@ describe("VideoPlayerCard のプレイヤーからの知らせの振り分け", 
     expect(onPlayerReady).not.toHaveBeenCalled();
   });
 
+  it.each([true, false])("再生状態の知らせ（%s）は、再生状態のコールバックだけにその値を渡す", (playing) => {
+    const { onTimeUpdate, onPlayerReady, onPlayerError, onPlayingChange } = renderCard();
+
+    receiveMessage({ type: "state", playing });
+
+    expect(onPlayingChange).toHaveBeenCalledTimes(1);
+    expect(onPlayingChange).toHaveBeenCalledWith(playing);
+    expect(onTimeUpdate).not.toHaveBeenCalled();
+    expect(onPlayerReady).not.toHaveBeenCalled();
+    expect(onPlayerError).not.toHaveBeenCalled();
+  });
+
   it.each([
     { type: "time", currentTime: 12.5 },
     { type: "ready", duration: 245 },
     { type: "duration", duration: 245 },
     { type: "error", code: 150 },
+    { type: "state", playing: true },
   ])("プレイヤーHTML以外のページ（m.youtube.com）から届いた知らせ（%o）は捨てる", (payload) => {
-    const { onTimeUpdate, onPlayerReady, onDurationKnown, onPlayerError } = renderCard();
+    const { onTimeUpdate, onPlayerReady, onDurationKnown, onPlayerError, onPlayingChange } = renderCard();
 
     receiveMessage(payload, "https://m.youtube.com/watch?v=abc123def45");
 
@@ -227,6 +250,7 @@ describe("VideoPlayerCard のプレイヤーからの知らせの振り分け", 
     expect(onPlayerReady).not.toHaveBeenCalled();
     expect(onDurationKnown).not.toHaveBeenCalled();
     expect(onPlayerError).not.toHaveBeenCalled();
+    expect(onPlayingChange).not.toHaveBeenCalled();
   });
 
   it("WebView自体の読み込みに失敗したら、エラーコード-1を渡す", () => {
