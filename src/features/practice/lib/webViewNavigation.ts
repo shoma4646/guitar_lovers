@@ -134,9 +134,10 @@ export function handlePlayerNavigationRequest(req: { url: string; isTopFrame?: b
   return false;
 }
 
-/** プレイヤーHTMLから届くメッセージ。ready の duration は長さがまだ分からなければ null */
+/** プレイヤーHTMLから届くメッセージ。ready の duration は長さがまだ分からなければ null、state の playing は再生中か */
 export type PlayerMessage =
   | { type: "time"; currentTime: number }
+  | { type: "state"; playing: boolean }
   | { type: "ready"; duration: number | null }
   | { type: "duration"; duration: number }
   | { type: "error"; code: number };
@@ -147,7 +148,7 @@ function isKnownDuration(value: unknown): value is number {
 
 /**
  * WebViewのメッセージを検証して取り出す
- * 送信元がプレイヤーHTMLのoriginでない、JSONでない、値が有限の数値でないものはnullを返す
+ * 送信元がプレイヤーHTMLのoriginでない、JSONでない、値が有限の数値（stateは真偽値）でないものはnullを返す
  * @param message.data - postMessageの本文
  * @param message.url - 送信元ページのURL
  */
@@ -173,6 +174,9 @@ export function parsePlayerMessage(message: { data: string; url?: string }): Pla
   }
   if (record.type === "duration") {
     return isKnownDuration(record.duration) ? { type: "duration", duration: record.duration } : null;
+  }
+  if (record.type === "state") {
+    return typeof record.playing === "boolean" ? { type: "state", playing: record.playing } : null;
   }
   if (record.type === "error") {
     return { type: "error", code: Number.isFinite(record.code) ? (record.code as number) : -1 };

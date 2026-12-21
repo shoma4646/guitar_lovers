@@ -434,6 +434,25 @@ describe("parsePlayerMessage", () => {
     expect(parsePlayerMessage({ data: '{"type":"duration","duration":"245"}', url })).toBeNull();
   });
 
+  it("再生状態の知らせを取り出し、playingが真偽値でなければ無視する", () => {
+    expect(parsePlayerMessage({ data: '{"type":"state","playing":true}', url })).toEqual({
+      type: "state",
+      playing: true,
+    });
+    expect(parsePlayerMessage({ data: '{"type":"state","playing":false}', url })).toEqual({
+      type: "state",
+      playing: false,
+    });
+    expect(parsePlayerMessage({ data: '{"type":"state","playing":1}', url })).toBeNull();
+    expect(parsePlayerMessage({ data: '{"type":"state"}', url })).toBeNull();
+  });
+
+  it("別originのページからの再生状態の知らせは無視する", () => {
+    const data = '{"type":"state","playing":true}';
+    expect(parsePlayerMessage({ data, url: "https://www.youtube.com/embed/xxx" })).toBeNull();
+    expect(parsePlayerMessage({ data, url: undefined })).toBeNull();
+  });
+
   it("エラーコードが数値でなければ-1として扱う", () => {
     expect(parsePlayerMessage({ data: '{"type":"error"}', url })).toEqual({
       type: "error",

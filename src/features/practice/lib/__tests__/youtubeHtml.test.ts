@@ -614,6 +614,63 @@ describe("プレイヤーHTMLからアプリへの動画の長さの知らせ", 
   });
 });
 
+describe("プレイヤーHTMLからアプリへの再生状態の知らせ", () => {
+  function stateMessages(posted: Record<string, unknown>[]) {
+    return posted.filter((m) => m.type === "state");
+  }
+
+  it("再生が始まったら再生中、一時停止・終了したら停止中をアプリへ送る", () => {
+    const { posted, fire } = bootPlayerScript();
+
+    fire().onStateChange({ data: PLAYER_STATE.PLAYING });
+    fire().onStateChange({ data: PLAYER_STATE.PAUSED });
+    fire().onStateChange({ data: PLAYER_STATE.PLAYING });
+    fire().onStateChange({ data: PLAYER_STATE.ENDED });
+
+    expect(stateMessages(posted)).toEqual([
+      { type: "state", playing: true },
+      { type: "state", playing: false },
+      { type: "state", playing: true },
+      { type: "state", playing: false },
+    ]);
+  });
+
+  it("読み込み待ち（BUFFERING）は再生中の途中でも挟まるため、再生状態を送らない", () => {
+    const { posted, fire } = bootPlayerScript();
+
+    fire().onStateChange({ data: PLAYER_STATE.PLAYING });
+    fire().onStateChange({ data: PLAYER_STATE.BUFFERING });
+
+    expect(stateMessages(posted)).toEqual([{ type: "state", playing: true }]);
+  });
+
+  it("ABループ中に動画末尾で終了したときは、A点から再生し直すため停止中を送らない", () => {
+    const { script, posted, fire } = bootPlayerScript();
+    script.handleMsg(JSON.stringify({ action: "setLoop", enabled: true, pointA: 10, pointB: 120 }));
+
+    fire().onStateChange({ data: PLAYER_STATE.ENDED });
+
+    expect(stateMessages(posted)).toEqual([]);
+  });
+
+  it("止めた状態で始めたプレイヤーは、準備完了しても再生中を送らない", () => {
+    const { posted, becomeReady } = bootPlayerScript({ ready: false, startsPaused: true });
+
+    becomeReady();
+
+    expect(stateMessages(posted)).toEqual([]);
+  });
+
+  it("別の枠から届いた再生の命令では、再生を始めず再生中も送らない", () => {
+    const { player, posted, windowListener } = bootPlayerScript({ startsPaused: true });
+
+    windowListener({ source: {}, origin: "https://www.youtube.com", data: JSON.stringify({ action: "play" }) });
+
+    expect(player.playVideo).not.toHaveBeenCalled();
+    expect(stateMessages(posted)).toEqual([]);
+  });
+});
+
 describe("プレイヤーHTMLからアプリへのエラーの知らせ", () => {
   it.each([[100], [101], [150]])(
     "YouTubeプレイヤーがエラー %p を出したら、そのコードをアプリへ送る",
