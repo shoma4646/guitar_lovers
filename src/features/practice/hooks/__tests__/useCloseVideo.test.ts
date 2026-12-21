@@ -126,7 +126,7 @@ describe("useCloseVideo: 動画を閉じたときのメトロノーム", () => {
     expect(usePracticeStore.getState().metronomeEnabled).toBe(true);
     expect(clicksDuring10Seconds()).toBeGreaterThan(0);
 
-    pressAlertButton("切り替える");
+    pressAlertButton("閉じる");
     expect(usePracticeStore.getState().metronomeEnabled).toBe(false);
     expect(clicksDuring10Seconds()).toBe(0);
   });

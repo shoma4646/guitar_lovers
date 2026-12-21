@@ -1,5 +1,11 @@
 import * as fc from "fast-check";
-import { buildSwitchConfirmation, findUnsavedWork, formatUnsavedRange } from "../unsavedWork";
+import {
+  buildSwitchConfirmation,
+  findUnsavedWork,
+  formatUnsavedRange,
+  orderSwitchChoices,
+  type SwitchAction,
+} from "../unsavedWork";
 import type { ABLoop, Bookmark, PracticePhrase } from "@/shared/types/models";
 
 const VIDEO_ID = "abc123def45";
@@ -118,6 +124,8 @@ describe("buildSwitchConfirmation", () => {
     ).toEqual({
       title: "保存していない内容が消えます",
       message: "区間 01:23〜01:41とブックマーク2件はまだ保存されていません。切り替えると失われます。",
+      proceedLabel: "切り替える",
+      offersRecord: false,
     });
   });
 
@@ -127,6 +135,8 @@ describe("buildSwitchConfirmation", () => {
     ).toEqual({
       title: "練習中の記録が消えます",
       message: "「イントロ」を3回弾いた記録はまだ保存されていません。切り替えると失われます。",
+      proceedLabel: "切り替える",
+      offersRecord: true,
     });
   });
 
@@ -140,7 +150,62 @@ describe("buildSwitchConfirmation", () => {
       title: "練習中の記録が消えます",
       message:
         "「イントロ」を1回弾いた記録、区間 00:05〜00:09とブックマーク1件はまだ保存されていません。切り替えると失われます。",
+      proceedLabel: "切り替える",
+      offersRecord: true,
     });
+  });
+
+  it("動画を閉じる操作では、破壊的ボタンの文言と本文を「閉じる」にする", () => {
+    expect(
+      buildSwitchConfirmation({
+        practiceRecord: { phraseName: "イントロ", completedReps: 3 },
+        unsaved: NOTHING,
+        action: "close",
+      }),
+    ).toEqual({
+      title: "練習中の記録が消えます",
+      message: "「イントロ」を3回弾いた記録はまだ保存されていません。閉じると失われます。",
+      proceedLabel: "閉じる",
+      offersRecord: true,
+    });
+  });
+
+  it("「記録する」は弾いた回数が1以上のときだけ出す（区間・ブックマークだけなら出さない）", () => {
+    const arbitraryUnsaved = fc.record({
+      unsavedRange: fc.option(fc.constant({ startSec: 5, endSec: 9 }), { nil: null }),
+      bookmarkCount: fc.nat({ max: 5 }),
+    });
+    fc.assert(
+      fc.property(
+        fc.nat({ max: 10 }),
+        arbitraryUnsaved,
+        fc.constantFrom<SwitchAction>("switch", "close"),
+        (completedReps, unsaved, action) => {
+          const confirmation = buildSwitchConfirmation({
+            practiceRecord: { phraseName: "イントロ", completedReps },
+            unsaved,
+            action,
+          });
+          if (confirmation === null) return completedReps === 0;
+          return confirmation.offersRecord === completedReps > 0;
+        },
+      ),
+    );
+  });
+});
+
+describe("orderSwitchChoices", () => {
+  it("「記録する」を出さないときは、今と同じ「キャンセル」「破壊的ボタン」の2択", () => {
+    expect(orderSwitchChoices(false, "ios")).toEqual(["cancel", "proceed"]);
+    expect(orderSwitchChoices(false, "android")).toEqual(["cancel", "proceed"]);
+  });
+
+  it("Androidは破壊的ボタンを左端、「記録する」を右端（主ボタン）に置く", () => {
+    expect(orderSwitchChoices(true, "android")).toEqual(["proceed", "cancel", "record"]);
+  });
+
+  it("iOSは「記録する」を先頭に置く（キャンセルはOSが末尾に回す）", () => {
+    expect(orderSwitchChoices(true, "ios")).toEqual(["record", "proceed", "cancel"]);
   });
 });
 

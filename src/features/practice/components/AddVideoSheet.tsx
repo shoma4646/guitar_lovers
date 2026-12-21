@@ -23,6 +23,8 @@ import { describePlayerError, describePlayerErrorTitle } from "@/features/practi
 type Props = {
   visible: boolean;
   onClose: () => void;
+  /** シートが閉じ終わった後に呼ぶ */
+  onDismissed?: () => void;
 };
 
 type SheetError = { kind: "url" } | { kind: "emptyClipboard" } | { kind: "player"; code: number };
@@ -46,7 +48,7 @@ function describeSheetError(error: SheetError): { title: string; message: string
   return { title: describePlayerErrorTitle(error.code), message: describePlayerError(error.code) };
 }
 
-export function AddVideoSheet({ visible, onClose }: Props) {
+export function AddVideoSheet({ visible, onClose, onDismissed }: Props) {
   const [url, setUrl] = useState("");
   const [error, setError] = useState<SheetError | null>(null);
 
@@ -105,7 +107,7 @@ export function AddVideoSheet({ visible, onClose }: Props) {
   };
 
   return (
-    <BottomSheet visible={visible} onClose={onClose} title="動画を追加">
+    <BottomSheet visible={visible} onClose={onClose} onDismissed={onDismissed} title="動画を追加">
       <View style={{ gap: 16, paddingTop: 8, paddingBottom: 8 }}>
         {Clipboard.isPasteButtonAvailable ? (
           <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>

@@ -784,3 +784,38 @@ describe("ブックマーク", () => {
     expect(usePracticeStore.getState().bookmarks).toEqual([]);
   });
 });
+
+describe("記録シートを開く依頼", () => {
+  beforeEach(() => {
+    usePracticeStore.setState({ resultEntryRequest: null, toolsSheetOpen: false, addVideoSheetOpen: false });
+  });
+
+  it("シートが開いていなければ、すぐ開ける依頼にし、受け取る練習サブタブへ切り替える", () => {
+    usePracticeStore.setState({ practiceSubTab: "favorites" });
+
+    usePracticeStore.getState().requestResultEntry();
+
+    expect(usePracticeStore.getState().resultEntryRequest).toBe("ready");
+    expect(usePracticeStore.getState().practiceSubTab).toBe("practice");
+  });
+
+  it.each(["toolsSheetOpen", "addVideoSheetOpen"] as const)(
+    "%s のシートが開いていれば閉じ、閉じ終わりの知らせを受けてから開ける依頼にする",
+    (sheet) => {
+      usePracticeStore.setState({ [sheet]: true });
+
+      usePracticeStore.getState().requestResultEntry();
+      expect(usePracticeStore.getState()[sheet]).toBe(false);
+      expect(usePracticeStore.getState().resultEntryRequest).toBe("afterSheetDismissed");
+
+      usePracticeStore.getState().notifySheetDismissed();
+      expect(usePracticeStore.getState().resultEntryRequest).toBe("ready");
+    },
+  );
+
+  it("依頼が無いときに閉じ終わりの知らせを受けても依頼にしない", () => {
+    usePracticeStore.getState().notifySheetDismissed();
+
+    expect(usePracticeStore.getState().resultEntryRequest).toBeNull();
+  });
+});

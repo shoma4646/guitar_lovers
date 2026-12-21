@@ -1,9 +1,25 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
-import { AccessibilityInfo, Alert, type AlertButton } from "react-native";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import { AccessibilityInfo, Alert, Modal, type AlertButton } from "react-native";
 import { usePracticeStore } from "@/stores/practice";
 import { describePlayerError } from "@/features/practice/lib/playerError";
 import { isInsideVerticalScroll } from "@/shared/testing/sheetScroll";
+import type { PracticePhrase } from "@/shared/types/models";
+import { todayGoalBpm } from "@/features/practice/testing/todayGoalBpm";
 import { AddVideoSheet } from "../AddVideoSheet";
+
+const PHRASE: PracticePhrase = {
+  id: "p1",
+  videoId: "abc123def45",
+  videoTitle: "テスト動画",
+  name: "イントロ",
+  startSec: 10,
+  endSec: 20,
+  currentBpm: 80,
+  targetBpm: 120,
+  playbackRate: 1,
+  createdAt: "2026-09-01T00:00:00.000Z",
+  updatedAt: "2026-09-01T00:00:00.000Z",
+};
 
 jest.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
@@ -298,6 +314,42 @@ describe("AddVideoSheet: 保存していない区間・ブックマークがあ�
     expect(state.abLoop).toEqual({ pointA: 83, pointB: 101, enabled: true });
     expect(state.bookmarks).toHaveLength(1);
     expect(onClose).not.toHaveBeenCalled();
+    alertSpy.mockRestore();
+  });
+});
+
+describe("AddVideoSheet で未記録の回数のまま別の動画を開くときの「記録する」", () => {
+  beforeEach(() => {
+    usePracticeStore.setState(initialState, true);
+  });
+
+  it("「記録する」を選ぶと動画を読み込まずシートを閉じ、閉じ終わりを受けてから記録シートを開ける依頼にする", () => {
+    const alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+    act(() => {
+      const store = usePracticeStore.getState();
+      store.startPhrasePractice(PHRASE, todayGoalBpm(85));
+      store.incrementCompletedReps();
+      store.setAddVideoSheetOpen(true);
+    });
+    const onDismissed = jest.fn(() => usePracticeStore.getState().notifySheetDismissed());
+    render(<AddVideoSheet visible onClose={jest.fn()} onDismissed={onDismissed} />);
+
+    fireEvent.changeText(screen.getByLabelText("YouTube URL入力"), "https://youtu.be/dQw4w9WgXcQ");
+    fireEvent.press(screen.getByRole("button", { name: "読み込む" }));
+    act(() => {
+      (alertSpy.mock.calls[0][2] as AlertButton[]).find((b) => b.text === "記録する")?.onPress?.();
+    });
+
+    expect(usePracticeStore.getState().loadedVideoId).toBe(PHRASE.videoId);
+    expect(usePracticeStore.getState().addVideoSheetOpen).toBe(false);
+    expect(usePracticeStore.getState().resultEntryRequest).toBe("afterSheetDismissed");
+
+    const sheetModal = screen.UNSAFE_getAllByType(Modal).find((m) => m.props.onDismiss);
+    if (!sheetModal) throw new Error("動画追加シートに閉じ終わりの通知が無い");
+    act(() => sheetModal.props.onDismiss());
+
+    expect(onDismissed).toHaveBeenCalledTimes(1);
+    expect(usePracticeStore.getState().resultEntryRequest).toBe("ready");
     alertSpy.mockRestore();
   });
 });
