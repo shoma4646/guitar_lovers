@@ -190,7 +190,10 @@ interface PracticeState {
   setMetronomeEnabled: (enabled: boolean) => void;
   setToolsSheetOpen: (open: boolean) => void;
   setAddVideoSheetOpen: (open: boolean) => void;
-  /** 記録シートを開くよう練習タブへ依頼する。道具シート・動画追加シートが開いていれば閉じ、閉じ終わるまで待たせる */
+  /**
+   * 記録シートを開くよう練習タブへ依頼する。受け取る練習サブタブへ切り替え、
+   * 道具シート・動画追加シートが開いていれば閉じ、閉じ終わるまで待たせる
+   */
   requestResultEntry: () => void;
   /** シートが閉じ終わったと知らせる。閉じ終わりを待っていた記録シートの依頼を開ける状態にする */
   notifySheetDismissed: () => void;
@@ -490,6 +493,7 @@ export const usePracticeStore = create<PracticeState>((set, get) => ({
       resultEntryRequest: toolsSheetOpen || addVideoSheetOpen ? "afterSheetDismissed" : "ready",
       toolsSheetOpen: false,
       addVideoSheetOpen: false,
+      practiceSubTab: "practice",
     });
   },
   notifySheetDismissed: () => {

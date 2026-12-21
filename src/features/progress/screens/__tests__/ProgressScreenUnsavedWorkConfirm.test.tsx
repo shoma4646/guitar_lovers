@@ -111,13 +111,14 @@ describe("ProgressScreen: 保存していない区間・ブックマークがあ
 });
 
 describe("ProgressScreen: 別のフレーズを未記録の回数のまま練習中に「今日の1本を開く」", () => {
-  it("「記録する」を選ぶと切り替えずに練習タブへ移り、記録シートを開くよう依頼する", async () => {
+  it("直前のサブタブがメニュー集でも、「記録する」を選ぶと切り替えずに練習タブの練習サブタブへ移り、記録シートを開くよう依頼する", async () => {
     const alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
     const practicing: PracticePhrase = { ...PHRASE, id: "p-other", name: "Aメロ", videoId: "abc123def45" };
     act(() => {
       const store = usePracticeStore.getState();
       store.startPhrasePractice(practicing, todayGoalBpm(100));
       store.incrementCompletedReps();
+      store.setPracticeSubTab("presets");
     });
     await renderScreen();
 
@@ -133,6 +134,7 @@ describe("ProgressScreen: 別のフレーズを未記録の回数のまま練習
     expect(state.activePhrasePractice?.phrase.id).toBe("p-other");
     expect(state.activePhrasePractice?.completedReps).toBe(1);
     expect(state.resultEntryRequest).toBe("ready");
+    expect(state.practiceSubTab).toBe("practice");
     alertSpy.mockRestore();
   });
 });

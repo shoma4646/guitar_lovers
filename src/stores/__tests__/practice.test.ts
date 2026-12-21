@@ -790,10 +790,13 @@ describe("記録シートを開く依頼", () => {
     usePracticeStore.setState({ resultEntryRequest: null, toolsSheetOpen: false, addVideoSheetOpen: false });
   });
 
-  it("シートが開いていなければ、すぐ開ける依頼にする", () => {
+  it("シートが開いていなければ、すぐ開ける依頼にし、受け取る練習サブタブへ切り替える", () => {
+    usePracticeStore.setState({ practiceSubTab: "favorites" });
+
     usePracticeStore.getState().requestResultEntry();
 
     expect(usePracticeStore.getState().resultEntryRequest).toBe("ready");
+    expect(usePracticeStore.getState().practiceSubTab).toBe("practice");
   });
 
   it.each(["toolsSheetOpen", "addVideoSheetOpen"] as const)(
