@@ -117,6 +117,13 @@ interface PracticeState {
   /** 動画追加シートの開閉。練習タブの外（進捗タブ等）からも開けるようストアに持つ */
   addVideoSheetOpen: boolean;
 
+  // --- 記録シートを開く依頼 ---
+  /**
+   * 切り替えの確認で「記録する」を選んだときの、練習タブへの記録シートを開く依頼。
+   * afterSheetDismissed は開いていたシートが閉じ終わるのを待っている状態（iOSはモーダルを重ねて出せないため）
+   */
+  resultEntryRequest: "ready" | "afterSheetDismissed" | null;
+
   // --- アクション ---
   setUrlInput: (url: string) => void;
   /**
@@ -183,6 +190,12 @@ interface PracticeState {
   setMetronomeEnabled: (enabled: boolean) => void;
   setToolsSheetOpen: (open: boolean) => void;
   setAddVideoSheetOpen: (open: boolean) => void;
+  /** 記録シートを開くよう練習タブへ依頼する。道具シート・動画追加シートが開いていれば閉じ、閉じ終わるまで待たせる */
+  requestResultEntry: () => void;
+  /** シートが閉じ終わったと知らせる。閉じ終わりを待っていた記録シートの依頼を開ける状態にする */
+  notifySheetDismissed: () => void;
+  /** 記録シートを開く依頼を取り下げる（受け取ったとき） */
+  clearResultEntryRequest: () => void;
   setPracticeSubTab: (tab: PracticeSubTab) => void;
   setActivePhrasePractice: (value: ActivePhrasePractice | null) => void;
   /** 練習中フレーズの弾き終えた回数を1増やし、増やした後の回数を返す（練習中でなければ何もせず0を返す） */
@@ -314,6 +327,7 @@ export const usePracticeStore = create<PracticeState>((set, get) => ({
   metronomeEnabled: false,
   toolsSheetOpen: false,
   addVideoSheetOpen: false,
+  resultEntryRequest: null,
 
   // アクション実装
   setUrlInput: (url) => set({ urlInput: url }),
@@ -470,6 +484,18 @@ export const usePracticeStore = create<PracticeState>((set, get) => ({
   setMetronomeEnabled: (enabled) => set({ metronomeEnabled: enabled }),
   setToolsSheetOpen: (open) => set({ toolsSheetOpen: open }),
   setAddVideoSheetOpen: (open) => set({ addVideoSheetOpen: open }),
+  requestResultEntry: () => {
+    const { toolsSheetOpen, addVideoSheetOpen } = get();
+    set({
+      resultEntryRequest: toolsSheetOpen || addVideoSheetOpen ? "afterSheetDismissed" : "ready",
+      toolsSheetOpen: false,
+      addVideoSheetOpen: false,
+    });
+  },
+  notifySheetDismissed: () => {
+    if (get().resultEntryRequest === "afterSheetDismissed") set({ resultEntryRequest: "ready" });
+  },
+  clearResultEntryRequest: () => set({ resultEntryRequest: null }),
   setPracticeSubTab: (tab) => set({ practiceSubTab: tab }),
   setActivePhrasePractice: (value) =>
     set({

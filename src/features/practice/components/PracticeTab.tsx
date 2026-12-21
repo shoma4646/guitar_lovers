@@ -159,6 +159,7 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
   const scrollViewRef = useRef<ScrollView>(null);
   const [showAllPhrases, setShowAllPhrases] = useState(false);
   const { schedule: runAfterMenuDismissed, flush: handleMenuDismissed } = useRunAfterDismiss();
+  const notifySheetDismissed = usePracticeStore((s) => s.notifySheetDismissed);
 
   const sendToPlayer = useCallback<SendToPlayer>((cmd) => {
     webViewRef.current?.postMessage(JSON.stringify(cmd));
@@ -387,6 +388,14 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
     setShowResultSheet(true);
   }, [activePractice, beginResultEntry, metronomeEnabled, sendToPlayer, setMetronomeEnabled]);
 
+  const resultEntryRequest = usePracticeStore((s) => s.resultEntryRequest);
+  const clearResultEntryRequest = usePracticeStore((s) => s.clearResultEntryRequest);
+  useEffect(() => {
+    if (resultEntryRequest !== "ready") return;
+    clearResultEntryRequest();
+    if (activePractice && !showResultSheet) handleFinishPractice();
+  }, [resultEntryRequest, clearResultEntryRequest, activePractice, showResultSheet, handleFinishPractice]);
+
   const handleCloseResultSheet = useCallback(() => {
     setShowResultSheet(false);
     setMetronomeEnabled(metronomeEnabledBeforeFinishRef.current);
@@ -613,7 +622,10 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
         runAfterMenuDismissed(onOpenAddVideo);
         setShowMenu(false);
       }}
-      onDismissed={handleMenuDismissed}
+      onDismissed={() => {
+        handleMenuDismissed();
+        notifySheetDismissed();
+      }}
       onCloseVideo={handleCloseVideo}
     />
   );

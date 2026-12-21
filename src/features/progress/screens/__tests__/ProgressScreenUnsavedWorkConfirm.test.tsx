@@ -5,6 +5,7 @@ import { getPracticePhrases } from "@/shared/services/storage";
 import { createTestQueryClient } from "@/shared/testing/createTestQueryClient";
 import { usePracticeStore } from "@/stores/practice";
 import type { PracticePhrase } from "@/shared/types/models";
+import { todayGoalBpm } from "@/features/practice/testing/todayGoalBpm";
 import { ProgressScreen } from "../ProgressScreen";
 
 jest.mock("react-native-safe-area-context", () => ({
@@ -105,6 +106,33 @@ describe("ProgressScreen: 保存していない区間・ブックマークがあ
 
     expect(alertSpy).not.toHaveBeenCalled();
     expect(usePracticeStore.getState().activePhrasePractice?.phrase.id).toBe(PHRASE.id);
+    alertSpy.mockRestore();
+  });
+});
+
+describe("ProgressScreen: 別のフレーズを未記録の回数のまま練習中に「今日の1本を開く」", () => {
+  it("「記録する」を選ぶと切り替えずに練習タブへ移り、記録シートを開くよう依頼する", async () => {
+    const alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+    const practicing: PracticePhrase = { ...PHRASE, id: "p-other", name: "Aメロ", videoId: "abc123def45" };
+    act(() => {
+      const store = usePracticeStore.getState();
+      store.startPhrasePractice(practicing, todayGoalBpm(100));
+      store.incrementCompletedReps();
+    });
+    await renderScreen();
+
+    fireEvent.press(screen.getByRole("button", { name: /今日の1本を開く/ }));
+    const buttons = alertSpy.mock.calls[0][2] as AlertButton[];
+    expect(buttons.map((b) => b.text).sort()).toEqual(["キャンセル", "切り替える", "記録する"].sort());
+    act(() => {
+      buttons.find((b) => b.text === "記録する")?.onPress?.();
+    });
+
+    expect(mockPush).toHaveBeenCalledWith("/(tabs)/practice");
+    const state = usePracticeStore.getState();
+    expect(state.activePhrasePractice?.phrase.id).toBe("p-other");
+    expect(state.activePhrasePractice?.completedReps).toBe(1);
+    expect(state.resultEntryRequest).toBe("ready");
     alertSpy.mockRestore();
   });
 });

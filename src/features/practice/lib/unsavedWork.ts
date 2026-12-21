@@ -38,16 +38,24 @@ function joinItems(items: string[]): string {
   return `${items.slice(0, -1).join("、")}と${items[items.length - 1]}`;
 }
 
+/** 確認のあとに行う、失うものがある操作。switch は別のフレーズ・動画を開く、close は動画を閉じる */
+export type SwitchAction = "switch" | "close";
+
+const ACTION_LABELS: Record<SwitchAction, string> = { switch: "切り替える", close: "閉じる" };
+
 /**
- * 別のフレーズ・動画へ切り替える前に出す確認の見出しと本文を返す。失うものが無ければnull
+ * 別のフレーズ・動画へ切り替える（または動画を閉じる）前に出す確認の見出し・本文・破壊的ボタンの文言と、
+ * 「記録する」を出すか（未記録の回数があるときだけ）を返す。失うものが無ければnull
  * @param input.practiceRecord - 練習中フレーズの名前と弾き終えた回数。練習中でなければnull
  * @param input.unsaved - 切り替えで失われる区間・ブックマーク
+ * @param input.action - 確認のあとに行う操作（既定は switch）
  */
 export function buildSwitchConfirmation(input: {
   practiceRecord: { phraseName: string; completedReps: number } | null;
   unsaved: UnsavedWork;
-}): { title: string; message: string } | null {
-  const { practiceRecord, unsaved } = input;
+  action?: SwitchAction;
+}): { title: string; message: string; proceedLabel: string; offersRecord: boolean } | null {
+  const { practiceRecord, unsaved, action = "switch" } = input;
   const hasReps = practiceRecord !== null && practiceRecord.completedReps > 0;
   const recordItem = hasReps ? [`「${practiceRecord.phraseName}」を${practiceRecord.completedReps}回弾いた記録`] : [];
   const workItems = [
@@ -56,10 +64,27 @@ export function buildSwitchConfirmation(input: {
   ];
   if (recordItem.length === 0 && workItems.length === 0) return null;
   const listed = [...recordItem, ...(workItems.length > 0 ? [joinItems(workItems)] : [])].join("、");
+  const proceedLabel = ACTION_LABELS[action];
   return {
     title: hasReps ? "練習中の記録が消えます" : "保存していない内容が消えます",
-    message: `${listed}はまだ保存されていません。切り替えると失われます。`,
+    message: `${listed}はまだ保存されていません。${proceedLabel}と失われます。`,
+    proceedLabel,
+    offersRecord: hasReps,
   };
+}
+
+/** 切り替えの確認のボタン。record は「記録する」、cancel は「キャンセル」、proceed は破壊的ボタン */
+export type SwitchChoice = "record" | "cancel" | "proceed";
+
+/**
+ * 切り替えの確認のボタンを並べる順を返す。
+ * 3つのときAndroidは左端・中央・右端（主ボタン）の順に並ぶため破壊的ボタンを左端に、iOSは縦に並ぶため「記録する」を先頭にする
+ * @param offersRecord - 「記録する」を出すか
+ * @param os - Platform.OS
+ */
+export function orderSwitchChoices(offersRecord: boolean, os: string): SwitchChoice[] {
+  if (!offersRecord) return ["cancel", "proceed"];
+  return os === "android" ? ["proceed", "cancel", "record"] : ["record", "proceed", "cancel"];
 }
 
 /** ABループの「×」で、まだ保存していない区間を解除する前に出す確認の見出しと本文 */

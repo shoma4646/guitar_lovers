@@ -80,6 +80,7 @@ jest.mock("../SavePhraseSheet", () => ({
 const initialState = usePracticeStore.getState();
 const UNSAVED_TITLE = "保存していない内容が消えます";
 const UNSAVED_MESSAGE = "区間 01:23〜01:41とブックマーク2件はまだ保存されていません。切り替えると失われます。";
+const UNSAVED_CLOSE_MESSAGE = "区間 01:23〜01:41とブックマーク2件はまだ保存されていません。閉じると失われます。";
 
 let alertSpy: jest.SpyInstance;
 
@@ -129,19 +130,19 @@ describe("PracticeTab: 保存していない区間・ブックマークがある
     fireEvent.press(screen.getByRole("button", { name: "メニューを開く" }));
     fireEvent.press(screen.getByRole("button", { name: "動画を閉じる" }));
 
-    expect(alertSpy).toHaveBeenCalledWith(UNSAVED_TITLE, UNSAVED_MESSAGE, expect.any(Array));
+    expect(alertSpy).toHaveBeenCalledWith(UNSAVED_TITLE, UNSAVED_CLOSE_MESSAGE, expect.any(Array));
     expectWorkKept();
     pressAlertButton(UNSAVED_TITLE, "キャンセル");
     expectWorkKept();
   });
 
-  it("確認で「切り替える」を選ぶと動画を閉じる", () => {
+  it("確認で「閉じる」を選ぶと動画を閉じる", () => {
     prepareUnsavedWork();
     render(<PracticeTab onOpenAddVideo={jest.fn()} />);
 
     fireEvent.press(screen.getByRole("button", { name: "メニューを開く" }));
     fireEvent.press(screen.getByRole("button", { name: "動画を閉じる" }));
-    pressAlertButton(UNSAVED_TITLE, "切り替える");
+    pressAlertButton(UNSAVED_TITLE, "閉じる");
 
     expect(usePracticeStore.getState().loadedVideoId).toBeNull();
   });

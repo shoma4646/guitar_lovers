@@ -147,10 +147,14 @@ export function ProgressScreen() {
       router.push("/(tabs)/practice");
       return;
     }
-    confirmSwitch(() => {
-      startPhrasePractice(todayPick.phrase, todayPick.today.targetBeforeToday);
-      router.push("/(tabs)/practice");
-    });
+    confirmSwitch(
+      () => {
+        startPhrasePractice(todayPick.phrase, todayPick.today.targetBeforeToday);
+        router.push("/(tabs)/practice");
+      },
+      undefined,
+      { onRecordChosen: () => router.push("/(tabs)/practice") },
+    );
   }, [
     todayPick,
     activePractice,

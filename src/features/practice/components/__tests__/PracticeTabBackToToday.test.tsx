@@ -1,9 +1,10 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react-native";
-import { Alert, BackHandler, StyleSheet, type AlertButton } from "react-native";
+import { act, fireEvent, render, renderHook, screen, within } from "@testing-library/react-native";
+import { Alert, BackHandler, Modal, StyleSheet, type AlertButton } from "react-native";
 import { SCREEN_HORIZONTAL_PADDING } from "@/shared/constants/layout";
 import { usePracticeStore } from "@/stores/practice";
 import type { PracticePhrase } from "@/shared/types/models";
 import { todayGoalBpm } from "@/features/practice/testing/todayGoalBpm";
+import { useConfirmPhraseSwitch } from "@/features/practice/hooks/useConfirmPhraseSwitch";
 import { PracticeTab } from "../PracticeTab";
 
 const PHRASE: PracticePhrase = {
@@ -220,7 +221,7 @@ describe.each([
     expectTodayShown();
   });
 
-  it("未保存の区間・ブックマークがあれば確認し、キャンセルすると何も消えず、切り替えるを選ぶと閉じる", () => {
+  it("未保存の区間・ブックマークがあれば確認し、キャンセルすると何も消えず、「閉じる」を選ぶと閉じる", () => {
     prepareUnsavedRange();
     renderTab();
     const before = usePracticeStore.getState();
@@ -232,7 +233,7 @@ describe.each([
     pressAlertButton("キャンセル");
     expect(usePracticeStore.getState()).toEqual(before);
 
-    pressAlertButton("切り替える");
+    pressAlertButton("閉じる");
     expectTodayShown();
   });
 
@@ -248,7 +249,7 @@ describe.each([
     expect(usePracticeStore.getState()).toEqual(before);
     expect(usePracticeStore.getState().activePhrasePractice?.completedReps).toBe(2);
 
-    pressAlertButton("切り替える");
+    pressAlertButton("閉じる");
     expectTodayShown();
   });
 });
@@ -280,7 +281,7 @@ describe.each([
     expect(mockKeepAwakeActive).toBe(false);
   });
 
-  it("未記録の回数の確認でキャンセルするとONのまま、切り替えるを選ぶとOFFになる", () => {
+  it("未記録の回数の確認でキャンセルするとONのまま、「閉じる」を選ぶとOFFになる", () => {
     prepareUnrecordedReps();
     renderTab();
     playMetronome();
@@ -292,7 +293,7 @@ describe.each([
     expect(usePracticeStore.getState().metronomeEnabled).toBe(true);
     expect(mockKeepAwakeActive).toBe(true);
 
-    pressAlertButton("切り替える");
+    pressAlertButton("閉じる");
     expectTodayShown();
     expect(usePracticeStore.getState().metronomeEnabled).toBe(false);
     expect(mockKeepAwakeActive).toBe(false);
@@ -407,5 +408,78 @@ describe("PracticeTab: 動画ヘッダーの並び", () => {
     const fixedWidth = buttons.reduce((sum, b) => sum + Number(b.width), 0) + Number(header.gap) * (childCount - 1);
     const timerMaxWidth = 60;
     expect(fixedWidth + timerMaxWidth).toBeLessThan(320 - SCREEN_HORIZONTAL_PADDING * 2);
+  });
+});
+
+function alertButtonTexts(): (string | undefined)[] {
+  const buttons = alertSpy.mock.calls.at(-1)?.[2] as AlertButton[] | undefined;
+  return (buttons ?? []).map((b) => b.text);
+}
+
+describe.each([
+  ["ヘッダーの「今日の練習へ戻る」", pressBackButton],
+  ["Android の戻る操作", () => expect(pressHardwareBack()).toBe(true)],
+])("PracticeTab: 未記録の回数があるときに%sを使う", (_name, closeVideo) => {
+  it("確認に「記録する」「キャンセル」「閉じる」が出て、「記録する」で動画を閉じずに記録シートを開き、メトロノームを止める", () => {
+    prepareUnrecordedReps();
+    renderTab();
+    act(() => usePracticeStore.getState().setMetronomeEnabled(true));
+
+    closeVideo();
+
+    expect(alertSpy.mock.calls.at(-1)?.[0]).toBe("練習中の記録が消えます");
+    expect(alertSpy.mock.calls.at(-1)?.[1]).toBe("「イントロ」を2回弾いた記録はまだ保存されていません。閉じると失われます。");
+    expect([...alertButtonTexts()].sort()).toEqual(["キャンセル", "記録する", "閉じる"].sort());
+
+    pressAlertButton("記録する");
+
+    expect(mockSheets.result?.visible).toBe(true);
+    expect(usePracticeStore.getState().loadedVideoId).toBe(PHRASE.videoId);
+    expect(usePracticeStore.getState().activePhrasePractice?.completedReps).toBe(2);
+    expect(usePracticeStore.getState().metronomeEnabled).toBe(false);
+    expect(usePracticeStore.getState().resultEntryRequest).toBeNull();
+  });
+
+  it("区間・ブックマークだけが未保存（回数0）なら、今と同じ「キャンセル」「閉じる」の2択", () => {
+    prepareUnsavedRange();
+    renderTab();
+
+    closeVideo();
+
+    expect(alertButtonTexts()).toEqual(["キャンセル", "閉じる"]);
+  });
+});
+
+describe("PracticeTab: メニューのシートの「動画を閉じる」で「記録する」を選ぶ", () => {
+  it("シートを閉じ、閉じ終わってから記録シートを開く（iOSはモーダルを重ねて出せないため）", () => {
+    prepareUnrecordedReps();
+    renderTab();
+    closeFromMenuSheet();
+    expect(usePracticeStore.getState().toolsSheetOpen).toBe(true);
+
+    pressAlertButton("記録する");
+
+    expect(usePracticeStore.getState().toolsSheetOpen).toBe(false);
+    expect(mockSheets.result?.visible).toBe(false);
+
+    const menuModal = screen.UNSAFE_getAllByType(Modal).find((m) => m.props.onDismiss);
+    if (!menuModal) throw new Error("メニューのシートに閉じ終わりの通知が無い");
+    act(() => menuModal.props.onDismiss());
+
+    expect(mockSheets.result?.visible).toBe(true);
+    expect(usePracticeStore.getState().loadedVideoId).toBe(PHRASE.videoId);
+  });
+});
+
+describe("PracticeTab: 未記録の回数があるときに別のフレーズを選ぶ", () => {
+  it("破壊的ボタンは「切り替える」のままで、「記録する」も出る", () => {
+    const second: PracticePhrase = { ...PHRASE, id: "p2", name: "Aメロ", startSec: 30, endSec: 40 };
+    prepareUnrecordedReps();
+
+    const { result } = renderHook(() => useConfirmPhraseSwitch());
+    act(() => result.current(() => usePracticeStore.getState().startPhrasePractice(second, todayGoalBpm(85))));
+
+    expect([...alertButtonTexts()].sort()).toEqual(["キャンセル", "切り替える", "記録する"].sort());
+    expect(alertSpy.mock.calls.at(-1)?.[1]).toBe("「イントロ」を2回弾いた記録はまだ保存されていません。切り替えると失われます。");
   });
 });

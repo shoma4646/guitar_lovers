@@ -6,10 +6,16 @@
  */
 
 import { useCallback } from "react";
-import { Alert } from "react-native";
+import { Alert, Platform, type AlertButton } from "react-native";
 import { usePracticeStore } from "@/stores/practice";
 import { usePracticePhrases } from "@/features/practice/api/usePracticePhrases";
-import { buildSwitchConfirmation, findUnsavedWork } from "@/features/practice/lib/unsavedWork";
+import {
+  buildSwitchConfirmation,
+  findUnsavedWork,
+  orderSwitchChoices,
+  type SwitchAction,
+  type SwitchChoice,
+} from "@/features/practice/lib/unsavedWork";
 import type { PracticePhrase } from "@/shared/types/models";
 
 const NO_PHRASES: PracticePhrase[] = [];
@@ -18,11 +24,16 @@ const NO_PHRASES: PracticePhrase[] = [];
 export type PhraseSwitchOptions = {
   /** 切り替え後も読み込み中の動画の区間・ブックマークを残す操作ならtrue（回数だけを確認の対象にする） */
   keepsLoopAndBookmarks?: boolean;
+  /** 確認のあとに行う操作。動画を閉じる操作なら close（破壊的ボタンが「閉じる」になる）。既定は switch */
+  action?: SwitchAction;
+  /** 「記録する」を選んだときに、記録シートを開く依頼より先に呼ぶ。練習タブの外から呼ぶときに練習タブへ移るために使う */
+  onRecordChosen?: () => void;
 };
 
 /**
  * 失うものがあれば確認してから切り替える関数を返す
- * 返す関数の proceed は切り替えるとき、onCancel は確認で「キャンセル」を選んだときに呼ぶ
+ * 返す関数の proceed は切り替えるとき、onCancel は確認で「キャンセル」を選んだときに呼ぶ。
+ * 未記録の回数があれば「記録する」も出し、選ぶと切り替えをやめて練習タブに記録シートを開く（proceed・onCancelは呼ばない）
  */
 export function useConfirmPhraseSwitch(): (
   proceed: () => void,
@@ -30,6 +41,7 @@ export function useConfirmPhraseSwitch(): (
   options?: PhraseSwitchOptions,
 ) => void {
   const savedPhrases = usePracticePhrases().data ?? NO_PHRASES;
+  const requestResultEntry = usePracticeStore((s) => s.requestResultEntry);
 
   return useCallback(
     (proceed: () => void, onCancel?: () => void, options?: PhraseSwitchOptions) => {
@@ -41,16 +53,29 @@ export function useConfirmPhraseSwitch(): (
         unsaved: options?.keepsLoopAndBookmarks
           ? { unsavedRange: null, bookmarkCount: 0 }
           : findUnsavedWork({ abLoop, bookmarks, loadedVideoId, savedPhrases }),
+        action: options?.action,
       });
       if (!confirmation) {
         proceed();
         return;
       }
-      Alert.alert(confirmation.title, confirmation.message, [
-        { text: "キャンセル", style: "cancel", onPress: onCancel },
-        { text: "切り替える", style: "destructive", onPress: proceed },
-      ]);
+      const buttons: Record<SwitchChoice, AlertButton> = {
+        record: {
+          text: "記録する",
+          onPress: () => {
+            options?.onRecordChosen?.();
+            requestResultEntry();
+          },
+        },
+        cancel: { text: "キャンセル", style: "cancel", onPress: onCancel },
+        proceed: { text: confirmation.proceedLabel, style: "destructive", onPress: proceed },
+      };
+      Alert.alert(
+        confirmation.title,
+        confirmation.message,
+        orderSwitchChoices(confirmation.offersRecord, Platform.OS).map((choice) => buttons[choice]),
+      );
     },
-    [savedPhrases],
+    [savedPhrases, requestResultEntry],
   );
 }

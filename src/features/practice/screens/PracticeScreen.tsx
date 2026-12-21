@@ -51,6 +51,7 @@ export function PracticeScreen() {
   const router = useRouter();
   const addVideoVisible = usePracticeStore((s) => s.addVideoSheetOpen);
   const setAddVideoVisible = usePracticeStore((s) => s.setAddVideoSheetOpen);
+  const notifySheetDismissed = usePracticeStore((s) => s.notifySheetDismissed);
   const localDay = useLocalDay();
 
   // 道具シート（メトロノーム・タイマー）はpracticeサブタブのPracticeTabが持つため、
@@ -123,7 +124,11 @@ export function PracticeScreen() {
         </View>
       </ScreenFrame>
 
-      <AddVideoSheet visible={addVideoVisible} onClose={() => setAddVideoVisible(false)} />
+      <AddVideoSheet
+        visible={addVideoVisible}
+        onClose={() => setAddVideoVisible(false)}
+        onDismissed={notifySheetDismissed}
+      />
     </ErrorBoundary>
   );
 }

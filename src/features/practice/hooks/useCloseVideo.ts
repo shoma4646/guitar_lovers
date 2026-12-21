@@ -10,10 +10,14 @@ export function useCloseVideo(): () => void {
   const setMetronomeEnabled = usePracticeStore((s) => s.setMetronomeEnabled);
 
   return useCallback(() => {
-    confirmSwitch(() => {
-      setToolsSheetOpen(false);
-      setMetronomeEnabled(false);
-      clearVideo();
-    });
+    confirmSwitch(
+      () => {
+        setToolsSheetOpen(false);
+        setMetronomeEnabled(false);
+        clearVideo();
+      },
+      undefined,
+      { action: "close" },
+    );
   }, [confirmSwitch, setToolsSheetOpen, setMetronomeEnabled, clearVideo]);
 }
