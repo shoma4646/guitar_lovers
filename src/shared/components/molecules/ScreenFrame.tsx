@@ -43,6 +43,8 @@ export function ScreenFrame({ children, paddingBottom = 12, scrollWhenOverflow =
         ref={scrollRef}
         testID="screen-frame-scroll"
         scrollEnabled={scrollable}
+        // Modal内のタッチも親のScrollViewに届くため、既定のneverだとキーボード表示中のシート内ボタンが1回目のタップを食われる
+        keyboardShouldPersistTaps="handled"
         contentContainerStyle={scrollable ? { flexGrow: 1 } : { flex: 1 }}
       >
         <View style={{ flex: 1, paddingHorizontal: SCREEN_HORIZONTAL_PADDING, paddingBottom, gap: 12 }}>

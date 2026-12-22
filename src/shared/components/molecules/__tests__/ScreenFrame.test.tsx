@@ -67,6 +67,18 @@ describe("ScreenFrame のスクロール切り替え", () => {
   });
 });
 
+describe("ScreenFrame とキーボード", () => {
+  it.each([
+    { label: "1画面に収まる端末", height: 852 },
+    { label: "スクロールする端末", height: 667 },
+  ])("$label でも、キーボード表示中に中のボタン（シート内を含む）を1回のタップで押せる", ({ height }) => {
+    mockWindow.height = height;
+    mockWindow.fontScale = 1;
+    renderFrame();
+    expect(scrollView().props.keyboardShouldPersistTaps).toBe("handled");
+  });
+});
+
 describe("ScreenFrame の子の作り直し", () => {
   it.each([
     { label: "高さ667", height: 667, fontScale: 1 },

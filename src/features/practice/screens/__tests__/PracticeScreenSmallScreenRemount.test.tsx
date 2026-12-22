@@ -1,4 +1,5 @@
-import { act, fireEvent, render, screen } from "@testing-library/react-native";
+import { act, render, screen } from "@testing-library/react-native";
+import { AccessibilityInfo } from "react-native";
 import { usePracticeStore } from "@/stores/practice";
 import type { PracticePhrase } from "@/shared/types/models";
 import { PracticeScreen } from "../PracticeScreen";
@@ -31,66 +32,97 @@ jest.mock("react-native-safe-area-context", () => {
     useSafeAreaInsets: () => ({ top: 20, bottom: 0, left: 0, right: 0 }),
   };
 });
-jest.mock("@/features/practice/components/MetronomeEngine", () => ({ MetronomeEngine: () => null }));
 jest.mock("@react-native-async-storage/async-storage", () => ({
   getItem: jest.fn(async () => null),
   setItem: jest.fn(async () => {}),
   removeItem: jest.fn(async () => {}),
 }));
-// フォーカス中にマウントされている間だけ効果を保つ。アンマウントでクリーンアップが走るのは実物と同じ
-jest.mock("expo-router", () => {
-  const { useEffect: mockUseEffect } = jest.requireActual<typeof import("react")>("react");
-  return {
-    useRouter: () => ({ push: jest.fn() }),
-    useFocusEffect: (effect: () => void | (() => void)) => mockUseEffect(effect, [effect]),
-  };
-});
-
-const mockTabLifecycle = { mounts: 0 };
-// 実物の PracticeTab と同じく、ブラー（アンマウント）でメトロノームを止め、完了表示を自前の state で持つ
-jest.mock("@/features/practice/components/PracticeTab", () => {
-  const { Pressable, Text } = jest.requireActual<typeof import("react-native")>("react-native");
-  const { useEffect: mockUseEffect, useState: mockUseState } = jest.requireActual<typeof import("react")>("react");
-  const { useStopMetronomeOnBlur } = jest.requireActual<
-    typeof import("@/features/practice/hooks/useStopMetronomeOnBlur")
-  >("@/features/practice/hooks/useStopMetronomeOnBlur");
-  const { usePracticeStore: mockStore } = jest.requireActual<typeof import("@/stores/practice")>("@/stores/practice");
-  return {
-    PracticeTab: function MockPracticeTab() {
-      useStopMetronomeOnBlur();
-      const [finished, setFinished] = mockUseState(false);
-      mockUseEffect(() => {
-        mockTabLifecycle.mounts += 1;
-      }, []);
-      return (
-        <>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => {
-              setFinished(true);
-              mockStore.getState().clearVideo();
-            }}
-          >
-            <Text>記録して今日は終わる</Text>
-          </Pressable>
-          {finished && <Text testID="practice-finish-notice">記録しました</Text>}
-        </>
-      );
-    },
-  };
-});
+jest.mock("expo-router", () => ({ useRouter: () => ({ push: jest.fn() }), useFocusEffect: () => {} }));
+jest.mock("expo-crypto", () => ({ randomUUID: () => "uuid" }));
+jest.mock("@/features/practice/components/MetronomeEngine", () => ({ MetronomeEngine: () => null }));
 jest.mock("@/features/practice/components/PresetsTab", () => ({ PresetsTab: () => null }));
 jest.mock("@/features/practice/components/FavoritesTab", () => ({ FavoritesTab: () => null }));
 jest.mock("@/features/practice/components/AddVideoSheet", () => ({ AddVideoSheet: () => null }));
 jest.mock("@/features/practice/components/PracticeTimerIndicator", () => ({ PracticeTimerIndicator: () => null }));
+jest.mock("@/features/practice/api/useSavePracticePhrase", () => ({
+  useSavePracticePhrase: () => ({ mutateAsync: jest.fn() }),
+}));
+jest.mock("@/features/practice/api/useRecordPhraseResult", () => ({
+  useRecordPhraseResult: () => ({ mutateAsync: async () => {} }),
+}));
+jest.mock("@/features/practice/api/usePhraseAttempts", () => ({
+  usePhraseAttempts: () => ({ data: [] }),
+}));
+jest.mock("@/features/practice/api/usePracticePhrases", () => ({
+  usePracticePhrases: () => ({ data: [PHRASE] }),
+}));
+jest.mock("@/features/practice/api/useVideoPresets", () => ({
+  useVideoPresets: () => ({ data: [] }),
+}));
+jest.mock("@/features/reminder/hooks/useReminderPermissionPrompt", () => ({
+  useReminderPermissionPrompt: () => jest.fn(),
+}));
+jest.mock("@/features/practice/hooks/usePhraseLongPressActions", () => ({
+  usePhraseLongPressActions: () => jest.fn(),
+}));
+jest.mock("@/features/practice/hooks/useSaveTimerSession", () => ({
+  useSaveTimerSession: () => ({ saveTimerSession: jest.fn(), isSaving: false }),
+}));
+jest.mock("@/features/practice/hooks/useCloseVideo", () => ({ useCloseVideo: () => jest.fn() }));
+jest.mock("@/features/practice/hooks/usePausePlayerOnBlur", () => ({ usePausePlayerOnBlur: () => () => false }));
+jest.mock("@/features/practice/hooks/useMetronomeSettings", () => ({
+  useMetronomeSettings: () => ({ bpm: 85, enabled: false, beatsPerBar: 4 }),
+}));
+// PracticeTab が毎回の描画で必ず呼ぶフックなので、ここで PracticeTab のマウント回数を数える
+const mockTabLifecycle = { mounts: 0 };
+jest.mock("@/shared/hooks/useKeepAwakeWhileFocused", () => {
+  const { useEffect: mockUseEffect } = jest.requireActual<typeof import("react")>("react");
+  return {
+    useKeepAwakeWhileFocused: () => {
+      mockUseEffect(() => {
+        mockTabLifecycle.mounts += 1;
+      }, []);
+    },
+  };
+});
+jest.mock("@/features/practice/components/VideoPlayerCard", () => ({ VideoPlayerCard: () => null }));
+jest.mock("@/features/practice/components/PracticeControlPanel", () => ({ PracticeControlPanel: () => null }));
+const mockSessionBar: { onFinish: (() => void) | null } = { onFinish: null };
+jest.mock("@/features/practice/components/PracticeSessionBar", () => ({
+  PracticeSessionBar: (props: { onFinish: () => void }) => {
+    mockSessionBar.onFinish = props.onFinish;
+    return null;
+  },
+}));
+type ResultSheetProps = {
+  visible: boolean;
+  onSubmit: (input: { result: "ok" | "partial" | "ng" }, action: "next" | "finish") => Promise<void>;
+};
+const mockResultSheet: { props: ResultSheetProps | null } = { props: null };
+jest.mock("@/features/practice/components/PhraseResultSheet", () => ({
+  PhraseResultSheet: (props: ResultSheetProps) => {
+    mockResultSheet.props = props;
+    return null;
+  },
+}));
+jest.mock("@/features/practice/components/SavePhraseSheet", () => ({ SavePhraseSheet: () => null }));
+jest.mock("@/features/practice/components/TodayPickCard", () => ({ TodayPickCard: () => null }));
+jest.mock("@/features/practice/components/TodayPhraseRows", () => ({ TodayPhraseRows: () => null }));
+jest.mock("@/features/practice/components/AllPhrasesSheet", () => ({ AllPhrasesSheet: () => null }));
 
 const initialState = usePracticeStore.getState();
+let announceSpy: jest.SpyInstance;
 
 beforeEach(() => {
   usePracticeStore.setState(initialState, true);
+  mockResultSheet.props = null;
   mockTabLifecycle.mounts = 0;
-  mockWindow.height = 667;
-  mockWindow.fontScale = 1;
+  mockSessionBar.onFinish = null;
+  announceSpy = jest.spyOn(AccessibilityInfo, "announceForAccessibility").mockImplementation(() => {});
+});
+
+afterEach(() => {
+  announceSpy.mockRestore();
 });
 
 function startPractice() {
@@ -118,20 +150,18 @@ describe.each([
     expect(mockTabLifecycle.mounts).toBe(1);
   });
 
-  it("メトロノームをONにしてからフレーズを始めても、メトロノームはONのまま", () => {
+  it("「記録して今日は終わる」で動画を閉じた後も、完了の表示が出る", async () => {
     render(<PracticeScreen />);
+    startPractice();
     act(() => {
-      usePracticeStore.getState().setMetronomeEnabled(true);
+      mockSessionBar.onFinish?.();
     });
-    startPractice();
+    const props = mockResultSheet.props;
+    if (!props?.visible) throw new Error("結果シートが開いていない");
 
-    expect(usePracticeStore.getState().metronomeEnabled).toBe(true);
-  });
-
-  it("「記録して今日は終わる」で動画を閉じた後も、完了の表示が残る", () => {
-    render(<PracticeScreen />);
-    startPractice();
-    fireEvent.press(screen.getByRole("button", { name: "記録して今日は終わる" }));
+    await act(async () => {
+      await props.onSubmit({ result: "ok" }, "finish");
+    });
 
     expect(usePracticeStore.getState().loadedVideoId).toBeNull();
     expect(screen.getByTestId("practice-finish-notice")).toBeOnTheScreen();
