@@ -74,10 +74,22 @@ describe("外部から開かれたguitar-lovers://のリンク", () => {
     expect(router.getPathname()).toBe("/practice");
   });
 
-  it("既存の画面へのリンクはそのまま開く", () => {
-    const router = renderRouter(APP_DIR, { initialUrl: "/tuner" });
+  it.each(["/tuner", "/(tabs)/tuner", "/tuner?x=1", "/settings"])(
+    "既存の画面を指すリンク%sで起動しても、その画面ではなく練習タブが出る",
+    (initialUrl) => {
+      const router = renderRouter(APP_DIR, { initialUrl });
 
-    expect(screen.getByText("チューナー画面")).toBeOnTheScreen();
-    expect(router.getPathname()).toBe("/tuner");
+      expect(screen.queryByText("チューナー画面")).toBeNull();
+      expect(screen.queryByText("設定画面")).toBeNull();
+      expect(screen.getByText("練習画面")).toBeOnTheScreen();
+      expect(router.getPathname()).toBe("/practice");
+    },
+  );
+
+  it("リンクなしの通常起動は練習タブが出る", () => {
+    const router = renderRouter(APP_DIR, { initialUrl: "/" });
+
+    expect(screen.getByText("練習画面")).toBeOnTheScreen();
+    expect(router.getPathname()).toBe("/practice");
   });
 });
