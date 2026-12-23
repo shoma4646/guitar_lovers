@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
+import { Profiler } from "react";
 import { Alert } from "react-native";
 import { createTestQueryClient } from "@/shared/testing/createTestQueryClient";
 import { TodayPickCard } from "@/features/practice/components/TodayPickCard";
@@ -114,5 +115,46 @@ describe("進捗タブの「今日の1本を開く」", () => {
     expect(usePracticeStore.getState().activePhrasePractice?.completedReps).toBe(2);
     expect(mockPush).toHaveBeenCalledTimes(1);
     expect(mockPush).toHaveBeenCalledWith("/(tabs)/practice");
+  });
+
+  it("別のフレーズを回数付きで練習中なら、切り替える前に確認を出す", async () => {
+    act(() => {
+      const store = usePracticeStore.getState();
+      store.startPhrasePractice({ ...mockPhrase, id: "p2", name: "サビ" }, todayGoalBpm(90));
+      store.incrementCompletedReps();
+    });
+    await renderProgressWithTodayPickCard();
+
+    pressOpenToday();
+
+    expect(alertSpy).toHaveBeenCalledTimes(1);
+    expect(usePracticeStore.getState().activePhrasePractice?.phrase.id).toBe("p2");
+    expect(mockPush).not.toHaveBeenCalled();
+  });
+
+  it("練習中に「+1回」を何度押しても、進捗タブは描き直さない", async () => {
+    let commits = 0;
+    client = createTestQueryClient();
+    render(
+      <QueryClientProvider client={client}>
+        <Profiler id="progress" onRender={() => commits++}>
+          <ProgressScreen />
+        </Profiler>
+      </QueryClientProvider>,
+    );
+    await waitFor(() => expect(client?.isFetching()).toBe(0));
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    act(() => usePracticeStore.getState().startPhrasePractice(mockPhrase, todayGoalBpm(105)));
+    const commitsBeforeReps = commits;
+
+    for (let i = 0; i < 5; i++) {
+      act(() => {
+        usePracticeStore.getState().incrementCompletedReps();
+      });
+    }
+
+    expect(commits).toBe(commitsBeforeReps);
   });
 });

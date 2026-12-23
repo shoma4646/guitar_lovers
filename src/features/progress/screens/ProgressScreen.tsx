@@ -65,7 +65,6 @@ type PhraseKind = "active" | "graduated";
 export function ProgressScreen() {
   const router = useRouter();
   const startPhrasePractice = usePracticeStore((s) => s.startPhrasePractice);
-  const activePractice = usePracticeStore((s) => s.activePhrasePractice);
   const setPracticeSubTab = usePracticeStore((s) => s.setPracticeSubTab);
   const setAddVideoSheetOpen = usePracticeStore((s) => s.setAddVideoSheetOpen);
   const confirmSwitch = useConfirmPhraseSwitch();
@@ -143,7 +142,7 @@ export function ProgressScreen() {
     }
     // すでに同じフレーズを練習中なら、completedReps/startedAtをリセットしないよう
     // startPhrasePracticeを呼ばずに練習タブへ戻るだけにする
-    if (activePractice?.phrase.id === todayPick.phrase.id) {
+    if (usePracticeStore.getState().activePhrasePractice?.phrase.id === todayPick.phrase.id) {
       router.push("/(tabs)/practice");
       return;
     }
@@ -157,7 +156,6 @@ export function ProgressScreen() {
     );
   }, [
     todayPick,
-    activePractice,
     confirmSwitch,
     startPhrasePractice,
     setPracticeSubTab,
