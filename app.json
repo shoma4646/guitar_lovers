@@ -64,7 +64,9 @@
           "iosMicrophonePermission": "チューナーでギターの音を拾うためにマイクを使用します。音声は端末内で処理され、保存や送信はされません。",
           "iosBackgroundMode": false,
           "androidPermissions": ["android.permission.RECORD_AUDIO"],
-          "androidForegroundService": false
+          "androidForegroundService": false,
+          "disableFFmpeg": true,
+          "disableStaticExternalLibs": true
         }
       ],
       [
