@@ -77,10 +77,41 @@ async function readRaw(key: string): Promise<string | null> {
   }
 }
 
+type ValidatedList = { json: string; items: unknown[] };
+
+/**
+ * キーごとに、最後に読み書きした生の文字列とその検証済みの要素を覚えておく。
+ * 書き込み時に覚える要素は、その文字列を読み直して検証した結果と一致する前提（要素のスキーマに変換を入れたら見直す）
+ */
+const validatedLists = new Map<string, ValidatedList>();
+
+/** JSONへの書き出しと読み直しを経たのと同じ値を、元と参照を共有せずに作る */
+function cloneAsJson(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(cloneAsJson);
+  if (isRecord(value)) {
+    const copy: Record<string, unknown> = {};
+    for (const k of Object.keys(value)) {
+      if (value[k] !== undefined) copy[k] = cloneAsJson(value[k]);
+    }
+    return copy;
+  }
+  return value;
+}
+
+function rememberValidatedList(key: string, json: string, items: unknown[]): void {
+  validatedLists.set(key, { json, items: cloneAsJson(items) as unknown[] });
+}
+
+function recallValidatedList<T>(key: string, json: string): T[] | null {
+  const cached = validatedLists.get(key);
+  return cached?.json === json ? (cloneAsJson(cached.items) as T[]) : null;
+}
+
 /**
  * 指定キーのリストをAsyncStorageから読み込み、要素ごとにスキーマ検証する
  * 壊れた要素は退避キーへ移してから残りを返す。JSON自体が破損している場合は
  * 元データを退避キーへ移してから空配列を返す（上書き消失防止）。
+ * 前回の読み書きと同じ文字列なら、解析と検証を省いて前回の結果の複製を返す。
  * 読み出し自体の失敗はStorageReadErrorでrejectする
  * @param key - AsyncStorageのキー
  * @param itemSchema - 要素1件分のZodスキーマ
@@ -91,6 +122,8 @@ async function readList<T>(
 ): Promise<T[]> {
   const json = await readRaw(key);
   if (!json) return [];
+  const recalled = recallValidatedList<T>(key, json);
+  if (recalled) return recalled;
 
   let raw: unknown;
   try {
@@ -125,7 +158,9 @@ async function readList<T>(
       JSON.stringify(dropped),
       JSON.stringify(result)
     );
+    return result;
   }
+  rememberValidatedList(key, json, result);
   return result;
 }
 
@@ -139,6 +174,7 @@ async function quarantine(
   backupJson: string,
   remainingJson: string | null
 ): Promise<void> {
+  validatedLists.delete(key);
   await AsyncStorage.setItem(backupKey, backupJson);
   if (remainingJson === null) {
     await AsyncStorage.removeItem(key);
@@ -192,7 +228,15 @@ function parseForWrite<T>(key: string, schema: z.ZodType<T>, value: unknown): T 
   return parsed.data;
 }
 
-async function writeList(key: string, list: unknown[]): Promise<void> {
+/** 検証済みの要素だけからなるリストを保存し、次の読み出しで検証を省けるよう覚えておく */
+async function writeList<T>(key: string, list: T[]): Promise<void> {
+  const json = JSON.stringify(list);
+  await AsyncStorage.setItem(key, json);
+  rememberValidatedList(key, json, list);
+}
+
+async function writeUnvalidatedList(key: string, list: unknown[]): Promise<void> {
+  validatedLists.delete(key);
   await AsyncStorage.setItem(key, JSON.stringify(list));
 }
 
@@ -287,7 +331,7 @@ async function rewriteRawList(
     return;
   }
   if (!Array.isArray(raw)) return;
-  await writeList(key, raw.map(mapItem));
+  await writeUnvalidatedList(key, raw.map(mapItem));
 }
 
 /** バージョン2への移行: 旧ビルドが検証せずに保存したBPMと区間を新スキーマに収まる値へ補正する */
