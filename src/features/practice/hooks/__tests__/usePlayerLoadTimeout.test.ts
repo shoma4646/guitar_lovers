@@ -104,4 +104,17 @@ describe("usePlayerLoadTimeout", () => {
 
     expect(onTimeout).toHaveBeenCalledTimes(1);
   });
+
+  it("読み込み中に一時的に操作できなくなっても、その後に読み込みが終われば知らせずタイマーも残さない", () => {
+    const { onTimeout, rerender } = renderTimeout();
+    jest.advanceTimersByTime(3_000);
+
+    changeAppState("inactive");
+    changeAppState("active");
+    rerender({ isLoading: false });
+    jest.advanceTimersByTime(PLAYER_LOAD_TIMEOUT_MS * 2);
+
+    expect(onTimeout).not.toHaveBeenCalled();
+    expect(jest.getTimerCount()).toBe(0);
+  });
 });
