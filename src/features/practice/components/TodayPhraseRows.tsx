@@ -54,21 +54,26 @@ export function TodayPhraseRows({ onStartPhrase, onOpenAllPhrases }: Props) {
     />
   );
 
+  const allPhrasesOnlyCard = (
+    <Card background={colors.surfaceContainerLow} style={{ gap: 8 }}>
+      {allPhrasesButton}
+    </Card>
+  );
+
   if (!todayPick) {
     // 保存済みフレーズが1件も無ければ、TodayPickCard側の案内で十分なのでここは何も出さない
     if (menuItems.length === 0) return null;
     // 全件卒業済み: 練習すべき行は無いので、全件シートへの導線だけ残す
-    return (
-      <Card background={colors.surfaceContainerLow} style={{ gap: 8 }}>
-        {allPhrasesButton}
-      </Card>
-    );
+    return allPhrasesOnlyCard;
   }
 
   const rest = menuItems.filter(
     (entry) => entry !== todayPick && entry.priority !== "graduated",
   );
-  if (rest.length === 0) return null;
+  if (rest.length === 0) {
+    // 今日の1本のほかは卒業済みだけ: 行は無いが、卒業したフレーズの一覧と整理への導線は残す
+    return menuItems.length >= 2 ? allPhrasesOnlyCard : null;
+  }
 
   const rows = rest.map((entry) => ({
     entry,
