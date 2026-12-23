@@ -23,6 +23,8 @@ const phrase: PracticePhrase = {
 };
 
 const TRACK_WIDTH = 250;
+/** 目盛りは読み上げから隠しているため、見た目の検証では隠れた要素も探す */
+const VISUAL = { includeHiddenElements: true };
 
 function renderSheet(bpm: number, { startBpm = 80, currentBpm = 115, targetBpm = 180 } = {}) {
   const progress: PhraseProgressSummary = {
@@ -59,7 +61,7 @@ function layoutTrack(width = TRACK_WIDTH) {
 }
 
 function markerStyle(testID: string) {
-  return StyleSheet.flatten(screen.getByTestId(testID).props.style);
+  return StyleSheet.flatten(screen.getByTestId(testID, VISUAL).props.style);
 }
 
 describe("PhraseResultSheet の進捗バーの目盛り", () => {
@@ -67,10 +69,10 @@ describe("PhraseResultSheet の進捗バーの目盛り", () => {
     renderSheet(112);
     layoutTrack();
 
-    expect(screen.getByText("開始 80")).toBeTruthy();
-    expect(screen.getByText("卒業 180")).toBeTruthy();
-    expect(screen.getByTestId("phrase-result-today-marker")).toHaveTextContent("今日 112");
-    expect(screen.getByTestId("phrase-result-previous-marker")).toHaveTextContent("前回 115");
+    expect(screen.getByText("開始 80", VISUAL)).toBeTruthy();
+    expect(screen.getByText("卒業 180", VISUAL)).toBeTruthy();
+    expect(screen.getByTestId("phrase-result-today-marker", VISUAL)).toHaveTextContent("今日 112");
+    expect(screen.getByTestId("phrase-result-previous-marker", VISUAL)).toHaveTextContent("前回 115");
   });
 
   it("今日のマーカーは塗りの終端（幅×0.32）に、前回より低い日は前回のマーカーが今日より右に出る", () => {
@@ -88,8 +90,8 @@ describe("PhraseResultSheet の進捗バーの目盛り", () => {
   it("バーの幅が分かるまではマーカーを出さない", () => {
     renderSheet(112);
 
-    expect(screen.queryByTestId("phrase-result-today-marker")).toBeNull();
-    expect(screen.queryByTestId("phrase-result-previous-marker")).toBeNull();
+    expect(screen.queryByTestId("phrase-result-today-marker", VISUAL)).toBeNull();
+    expect(screen.queryByTestId("phrase-result-previous-marker", VISUAL)).toBeNull();
   });
 
   it("今日が開始と同じとき、マーカーは左端から右へ伸ばしバーの外に出さない", () => {
