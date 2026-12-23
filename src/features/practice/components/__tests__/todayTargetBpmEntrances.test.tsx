@@ -158,3 +158,42 @@ describe("TodayPhraseRows（全フレーズ卒業済み）", () => {
     expect(onOpenAllPhrases).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("TodayPhraseRows（今日の1本のほかに上達中が無い）", () => {
+  const graduatedAt = "2026-09-02T00:00:00.000Z";
+
+  it("上達中1本＋卒業2本なら、行は出さず「すべてのフレーズ 3本」を出し、押すと全件シートを開く", () => {
+    setPhrases(
+      [
+        phrase("p1", "イントロ"),
+        phrase("p2", "サビのリフ", { currentBpm: 160, graduatedAt }),
+        phrase("p3", "ソロ", { currentBpm: 160, graduatedAt }),
+      ],
+      [okYesterday("p1")],
+    );
+    const onOpenAllPhrases = jest.fn();
+    render(<TodayPhraseRows onStartPhrase={jest.fn()} onOpenAllPhrases={onOpenAllPhrases} />);
+
+    expect(screen.queryByRole("button", { name: /^(イントロ|サビのリフ|ソロ)、/ })).toBeNull();
+    expect(screen.queryByText("今日のフレーズ")).toBeNull();
+
+    fireEvent.press(screen.getByRole("button", { name: "すべてのフレーズ 3本" }));
+
+    expect(onOpenAllPhrases).toHaveBeenCalledTimes(1);
+  });
+
+  it("フレーズが1本だけなら何も出さない", () => {
+    setPhrases([phrase("p1", "イントロ")], [okYesterday("p1")]);
+    render(<TodayPhraseRows onStartPhrase={jest.fn()} onOpenAllPhrases={jest.fn()} />);
+
+    expect(screen.queryByRole("button", { name: /すべてのフレーズ/ })).toBeNull();
+    expect(screen.toJSON()).toBeNull();
+  });
+
+  it("上達中2本なら、従来どおり今日のフレーズの行と「すべてのフレーズ」を出す", () => {
+    render(<TodayPhraseRows onStartPhrase={jest.fn()} onOpenAllPhrases={jest.fn()} />);
+
+    expect(phraseRow("サビのリフ")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "すべてのフレーズ 2本" })).toBeTruthy();
+  });
+});
