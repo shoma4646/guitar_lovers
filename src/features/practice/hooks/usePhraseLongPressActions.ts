@@ -1,25 +1,28 @@
 /**
- * フレーズの整理メニュー（アーカイブ・削除）
+ * フレーズの整理メニュー（編集・アーカイブ・削除）
  *
  * 今日のフレーズ一覧・全件シート・メニュー集の長押しと読み上げ用アクションで同じ確認フローを使うための共通ロジック。
  */
 
 import { useCallback } from "react";
-import { Alert } from "react-native";
+import { Alert, Platform, type AlertButton } from "react-native";
 import { usePracticeStore } from "@/stores/practice";
 import { useArchivePracticePhrase } from "@/features/practice/api/useArchivePracticePhrase";
 import { useDeletePracticePhrase } from "@/features/practice/api/useDeletePracticePhrase";
+import type { PhraseEditRequest } from "@/features/practice/lib/phraseEdit";
 import type { PhraseOrganizeAction } from "@/features/practice/lib/phraseRowLabel";
 import type { PracticePhrase } from "@/shared/types/models";
 
+const ORGANIZE_MESSAGE = "このフレーズをどうしますか？";
+
 /**
  * フレーズの整理を始めるハンドラを返す
- * actionを省くと長押しのメニューを出し、渡すとメニューを飛ばしてその操作の確認ダイアログを出す
+ * actionを省くと長押しのメニューを出し、渡すとメニューを飛ばしてその操作へ進む
+ * @param onEdit - 編集を選んだときに呼ぶ。編集シートを開くのは呼び出し側が行う
  */
-export function usePhraseLongPressActions(): (
-  phrase: PracticePhrase,
-  action?: PhraseOrganizeAction,
-) => void {
+export function usePhraseLongPressActions(
+  onEdit: (request: PhraseEditRequest) => void,
+): (phrase: PracticePhrase, action?: PhraseOrganizeAction) => void {
   const { mutate: archivePhrase } = useArchivePracticePhrase();
   const { mutate: deletePhrase } = useDeletePracticePhrase();
   const activePhraseId = usePracticeStore(
@@ -68,14 +71,22 @@ export function usePhraseLongPressActions(): (
 
   return useCallback(
     (phrase: PracticePhrase, action?: PhraseOrganizeAction) => {
+      const edit = () => onEdit({ phrase, raisesTarget: false });
+      if (action === "edit") return edit();
       if (action === "archive") return confirmArchive(phrase);
       if (action === "delete") return confirmDelete(phrase);
-      Alert.alert(phrase.name, "このフレーズをどうしますか？", [
+      const choices: AlertButton[] = [
+        { text: "編集", onPress: edit },
         { text: "アーカイブ", onPress: () => confirmArchive(phrase) },
         { text: "削除", style: "destructive", onPress: () => confirmDelete(phrase) },
-        { text: "キャンセル", style: "cancel" },
-      ]);
+      ];
+      // Androidのダイアログはボタンを3つまでしか出せないため、キャンセルは枠外タップと戻る操作に任せる
+      if (Platform.OS === "android") {
+        Alert.alert(phrase.name, ORGANIZE_MESSAGE, choices, { cancelable: true });
+        return;
+      }
+      Alert.alert(phrase.name, ORGANIZE_MESSAGE, [...choices, { text: "キャンセル", style: "cancel" }]);
     },
-    [confirmArchive, confirmDelete],
+    [onEdit, confirmArchive, confirmDelete],
   );
 }

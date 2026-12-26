@@ -25,6 +25,7 @@ import { formatDuration, formatSpokenDuration, shouldShowHours } from "@/feature
 import { MetronomeControls } from "./MetronomeControls";
 import { PhraseMenuRow, needsLeadingIcon } from "./PhraseMenuRow";
 import { PracticeTimerText } from "./PracticeTimerText";
+import type { PhraseEditRequest } from "@/features/practice/lib/phraseEdit";
 import type { Bookmark, PracticePhrase, TodayGoalBpm } from "@/shared/types/models";
 
 type Props = {
@@ -32,6 +33,8 @@ type Props = {
   onClose: () => void;
   activePhraseId: string | null;
   onSelectPhrase: (phrase: PracticePhrase, startBpm: TodayGoalBpm) => void;
+  /** 整理メニューで編集を選んだときに呼ぶ */
+  onEditPhrase: (request: PhraseEditRequest) => void;
   metronomeBpm: number;
   metronomeEnabled: boolean;
   metronomeBeatsPerBar: number;
@@ -65,6 +68,7 @@ export function PracticeMenuSheet({
   onClose,
   activePhraseId,
   onSelectPhrase,
+  onEditPhrase,
   metronomeBpm,
   metronomeEnabled,
   metronomeBeatsPerBar,
@@ -88,7 +92,7 @@ export function PracticeMenuSheet({
 }: Props) {
   const phrasesQuery = usePracticePhrases();
   const attemptsQuery = usePhraseAttempts();
-  const handleLongPress = usePhraseLongPressActions();
+  const handleLongPress = usePhraseLongPressActions(onEditPhrase);
   const bookmarksWithHours = shouldShowHours(videoDuration, ...bookmarks.map((bm) => bm.time));
   const bookmarkTime = (time: number) => formatDuration(time, { withHours: bookmarksWithHours });
   const bookmarkName = (bm: Bookmark) => bm.label ?? bookmarkTime(bm.time);

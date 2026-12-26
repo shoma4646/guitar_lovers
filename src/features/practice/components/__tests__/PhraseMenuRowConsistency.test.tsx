@@ -55,16 +55,17 @@ jest.mock("@/features/practice/hooks/usePhraseLongPressActions", () => ({
 }));
 
 function renderTodayRows() {
-  return render(<TodayPhraseRows onStartPhrase={jest.fn()} onOpenAllPhrases={jest.fn()} />);
+  return render(<TodayPhraseRows onEditPhrase={jest.fn()} onStartPhrase={jest.fn()} onOpenAllPhrases={jest.fn()} />);
 }
 
 function renderAllPhrasesSheet() {
-  return render(<AllPhrasesSheet visible onClose={jest.fn()} onStartPhrase={jest.fn()} />);
+  return render(<AllPhrasesSheet onEditPhrase={jest.fn()} visible onClose={jest.fn()} onStartPhrase={jest.fn()} />);
 }
 
 function renderMenuSheet(activePhraseId: string | null = null) {
   return render(
     <PracticeMenuSheet
+      onEditPhrase={jest.fn()}
       visible
       onClose={jest.fn()}
       activePhraseId={activePhraseId}

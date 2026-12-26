@@ -72,7 +72,7 @@ async function renderProgressWithTodayPickCard() {
   client = createTestQueryClient();
   render(
     <QueryClientProvider client={client}>
-      <TodayPickCard onStartPhrase={jest.fn()} onTryPreset={jest.fn()} onOpenAddVideo={jest.fn()} />
+      <TodayPickCard onEditPhrase={jest.fn()} onStartPhrase={jest.fn()} onTryPreset={jest.fn()} onOpenAddVideo={jest.fn()} />
       <ProgressScreen />
     </QueryClientProvider>,
   );

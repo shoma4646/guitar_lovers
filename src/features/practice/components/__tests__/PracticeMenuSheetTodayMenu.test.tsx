@@ -49,6 +49,7 @@ jest.mock("../MetronomeControls", () => ({
 function sheet(visible: boolean) {
   return (
     <PracticeMenuSheet
+      onEditPhrase={jest.fn()}
       visible={visible}
       onClose={jest.fn()}
       activePhraseId={null}

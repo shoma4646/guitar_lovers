@@ -22,7 +22,7 @@ import { ReadErrorCard } from "@/shared/components/molecules/ReadErrorCard";
 import { readStatus, refetchAll } from "@/shared/lib/readFailure";
 import { colors } from "@/shared/theme";
 import { semantic } from "@/shared/theme/semantic";
-import type { PracticeSession, PracticeStats } from "@/shared/types/models";
+import type { PracticePhrase, PracticeSession, PracticeStats } from "@/shared/types/models";
 import { ErrorBoundary } from "@/shared/components/molecules/ErrorBoundary";
 import { useRunAfterDismiss } from "@/shared/hooks/useRunAfterDismiss";
 import { useLocalDay } from "@/shared/hooks/useLocalDay";
@@ -34,6 +34,8 @@ import { useSavePracticeSession } from "@/features/progress/api/useSavePracticeS
 import { useDeletePracticeSession } from "@/features/progress/api/useDeletePracticeSession";
 import { usePracticePhrases } from "@/features/practice/api/usePracticePhrases";
 import { usePhraseAttempts } from "@/features/practice/api/usePhraseAttempts";
+import { PhraseEditSheet } from "@/features/practice/components/PhraseEditSheet";
+import type { PhraseEditRequest } from "@/features/practice/lib/phraseEdit";
 import { pickTodayPick } from "@/features/practice/lib/progression";
 import { useTodayMenu } from "@/features/practice/hooks/useTodayMenu";
 import { calcStats } from "@/features/progress/lib/calcStats";
@@ -82,11 +84,16 @@ export function ProgressScreen() {
   const [showRecentSheet, setShowRecentSheet] = useState(false);
   const [showAllPhrasesSheet, setShowAllPhrasesSheet] = useState(false);
   const [showAddModal, setShowAddModal] = useState(false);
+  const [editRequest, setEditRequest] = useState<PhraseEditRequest | null>(null);
   const [listAreaHeight, setListAreaHeight] = useState<number | undefined>(undefined);
   const [rowHeight, setRowHeight] = useState<number | undefined>(undefined);
   const [showMoreHeight, setShowMoreHeight] = useState(SHOW_MORE_DEFAULT_HEIGHT);
   const { schedule: runAfterRecentSheetDismissed, flush: handleRecentSheetDismissed } =
     useRunAfterDismiss();
+
+  const { schedule: runAfterAllPhrasesSheetDismissed, flush: handleAllPhrasesSheetDismissed } =
+    useRunAfterDismiss();
+  const openRaiseTarget = (phrase: PracticePhrase) => setEditRequest({ phrase, raisesTarget: true });
 
   const localDay = useLocalDay();
 
@@ -304,6 +311,7 @@ export function ProgressScreen() {
             ) : (
               <GraduatedPhraseList
                 items={graduated}
+                onRaiseTarget={openRaiseTarget}
                 maxItems={listCap}
                 onRowLayout={setRowHeight}
               />
@@ -354,7 +362,14 @@ export function ProgressScreen() {
           inProgress={inProgress}
           graduated={graduated}
           initialKind={phraseKind}
+          onRaiseTarget={(phrase) => {
+            runAfterAllPhrasesSheetDismissed(() => openRaiseTarget(phrase));
+            setShowAllPhrasesSheet(false);
+          }}
+          onDismissed={handleAllPhrasesSheetDismissed}
         />
+
+        {editRequest && <PhraseEditSheet request={editRequest} onClose={() => setEditRequest(null)} />}
 
         <AddSessionModal
           visible={showAddModal}

@@ -31,6 +31,7 @@ function renderSheet(isSavingSession: boolean, overrides: Partial<React.Componen
       onClose={jest.fn()}
       activePhraseId={null}
       onSelectPhrase={jest.fn()}
+      onEditPhrase={jest.fn()}
       metronomeBpm={80}
       metronomeEnabled={false}
       metronomeBeatsPerBar={4}

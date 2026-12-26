@@ -20,20 +20,21 @@ export function buildPhraseRowLabel(entry: TodayMenuEntry, currentBpm: number): 
 }
 
 /** フレーズ行の操作の説明（読み上げのヒント） */
-export const PHRASE_ROW_HINT = "タップで練習を開始。長押しでアーカイブ・削除";
+export const PHRASE_ROW_HINT = "タップで練習を開始。長押しで編集・アーカイブ・削除";
 
-/** フレーズ行の整理操作（アーカイブ・削除） */
-export type PhraseOrganizeAction = "archive" | "delete";
+/** フレーズ行の整理操作（編集・アーカイブ・削除） */
+export type PhraseOrganizeAction = "edit" | "archive" | "delete";
 
 /** フレーズ行に付ける読み上げ用アクション。長押しと同じ整理操作を読み上げ操作から呼べるようにする */
 export const PHRASE_ROW_ACCESSIBILITY_ACTIONS: { name: PhraseOrganizeAction; label: string }[] = [
+  { name: "edit", label: "編集" },
   { name: "archive", label: "アーカイブ" },
   { name: "delete", label: "削除" },
 ];
 
 /**
  * フレーズ行のPressableに渡す読み上げ用アクションのprops
- * @param onOrganize - アーカイブ・削除のアクションが実行されたときに呼ぶ
+ * @param onOrganize - 編集・アーカイブ・削除のアクションが実行されたときに呼ぶ
  */
 export function phraseRowAccessibilityActionProps(onOrganize: (action: PhraseOrganizeAction) => void) {
   return {
