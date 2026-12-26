@@ -60,7 +60,10 @@ function applyEditToActivePractice(phraseId: string, patch: PhraseEditPatch, att
 
 /** 開いている間だけマウントする。入力の初期値はマウント時のrequestから作る */
 export function PhraseEditSheet({ request, onClose }: Props) {
-  const allAttempts = usePhraseAttempts().data ?? NO_ATTEMPTS;
+  const { data: loadedAttempts } = usePhraseAttempts();
+  const allAttempts = loadedAttempts ?? NO_ATTEMPTS;
+  // 記録が無いまま検証すると、実際の到達BPM以下の目標を受け付けて即卒業になるため、読み込めるまで保存させない
+  const canSave = loadedAttempts !== undefined;
   const allPhrases = usePracticePhrases().data ?? NO_PHRASES;
   const { mutateAsync: updatePhrase } = useUpdatePracticePhrase();
 
@@ -68,7 +71,7 @@ export function PhraseEditSheet({ request, onClose }: Props) {
   const attempts = allAttempts.filter((a) => a.phraseId === phrase.id);
   const reachedBpm = resolveCurrentBpm(phrase.currentBpm, attempts);
 
-  const raisedTarget = canRaiseTarget(reachedBpm, phrase.targetBpm)
+  const raisedTarget = canSave && canRaiseTarget(reachedBpm, phrase.targetBpm)
     ? String(raisedTargetBpm(phrase.targetBpm, reachedBpm))
     : null;
 
@@ -92,7 +95,7 @@ export function PhraseEditSheet({ request, onClose }: Props) {
   };
 
   const handleSave = async () => {
-    if (isSavingRef.current) return;
+    if (!canSave || isSavingRef.current) return;
     const parsed = parsePhraseEditDraft(draft, phrase, reachedBpm);
     if (!parsed.ok) {
       setFieldError({ field: parsed.field, message: parsed.error });
@@ -167,7 +170,9 @@ export function PhraseEditSheet({ request, onClose }: Props) {
           />
           {errorFor("targetBpm")}
           <Text testID="edit-phrase-bpm-hint" style={{ fontSize: 12, color: colors.onSurfaceVariant }}>
-            今の目標 {phrase.targetBpm}・到達 {reachedBpm}
+            {canSave
+              ? `今の目標 ${phrase.targetBpm}・到達 ${reachedBpm}`
+              : "練習の記録を読み込めていないため、まだ保存できません"}
             {raisedTarget !== null && "（目標を上げて保存すると卒業が外れます）"}
           </Text>
           {raisedTarget !== null && draft.targetBpm !== raisedTarget && (
@@ -180,7 +185,7 @@ export function PhraseEditSheet({ request, onClose }: Props) {
           )}
         </View>
 
-        <Button label="保存する" onPress={() => void handleSave()} disabled={isSaving} fullWidth />
+        <Button label="保存する" onPress={() => void handleSave()} disabled={isSaving || !canSave} fullWidth />
       </View>
     </BottomSheet>
   );

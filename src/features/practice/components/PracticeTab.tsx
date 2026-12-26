@@ -645,7 +645,8 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
 
   if (!loadedVideoId) {
     return (
-      <View style={styles.container}>
+      // 省略されると動画の読み込みでネイティブの親が変わり、開いている編集シートが閉じて出し直されるため実体を残す
+      <View style={styles.container} collapsable={false}>
         <ScrollView
           ref={scrollViewRef}
           contentContainerStyle={styles.scrollContent}

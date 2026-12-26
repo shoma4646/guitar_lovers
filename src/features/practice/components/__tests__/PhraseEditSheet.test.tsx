@@ -209,3 +209,19 @@ it("卒業済みを「編集」で開くと目標は今のままで、「目標�
   await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
   expect((await saved())?.targetBpm).toBe(130);
 });
+
+it("練習の記録を読み込めていない間は保存できない", async () => {
+  client.setQueryDefaults(phraseAttemptsQueryKey, { enabled: false });
+  client.removeQueries({ queryKey: phraseAttemptsQueryKey });
+  const onClose = open();
+  fireEvent.changeText(nameInput(), "イントロ前半");
+  fireEvent(nameInput(), "submitEditing");
+
+  expect(screen.getByRole("button", { name: "保存する" })).toBeDisabled();
+  expect(screen.getByTestId("edit-phrase-bpm-hint")).toHaveTextContent(
+    "練習の記録を読み込めていないため、まだ保存できません",
+  );
+  await act(async () => {});
+  expect(onClose).not.toHaveBeenCalled();
+  expect(await saved()).toEqual(phrase);
+});
