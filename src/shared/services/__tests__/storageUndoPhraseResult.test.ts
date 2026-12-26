@@ -82,6 +82,23 @@ describe("undoPhraseResult", () => {
     },
   );
 
+  it.each([
+    { label: "弾けなかった", wrong: { ...WRONG, result: "ng" as const } },
+    { label: "あやしい", wrong: { ...WRONG, result: "partial" as const } },
+    { label: "到達BPMより遅い弾けた", wrong: { ...WRONG, bpm: 110 } },
+  ])("過去の記録が壊れて欠けていても、「$label」の取り消しでは到達BPMと卒業を変えない", async ({ wrong }) => {
+    const reached = { ...PHRASE, id: "reached", currentBpm: 120 };
+    await savePracticePhrase(reached);
+    await AsyncStorage.removeItem(STORAGE_KEYS.PHRASE_ATTEMPTS);
+    const attempt = { ...wrong, phraseId: "reached" };
+    await recordPhraseResult(attempt);
+
+    await undoPhraseResult(attempt);
+
+    expect((await getPracticePhrases()).find((p) => p.id === "reached")).toEqual(reached);
+    expect(await getPhraseAttempts()).toEqual([]);
+  });
+
   it("フレーズが削除済みなら、ほかのフレーズと記録を変えない", async () => {
     await undoPhraseResult({ id: "wrong", phraseId: "missing" });
 

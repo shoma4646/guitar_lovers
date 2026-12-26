@@ -745,7 +745,7 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
     <View style={{ flex: 1, justifyContent: "space-between" }} onTouchStart={markActivity}>
       {/* 重ねると下の操作を押したつもりで記録を消してしまうため、スクロールの外に場所を取って置く */}
       {(recordedToast || noticeBanner) && <View style={styles.noticeArea}>{recordedToast || noticeBanner}</View>}
-      <ScrollWhenOverflow enabled={!fitsOneScreen || isResultUndoable}>
+      <ScrollWhenOverflow enabled={!fitsOneScreen || isResultUndoable || shownNotice !== null}>
         <View style={{ gap: 10 }}>
           <View testID="practice-video-header" style={styles.header}>
             <IconButton name="arrow_back" accessibilityLabel="今日の練習へ戻る" onPress={handleCloseVideo} />

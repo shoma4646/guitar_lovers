@@ -864,26 +864,27 @@ export function undoPhraseResult(
 ): Promise<void> {
   return serialized(async () => {
     const attempts = await loadPhraseAttempts();
-    const remaining = attempts.filter((a) => a.id !== attempt.id);
+    const undone = attempts.find((a) => a.id === attempt.id);
+    if (!undone) return;
+    const remaining = attempts.filter((a) => a.id !== undone.id);
 
     const phrases = await loadPracticePhrases();
-    const phrase = phrases.find((p) => p.id === attempt.phraseId);
-    const rebuilt = phrase
-      ? rebuildReachedState(
-          phrase,
-          remaining.filter((a) => a.phraseId === phrase.id)
-        )
-      : null;
-    if (rebuilt !== null && rebuilt !== phrase) {
-      await writeList(
-        STORAGE_KEYS.PRACTICE_PHRASES,
-        phrases.map((p) => (p.id === rebuilt.id ? rebuilt : p))
+    const phrase = phrases.find((p) => p.id === undone.phraseId);
+    // 過去の記録が欠けていると求め直した値は下がるため、到達BPMに影響しない記録の取り消しでは触らない
+    if (phrase && undone.result === "ok" && undone.bpm >= phrase.currentBpm) {
+      const rebuilt = rebuildReachedState(
+        phrase,
+        remaining.filter((a) => a.phraseId === phrase.id)
       );
+      if (rebuilt !== phrase) {
+        await writeList(
+          STORAGE_KEYS.PRACTICE_PHRASES,
+          phrases.map((p) => (p.id === rebuilt.id ? rebuilt : p))
+        );
+      }
     }
 
-    if (remaining.length !== attempts.length) {
-      await writeList(STORAGE_KEYS.PHRASE_ATTEMPTS, remaining);
-    }
+    await writeList(STORAGE_KEYS.PHRASE_ATTEMPTS, remaining);
   });
 }
 
