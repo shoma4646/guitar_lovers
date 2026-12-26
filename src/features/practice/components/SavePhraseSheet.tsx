@@ -19,9 +19,9 @@ import {
   type PhraseDraftField,
   type SavePhraseInput,
 } from "@/features/practice/lib/parsePhraseDraft";
-import { formatDuration, formatSpokenDuration, shouldShowHours } from "@/features/practice/lib/formatters";
-import { findDuplicatePhraseName } from "@/features/practice/lib/phraseName";
+import { DUPLICATE_PHRASE_NAME_MESSAGE, findDuplicatePhraseName } from "@/features/practice/lib/phraseName";
 import type { PracticePhrase } from "@/shared/types/models";
+import { PhraseRangeLabel } from "./PhraseRangeLabel";
 
 export type { SavePhraseInput };
 
@@ -40,8 +40,6 @@ type Props = {
 
 type FieldError = { field: PhraseDraftField; message: string };
 
-const DUPLICATE_NAME_MESSAGE = "同じ名前のフレーズがあります（区別しやすい名前がおすすめです）";
-
 export function SavePhraseSheet({ visible, onClose, defaultBpm, range, existingPhrases, onSave }: Props) {
   const [isSaving, setIsSaving] = useState(false);
   // 再描画でボタンが無効化される前の連打も弾くため、stateとは別に同期的なフラグを持つ
@@ -50,7 +48,7 @@ export function SavePhraseSheet({ visible, onClose, defaultBpm, range, existingP
   const [fieldError, setFieldError] = useState<FieldError | null>(null);
   const hasDuplicateName = findDuplicatePhraseName(draft.name, existingPhrases) !== undefined;
   useAnnounceOnChange(visible && fieldError !== null ? fieldError.message : null);
-  useAnnounceOnChange(visible && hasDuplicateName ? DUPLICATE_NAME_MESSAGE : null);
+  useAnnounceOnChange(visible && hasDuplicateName ? DUPLICATE_PHRASE_NAME_MESSAGE : null);
 
   useEffect(() => {
     if (visible) {
@@ -102,7 +100,7 @@ export function SavePhraseSheet({ visible, onClose, defaultBpm, range, existingP
   return (
     <BottomSheet visible={visible} onClose={onClose} title="フレーズとして保存" hasUnsavedInput={hasUnsavedInput}>
       <View style={{ gap: 12, paddingTop: 8, paddingBottom: 8 }}>
-        {range !== null && <RangeLabel pointA={range.pointA} pointB={range.pointB} />}
+        {range !== null && <PhraseRangeLabel pointA={range.pointA} pointB={range.pointB} />}
 
         <View style={{ gap: 4 }}>
           <Text style={{ fontSize: 12, fontWeight: "600", color: colors.onSurfaceVariant }}>名前</Text>
@@ -118,7 +116,7 @@ export function SavePhraseSheet({ visible, onClose, defaultBpm, range, existingP
           {errorFor("name")}
           {hasDuplicateName && (
             <Text testID="save-phrase-duplicate-name" style={{ fontSize: 12, color: colors.onSurfaceVariant }}>
-              {DUPLICATE_NAME_MESSAGE}
+              {DUPLICATE_PHRASE_NAME_MESSAGE}
             </Text>
           )}
         </View>
@@ -149,18 +147,5 @@ export function SavePhraseSheet({ visible, onClose, defaultBpm, range, existingP
         <Button label="保存する" onPress={() => void handleSave()} disabled={isSaving} fullWidth />
       </View>
     </BottomSheet>
-  );
-}
-
-function RangeLabel({ pointA, pointB }: { pointA: number; pointB: number }) {
-  const withHours = shouldShowHours(pointA, pointB);
-  return (
-    <Text
-      testID="save-phrase-range"
-      accessibilityLabel={`区間 ${formatSpokenDuration(pointA)}から${formatSpokenDuration(pointB)}`}
-      style={{ fontSize: 13, color: colors.onSurfaceVariant, fontVariant: ["tabular-nums"] }}
-    >
-      区間 {formatDuration(pointA, { withHours })}〜{formatDuration(pointB, { withHours })}
-    </Text>
   );
 }

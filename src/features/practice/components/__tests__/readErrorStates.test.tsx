@@ -50,6 +50,7 @@ beforeEach(() => {
 function renderMenuSheet() {
   render(
     <PracticeMenuSheet
+      onEditPhrase={jest.fn()}
       visible
       onClose={jest.fn()}
       activePhraseId={null}
@@ -76,7 +77,7 @@ function renderMenuSheet() {
 }
 
 function renderAllPhrasesSheet() {
-  render(<AllPhrasesSheet visible onClose={jest.fn()} onStartPhrase={jest.fn()} />);
+  render(<AllPhrasesSheet onEditPhrase={jest.fn()} visible onClose={jest.fn()} onStartPhrase={jest.fn()} />);
 }
 
 describe.each([

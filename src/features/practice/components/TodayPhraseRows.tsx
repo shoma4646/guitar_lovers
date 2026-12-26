@@ -2,7 +2,7 @@
  * 今日のフレーズ一覧（今日の1本・卒業済みを除く先頭3件）
  *
  * 今日の練習メニューから「今日の1本」と卒業済みフレーズを除いた残りを一覧表示する。
- * 行タップで練習を再開し、長押しでアーカイブ・削除できる。全件は別シートへ逃がす。
+ * 行タップで練習を再開し、長押しで編集・アーカイブ・削除できる。全件は別シートへ逃がす。
  */
 
 import { View, Text, ActivityIndicator } from "react-native";
@@ -15,6 +15,7 @@ import { pickTodayPick } from "@/features/practice/lib/progression";
 import { usePhraseLongPressActions } from "@/features/practice/hooks/usePhraseLongPressActions";
 import { useTodayMenu } from "@/features/practice/hooks/useTodayMenu";
 import { PhraseMenuRow, needsLeadingIcon } from "./PhraseMenuRow";
+import type { PhraseEditRequest } from "@/features/practice/lib/phraseEdit";
 import type { PracticePhrase, TodayGoalBpm } from "@/shared/types/models";
 
 /** カード内に表示する行数。それ以上は「すべてのフレーズ」シートへ */
@@ -23,12 +24,14 @@ const VISIBLE_COUNT = 3;
 type Props = {
   onStartPhrase: (phrase: PracticePhrase, startBpm: TodayGoalBpm) => void;
   onOpenAllPhrases: () => void;
+  /** 整理メニューで編集を選んだときに呼ぶ */
+  onEditPhrase: (request: PhraseEditRequest) => void;
 };
 
-export function TodayPhraseRows({ onStartPhrase, onOpenAllPhrases }: Props) {
+export function TodayPhraseRows({ onStartPhrase, onOpenAllPhrases, onEditPhrase }: Props) {
   const { isLoading: isLoadingPhrases } = usePracticePhrases();
   const { isLoading: isLoadingAttempts } = usePhraseAttempts();
-  const handleLongPress = usePhraseLongPressActions();
+  const handleLongPress = usePhraseLongPressActions(onEditPhrase);
   const menuItems = useTodayMenu();
 
   if (isLoadingPhrases || isLoadingAttempts) {
@@ -119,8 +122,7 @@ export function TodayPhraseRows({ onStartPhrase, onOpenAllPhrases }: Props) {
             isFirst={index === 0}
             reserveLeadingSlot={hasVisibleLeadingIcon}
             onPress={() => onStartPhrase(entry.phrase, status.targetBeforeToday)}
-            onLongPress={() => handleLongPress(entry.phrase)}
-            onOrganize={(action) => handleLongPress(entry.phrase, action)}
+            onOrganize={(options) => handleLongPress(entry.phrase, options)}
           />
         ))}
       </View>

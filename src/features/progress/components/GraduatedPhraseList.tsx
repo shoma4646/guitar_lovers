@@ -8,11 +8,16 @@
 import { View, Text, StyleSheet, type LayoutChangeEvent } from "react-native";
 import { colors } from "@/shared/theme";
 import { semantic } from "@/shared/theme/semantic";
+import { Button } from "@/shared/components/atoms/Button";
 import { Icon } from "@/shared/components/atoms/Icon";
+import { canRaiseTarget } from "@/features/practice/lib/phraseEdit";
 import type { GraduatedPhraseSummary } from "@/features/progress/lib/phraseProgress";
+import type { PracticePhrase } from "@/shared/types/models";
 
 type Props = {
   items: GraduatedPhraseSummary[];
+  /** 行の「目標を上げる」を押したときに呼ぶ */
+  onRaiseTarget: (phrase: PracticePhrase) => void;
   /** 表示する最大件数。未指定なら全件表示する（全件シート用） */
   maxItems?: number;
   /** 先頭行の高さを測ったときに呼ばれる。表示行数を決める側が行の実測値を使うためのもの */
@@ -24,7 +29,7 @@ function formatMonthDay(iso: string): string {
   return `${d.getMonth() + 1}/${d.getDate()}`;
 }
 
-export function GraduatedPhraseList({ items, maxItems, onRowLayout }: Props) {
+export function GraduatedPhraseList({ items, onRaiseTarget, maxItems, onRowLayout }: Props) {
   const visible = maxItems !== undefined ? items.slice(0, maxItems) : items;
 
   if (visible.length === 0) {
@@ -37,6 +42,7 @@ export function GraduatedPhraseList({ items, maxItems, onRowLayout }: Props) {
         <GraduatedPhraseRow
           key={summary.phrase.id}
           summary={summary}
+          onRaiseTarget={onRaiseTarget}
           onLayout={
             index === 0 && onRowLayout
               ? (event) => onRowLayout(event.nativeEvent.layout.height)
@@ -50,40 +56,52 @@ export function GraduatedPhraseList({ items, maxItems, onRowLayout }: Props) {
 
 function GraduatedPhraseRow({
   summary,
+  onRaiseTarget,
   onLayout,
 }: {
   summary: GraduatedPhraseSummary;
+  onRaiseTarget: (phrase: PracticePhrase) => void;
   onLayout?: (event: LayoutChangeEvent) => void;
 }) {
   const { phrase, startBpm, currentBpm, targetBpm, graduatedAt } = summary;
 
   return (
-    <View
-      testID="graduated-phrase-row"
-      style={styles.row}
-      onLayout={onLayout}
-      accessible
-      accessibilityLabel={`${phrase.name}、${formatMonthDay(graduatedAt)}に卒業、${startBpm}から${currentBpm}、目標${targetBpm}BPM`}
-    >
-      <View style={styles.topRow}>
-        <View testID="graduated-badge" style={styles.badge}>
-          <Icon name="trophy" size={12} color={semantic.graduated} />
-          <Text style={styles.badgeText} maxFontSizeMultiplier={1.3}>
-            卒業
+    <View testID="graduated-phrase-row" style={styles.row} onLayout={onLayout}>
+      <View
+        style={styles.summary}
+        accessible
+        accessibilityLabel={`${phrase.name}、${formatMonthDay(graduatedAt)}に卒業、${startBpm}から${currentBpm}、目標${targetBpm}BPM`}
+      >
+        <View style={styles.topRow}>
+          <View testID="graduated-badge" style={styles.badge}>
+            <Icon name="trophy" size={12} color={semantic.graduated} />
+            <Text style={styles.badgeText} maxFontSizeMultiplier={1.3}>
+              卒業
+            </Text>
+          </View>
+          <Text style={styles.name} numberOfLines={1} maxFontSizeMultiplier={1.3}>
+            {phrase.name}
           </Text>
         </View>
-        <Text style={styles.name} numberOfLines={1} maxFontSizeMultiplier={1.3}>
-          {phrase.name}
-        </Text>
+        <View style={styles.bottomRow}>
+          <Text style={styles.range} maxFontSizeMultiplier={1.3}>
+            {startBpm} → {currentBpm}（目標{targetBpm}）
+          </Text>
+          <Text style={styles.date} maxFontSizeMultiplier={1.3}>
+            {formatMonthDay(graduatedAt)} 卒業
+          </Text>
+        </View>
       </View>
-      <View style={styles.bottomRow}>
-        <Text style={styles.range} maxFontSizeMultiplier={1.3}>
-          {startBpm} → {currentBpm}（目標{targetBpm}）
-        </Text>
-        <Text style={styles.date} maxFontSizeMultiplier={1.3}>
-          {formatMonthDay(graduatedAt)} 卒業
-        </Text>
-      </View>
+      {canRaiseTarget(currentBpm, targetBpm) ? (
+        <Button
+          label="目標を上げる"
+          variant="ghost"
+          size="sm"
+          accessibilityLabel={`${phrase.name}の目標を上げる`}
+          onPress={() => onRaiseTarget(phrase)}
+          style={styles.raiseButton}
+        />
+      ) : null}
     </View>
   );
 }
@@ -95,8 +113,16 @@ const styles = StyleSheet.create({
   },
   row: {
     minHeight: 56,
-    justifyContent: "center",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  summary: {
+    flex: 1,
     gap: 4,
+  },
+  raiseButton: {
+    paddingHorizontal: 0,
   },
   topRow: {
     flexDirection: "row",
@@ -137,6 +163,7 @@ const styles = StyleSheet.create({
     fontVariant: ["tabular-nums"],
   },
   date: {
+    flexShrink: 0,
     fontSize: 13,
     fontWeight: "700",
     color: semantic.graduated,

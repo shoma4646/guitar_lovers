@@ -39,6 +39,7 @@ import {
   pointSetAnnouncement,
   resolvePointTime,
 } from "@/features/practice/lib/abLoop";
+import type { PhraseEditRequest } from "@/features/practice/lib/phraseEdit";
 import { stepBpm } from "@/features/practice/lib/tempo";
 import { useMetronomeSettings } from "@/features/practice/hooks/useMetronomeSettings";
 import { useConfirmPhraseSwitch } from "@/features/practice/hooks/useConfirmPhraseSwitch";
@@ -69,6 +70,7 @@ import {
 import { VideoPlayerCard } from "./VideoPlayerCard";
 import { PlaybackRateChips } from "./PlaybackRateChips";
 import { PracticeControlPanel, type PointTimeSource } from "./PracticeControlPanel";
+import { PhraseEditSheet } from "./PhraseEditSheet";
 import { SavePhraseSheet, type SavePhraseInput } from "./SavePhraseSheet";
 import { TodayPickCard } from "./TodayPickCard";
 import { TodayPhraseRows } from "./TodayPhraseRows";
@@ -158,6 +160,8 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
   const webViewRef = useRef<WebView>(null);
   const scrollViewRef = useRef<ScrollView>(null);
   const [showAllPhrases, setShowAllPhrases] = useState(false);
+  const [editRequest, setEditRequest] = useState<PhraseEditRequest | null>(null);
+  const { schedule: runAfterAllPhrasesDismissed, flush: handleAllPhrasesDismissed } = useRunAfterDismiss();
   const { schedule: runAfterMenuDismissed, flush: handleMenuDismissed } = useRunAfterDismiss();
   const notifySheetDismissed = usePracticeStore((s) => s.notifySheetDismissed);
 
@@ -499,7 +503,7 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
   }, [presets, confirmSwitch, loadVideo]);
 
   const handleCloseVideo = useCloseVideo();
-  const isSheetOpen = showMenu || showAddVideo || showResultSheet || showSavePhrase;
+  const isSheetOpen = showMenu || showAddVideo || showResultSheet || showSavePhrase || editRequest !== null;
   useHardwareBackWhileFocused(loadedVideoId !== null && !isSheetOpen, handleCloseVideo);
   const handleClearLoop = useClearLoopWithConfirm();
 
@@ -601,6 +605,10 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
       onClose={() => setShowMenu(false)}
       activePhraseId={activePractice?.phrase.id ?? null}
       onSelectPhrase={handleStartPhrase}
+      onEditPhrase={(request) => {
+        runAfterMenuDismissed(() => setEditRequest(request));
+        setShowMenu(false);
+      }}
       metronomeBpm={metronomeBpm}
       metronomeEnabled={metronomeEnabled}
       metronomeBeatsPerBar={beatsPerBar}
@@ -630,6 +638,10 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
     />
   );
 
+  const editSheet = editRequest && (
+    <PhraseEditSheet request={editRequest} onClose={() => setEditRequest(null)} />
+  );
+
   if (!loadedVideoId) {
     return (
       <View style={styles.container}>
@@ -644,10 +656,12 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
               onStartPhrase={handleStartPhrase}
               onTryPreset={handleTryPreset}
               onOpenAddVideo={onOpenAddVideo}
+              onEditPhrase={setEditRequest}
             />
             <TodayPhraseRows
               onStartPhrase={handleStartPhrase}
               onOpenAllPhrases={() => setShowAllPhrases(true)}
+              onEditPhrase={setEditRequest}
             />
           </View>
         </ScrollView>
@@ -659,9 +673,15 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
             setShowAllPhrases(false);
             handleStartPhrase(phrase, startBpm);
           }}
+          onEditPhrase={(request) => {
+            runAfterAllPhrasesDismissed(() => setEditRequest(request));
+            setShowAllPhrases(false);
+          }}
+          onDismissed={handleAllPhrasesDismissed}
         />
 
         {menuSheet}
+        {editSheet}
       </View>
     );
   }
@@ -694,6 +714,7 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
             <VideoErrorCard
               code={playerError}
               onOpenAddVideo={onOpenAddVideo}
+              onEditPhrase={setEditRequest}
               onStartNextPhrase={
                 nextMenuEntry
                   ? () => handleStartPhrase(nextMenuEntry.phrase, nextMenuEntry.today.targetBeforeToday)
@@ -785,6 +806,7 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
       />
 
       {menuSheet}
+      {editSheet}
 
       <SavePhraseSheet
         visible={showSavePhrase}

@@ -56,6 +56,7 @@ jest.mock("@/features/practice/api/useDeletePracticePhrase", () => ({
 function renderMenuSheet() {
   return render(
     <PracticeMenuSheet
+      onEditPhrase={jest.fn()}
       visible
       onClose={jest.fn()}
       activePhraseId={null}
@@ -82,8 +83,8 @@ function renderMenuSheet() {
 }
 
 const placements = [
-  ["今日のフレーズ行", () => render(<TodayPhraseRows onStartPhrase={jest.fn()} onOpenAllPhrases={jest.fn()} />)],
-  ["全件シート", () => render(<AllPhrasesSheet visible onClose={jest.fn()} onStartPhrase={jest.fn()} />)],
+  ["今日のフレーズ行", () => render(<TodayPhraseRows onEditPhrase={jest.fn()} onStartPhrase={jest.fn()} onOpenAllPhrases={jest.fn()} />)],
+  ["全件シート", () => render(<AllPhrasesSheet onEditPhrase={jest.fn()} visible onClose={jest.fn()} onStartPhrase={jest.fn()} />)],
   ["メニュー集", renderMenuSheet],
 ] as const;
 
@@ -102,9 +103,10 @@ describe.each(placements)("%sの読み上げ用アクション", (_label, render
     return screen.getByRole("button", { name: /^一本目、/ });
   }
 
-  it("アーカイブと削除のアクションを持つ", () => {
+  it("編集・アーカイブ・削除のアクションを持つ", () => {
     renderRows();
     expect(row().props.accessibilityActions).toEqual([
+      { name: "edit", label: "編集" },
       { name: "archive", label: "アーカイブ" },
       { name: "delete", label: "削除" },
     ]);
@@ -145,6 +147,29 @@ describe.each(placements)("%sの読み上げ用アクション", (_label, render
   });
 });
 
+describe("卒業済みの行の「目標を上げる」", () => {
+  const graduatedRow = () => screen.getByRole("button", { name: /^卒業済み、卒業フレーズ/ });
+
+  it("読み上げ用アクションが「目標を上げる」になり、選ぶと引き上げとして編集を依頼する", () => {
+    const onEditPhrase = jest.fn();
+    render(<AllPhrasesSheet visible onClose={jest.fn()} onStartPhrase={jest.fn()} onEditPhrase={onEditPhrase} />);
+
+    expect(graduatedRow().props.accessibilityActions[0]).toEqual({ name: "edit", label: "目標を上げる" });
+    fireEvent(graduatedRow(), "accessibilityAction", { nativeEvent: { actionName: "edit" } });
+
+    expect(alertSpy).not.toHaveBeenCalled();
+    expect(onEditPhrase).toHaveBeenCalledWith({ phrase: mockPhrases[2], raisesTarget: true });
+  });
+
+  it("長押しメニューの先頭が「目標を上げる」になる", () => {
+    renderMenuSheet();
+    fireEvent(graduatedRow(), "longPress");
+
+    const buttons = alertSpy.mock.calls[0][2] as { text: string }[];
+    expect(buttons[0].text).toBe("目標を上げる");
+  });
+});
+
 describe("メニュー集の行の読み上げ", () => {
   it("BPMを含み、卒業済みの行には「卒業」が含まれる", () => {
     renderMenuSheet();
@@ -158,7 +183,7 @@ describe("メニュー集の行の読み上げ", () => {
 
 describe("今日の1本カードの整理", () => {
   function renderTodayPick() {
-    render(<TodayPickCard onStartPhrase={jest.fn()} onTryPreset={jest.fn()} onOpenAddVideo={jest.fn()} />);
+    render(<TodayPickCard onEditPhrase={jest.fn()} onStartPhrase={jest.fn()} onTryPreset={jest.fn()} onOpenAddVideo={jest.fn()} />);
   }
   function startButton() {
     return screen.getByRole("button", { name: "この1本から始める" });
@@ -183,9 +208,10 @@ describe("今日の1本カードの整理", () => {
     expect(alertSpy.mock.calls[0][0]).toBe("今日の1本");
   });
 
-  it("開始ボタンはアーカイブと削除の読み上げ用アクションを持ち、それぞれの確認が出る", () => {
+  it("開始ボタンは編集・アーカイブ・削除の読み上げ用アクションを持ち、それぞれの確認が出る", () => {
     renderTodayPick();
     expect(startButton().props.accessibilityActions).toEqual([
+      { name: "edit", label: "編集" },
       { name: "archive", label: "アーカイブ" },
       { name: "delete", label: "削除" },
     ]);

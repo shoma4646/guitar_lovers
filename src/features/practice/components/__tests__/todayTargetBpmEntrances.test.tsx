@@ -74,7 +74,7 @@ beforeEach(() => {
 describe("練習タブの入口から始めるときのメトロノームのBPM", () => {
   it("今日の1本の開始ボタンは、到達BPMではなく今日の目標BPMで始める", () => {
     const onStartPhrase = jest.fn();
-    render(<TodayPickCard onStartPhrase={onStartPhrase} onTryPreset={jest.fn()} onOpenAddVideo={jest.fn()} />);
+    render(<TodayPickCard onEditPhrase={jest.fn()} onStartPhrase={onStartPhrase} onTryPreset={jest.fn()} onOpenAddVideo={jest.fn()} />);
 
     fireEvent.press(screen.getByRole("button", { name: "この1本から始める" }));
 
@@ -84,7 +84,7 @@ describe("練習タブの入口から始めるときのメトロノームのBPM"
 
   it("今日のフレーズの行は、到達BPMではなく今日の目標BPMで始める", () => {
     const onStartPhrase = jest.fn();
-    render(<TodayPhraseRows onStartPhrase={onStartPhrase} onOpenAllPhrases={jest.fn()} />);
+    render(<TodayPhraseRows onEditPhrase={jest.fn()} onStartPhrase={onStartPhrase} onOpenAllPhrases={jest.fn()} />);
 
     fireEvent.press(phraseRow("サビのリフ"));
 
@@ -94,7 +94,7 @@ describe("練習タブの入口から始めるときのメトロノームのBPM"
 
   it("すべてのフレーズのシートの行は、到達BPMではなく今日の目標BPMで始める", () => {
     const onStartPhrase = jest.fn();
-    render(<AllPhrasesSheet visible onClose={jest.fn()} onStartPhrase={onStartPhrase} />);
+    render(<AllPhrasesSheet onEditPhrase={jest.fn()} visible onClose={jest.fn()} onStartPhrase={onStartPhrase} />);
 
     fireEvent.press(phraseRow("サビのリフ"));
 
@@ -106,6 +106,7 @@ describe("練習タブの入口から始めるときのメトロノームのBPM"
     const onSelectPhrase = jest.fn();
     render(
       <PracticeMenuSheet
+        onEditPhrase={jest.fn()}
         visible
         onClose={jest.fn()}
         activePhraseId={null}
@@ -148,7 +149,7 @@ describe("TodayPhraseRows（全フレーズ卒業済み）", () => {
       [],
     );
     const onOpenAllPhrases = jest.fn();
-    render(<TodayPhraseRows onStartPhrase={jest.fn()} onOpenAllPhrases={onOpenAllPhrases} />);
+    render(<TodayPhraseRows onEditPhrase={jest.fn()} onStartPhrase={jest.fn()} onOpenAllPhrases={onOpenAllPhrases} />);
 
     expect(screen.queryByRole("button", { name: /^イントロ、/ })).toBeNull();
     expect(screen.queryByRole("button", { name: /^サビのリフ、/ })).toBeNull();
@@ -172,7 +173,7 @@ describe("TodayPhraseRows（今日の1本のほかに上達中が無い）", () 
       [okYesterday("p1")],
     );
     const onOpenAllPhrases = jest.fn();
-    render(<TodayPhraseRows onStartPhrase={jest.fn()} onOpenAllPhrases={onOpenAllPhrases} />);
+    render(<TodayPhraseRows onEditPhrase={jest.fn()} onStartPhrase={jest.fn()} onOpenAllPhrases={onOpenAllPhrases} />);
 
     expect(screen.queryByRole("button", { name: /^(イントロ|サビのリフ|ソロ)、/ })).toBeNull();
     expect(screen.queryByText("今日のフレーズ")).toBeNull();
@@ -184,14 +185,14 @@ describe("TodayPhraseRows（今日の1本のほかに上達中が無い）", () 
 
   it("フレーズが1本だけなら何も出さない", () => {
     setPhrases([phrase("p1", "イントロ")], [okYesterday("p1")]);
-    render(<TodayPhraseRows onStartPhrase={jest.fn()} onOpenAllPhrases={jest.fn()} />);
+    render(<TodayPhraseRows onEditPhrase={jest.fn()} onStartPhrase={jest.fn()} onOpenAllPhrases={jest.fn()} />);
 
     expect(screen.queryByRole("button", { name: /すべてのフレーズ/ })).toBeNull();
     expect(screen.toJSON()).toBeNull();
   });
 
   it("上達中2本なら、従来どおり今日のフレーズの行と「すべてのフレーズ」を出す", () => {
-    render(<TodayPhraseRows onStartPhrase={jest.fn()} onOpenAllPhrases={jest.fn()} />);
+    render(<TodayPhraseRows onEditPhrase={jest.fn()} onStartPhrase={jest.fn()} onOpenAllPhrases={jest.fn()} />);
 
     expect(phraseRow("サビのリフ")).toBeTruthy();
     expect(screen.getByRole("button", { name: "すべてのフレーズ 2本" })).toBeTruthy();

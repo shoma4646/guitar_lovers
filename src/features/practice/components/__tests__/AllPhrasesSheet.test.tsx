@@ -17,7 +17,7 @@ jest.mock("@/features/practice/hooks/usePhraseLongPressActions", () => ({
 
 describe("AllPhrasesSheet の一覧の高さ", () => {
   it("一覧は固定の高さで止めず、シートの上限まで伸びて縮められる", () => {
-    render(<AllPhrasesSheet visible onClose={jest.fn()} onStartPhrase={jest.fn()} />);
+    render(<AllPhrasesSheet onEditPhrase={jest.fn()} visible onClose={jest.fn()} onStartPhrase={jest.fn()} />);
 
     const style = StyleSheet.flatten(screen.getByTestId("all-phrases-scroll").props.style);
     expect(style.maxHeight).toBeUndefined();

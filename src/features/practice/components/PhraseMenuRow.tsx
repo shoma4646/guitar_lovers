@@ -8,8 +8,9 @@ import {
   buildPhraseRowLabel,
   PHRASE_ROW_HINT,
   phraseRowAccessibilityActionProps,
-  type PhraseOrganizeAction,
 } from "@/features/practice/lib/phraseRowLabel";
+import { canRaiseTarget } from "@/features/practice/lib/phraseEdit";
+import type { OrganizePhraseOptions } from "@/features/practice/hooks/usePhraseLongPressActions";
 
 const LEADING_ICON_SIZE = 20;
 
@@ -24,8 +25,8 @@ type Props = {
   /** 名前の位置を揃えるため、アイコンが無い行でも左に枠を取るか */
   reserveLeadingSlot: boolean;
   onPress: () => void;
-  onLongPress: () => void;
-  onOrganize: (action: PhraseOrganizeAction) => void;
+  /** 長押し（actionなし）か、読み上げ用の整理操作（actionあり）で呼ぶ */
+  onOrganize: (options: OrganizePhraseOptions) => void;
 };
 
 /**
@@ -51,12 +52,12 @@ export function PhraseMenuRow({
   active = false,
   reserveLeadingSlot,
   onPress,
-  onLongPress,
   onOrganize,
 }: Props) {
   const { today } = entry;
   const completed = today.reached;
   const graduated = entry.priority === "graduated";
+  const raisesTarget = canRaiseTarget(entry.resolvedCurrentBpm, entry.phrase.targetBpm);
 
   const leading = completed ? (
     <Icon name="check_circle" size={LEADING_ICON_SIZE} color={colors.primary} />
@@ -71,7 +72,7 @@ export function PhraseMenuRow({
   return (
     <Pressable
       onPress={onPress}
-      onLongPress={onLongPress}
+      onLongPress={() => onOrganize({ raisesTarget })}
       className="active:opacity-80"
       style={{
         minHeight: 56,
@@ -87,7 +88,7 @@ export function PhraseMenuRow({
       accessibilityRole="button"
       accessibilityLabel={buildPhraseRowLabel(entry, currentBpm)}
       accessibilityHint={PHRASE_ROW_HINT}
-      {...phraseRowAccessibilityActionProps(onOrganize)}
+      {...phraseRowAccessibilityActionProps((action) => onOrganize({ action, raisesTarget }), raisesTarget)}
     >
       {leading}
       <Text

@@ -1,14 +1,16 @@
 import { act, renderHook } from "@testing-library/react-native";
-import { Alert, type AlertButton } from "react-native";
+import { Alert, Platform, type AlertButton } from "react-native";
 import { usePracticeStore } from "@/stores/practice";
 import type { PracticePhrase } from "@/shared/types/models";
 import { usePhraseLongPressActions } from "../usePhraseLongPressActions";
+import type { PhraseEditRequest } from "@/features/practice/lib/phraseEdit";
 import { todayGoalBpm } from "@/features/practice/testing/todayGoalBpm";
 
 type MutateOptions = { onSuccess?: () => void };
 
 const mockArchive = jest.fn<void, [string, MutateOptions?]>();
 const mockDelete = jest.fn<void, [string, MutateOptions?]>();
+const mockEdit = jest.fn<void, [PhraseEditRequest]>();
 
 jest.mock("@/features/practice/api/useArchivePracticePhrase", () => ({
   useArchivePracticePhrase: () => ({ mutate: mockArchive }),
@@ -41,6 +43,7 @@ let alertSpy: jest.SpyInstance;
 beforeEach(() => {
   mockArchive.mockReset();
   mockDelete.mockReset();
+  mockEdit.mockReset();
   alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
   usePracticeStore.setState({
     activePhrasePractice: {
@@ -70,8 +73,8 @@ function pressAlertButton(text: string) {
 }
 
 function openConfirm(phrase: PracticePhrase, action: "archive" | "delete") {
-  const { result } = renderHook(() => usePhraseLongPressActions());
-  act(() => result.current(phrase, action));
+  const { result } = renderHook(() => usePhraseLongPressActions(mockEdit));
+  act(() => result.current(phrase, { action }));
 }
 
 function runOnSuccess(mutate: jest.Mock<void, [string, MutateOptions?]>) {
@@ -119,7 +122,7 @@ describe("確認ダイアログのボタンと処理の対応", () => {
   });
 
   it("長押しメニューから「アーカイブ」→「アーカイブする」と進むとarchiveが呼ばれる", () => {
-    const { result } = renderHook(() => usePhraseLongPressActions());
+    const { result } = renderHook(() => usePhraseLongPressActions(mockEdit));
     act(() => result.current(otherPhrase));
     pressAlertButton("アーカイブ");
     pressAlertButton("アーカイブする");
@@ -130,7 +133,7 @@ describe("確認ダイアログのボタンと処理の対応", () => {
   });
 
   it("長押しメニューから「削除」→「削除する」と進むとdeleteが呼ばれる", () => {
-    const { result } = renderHook(() => usePhraseLongPressActions());
+    const { result } = renderHook(() => usePhraseLongPressActions(mockEdit));
     act(() => result.current(otherPhrase));
     pressAlertButton("削除");
     pressAlertButton("削除する");
@@ -140,8 +143,29 @@ describe("確認ダイアログのボタンと処理の対応", () => {
     expect(mockArchive).not.toHaveBeenCalled();
   });
 
+  it("長押しメニューの先頭の「編集」を押すと、対象フレーズの編集だけを依頼する", () => {
+    const { result } = renderHook(() => usePhraseLongPressActions(mockEdit));
+    act(() => result.current(otherPhrase));
+    expect(lastAlertButtons().map((b) => b.text)).toEqual(["編集", "アーカイブ", "削除", "キャンセル"]);
+    pressAlertButton("編集");
+
+    expect(mockEdit).toHaveBeenCalledWith({ phrase: otherPhrase, raisesTarget: false });
+    expect(mockArchive).not.toHaveBeenCalled();
+    expect(mockDelete).not.toHaveBeenCalled();
+  });
+
+  it("ボタンが3つまでのAndroidでは編集・アーカイブ・削除を出し、枠外タップで閉じられる", () => {
+    const os = jest.replaceProperty(Platform, "OS", "android");
+    const { result } = renderHook(() => usePhraseLongPressActions(mockEdit));
+    act(() => result.current(otherPhrase));
+
+    expect(lastAlertButtons().map((b) => b.text)).toEqual(["編集", "アーカイブ", "削除"]);
+    expect(alertSpy.mock.calls[0][3]).toEqual({ cancelable: true });
+    os.restore();
+  });
+
   it("長押しメニューで「キャンセル」を押すと何も呼ばれない", () => {
-    const { result } = renderHook(() => usePhraseLongPressActions());
+    const { result } = renderHook(() => usePhraseLongPressActions(mockEdit));
     act(() => result.current(otherPhrase));
     pressAlertButton("キャンセル");
 
