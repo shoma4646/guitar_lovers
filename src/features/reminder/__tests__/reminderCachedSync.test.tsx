@@ -17,6 +17,7 @@ import {
 import { useArchivePracticePhrase } from "@/features/practice/api/useArchivePracticePhrase";
 import { useDeletePracticePhrase } from "@/features/practice/api/useDeletePracticePhrase";
 import { useRecordPhraseResult } from "@/features/practice/api/useRecordPhraseResult";
+import { useUndoPhraseResult } from "@/features/practice/api/useUndoPhraseResult";
 import { useSavePracticePhrase } from "@/features/practice/api/useSavePracticePhrase";
 import { useUpdatePracticePhrase } from "@/features/practice/api/useUpdatePracticePhrase";
 import { useDeletePracticeSession } from "@/features/progress/api/useDeletePracticeSession";
@@ -120,6 +121,7 @@ function renderMutations(queryClient: QueryClient, { withBridge = false } = {}) 
       archive: useArchivePracticePhrase(),
       remove: useDeletePracticePhrase(),
       record: useRecordPhraseResult(),
+      undo: useUndoPhraseResult(),
       saveSession: useSavePracticeSession(),
       removeSession: useDeletePracticeSession(),
       updateSettings: useUpdateReminderSettings(),
@@ -230,6 +232,31 @@ describe("リマインド時刻の変更での予約の作り直し", () => {
 
     expect(currentReservation()?.date).toEqual(new Date(2026, 8, 17, 21, 0));
     expect(currentReservation()).toEqual(await expectedFromStorage());
+  });
+
+  it("今日の誤った卒業の記録を取り消すと、記録する前と同じ予約に戻る", async () => {
+    await savePracticePhrase({ ...makePhrase("p2"), initialBpm: 90, createdAt: "2026-09-02T00:00:00.000Z" });
+    const { result } = renderMutations(queryClient, { withBridge: true });
+    await flush();
+    const attempt = { id: "wrong", phraseId: "p2", date: NOW.toISOString(), bpm: 125, result: "ok" as const };
+    await act(async () => {
+      await queryClient.invalidateQueries();
+      await result.current.retry.mutateAsync();
+    });
+    await flush();
+    const beforeRecord = currentReservation();
+    await act(async () => {
+      await result.current.record.mutateAsync(attempt);
+    });
+    await flush();
+    expect(currentReservation()).not.toEqual(beforeRecord);
+
+    await act(async () => {
+      await result.current.undo.mutateAsync(attempt);
+    });
+    await flush();
+
+    expect(currentReservation()).toEqual(beforeRecord);
   });
 
   it("チューナーのプリセットを変えても、予約を取り消さない", async () => {

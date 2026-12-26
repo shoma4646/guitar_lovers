@@ -76,6 +76,7 @@ import { TodayPickCard } from "./TodayPickCard";
 import { TodayPhraseRows } from "./TodayPhraseRows";
 import { AllPhrasesSheet } from "./AllPhrasesSheet";
 import { PhraseResultSheet } from "./PhraseResultSheet";
+import { RecordedResultToast, type RecordedResult } from "./RecordedResultToast";
 import { PracticeSessionBar } from "./PracticeSessionBar";
 import { PracticeMenuSheet } from "./PracticeMenuSheet";
 import { PracticeTimerText } from "./PracticeTimerText";
@@ -90,6 +91,13 @@ const NOTICE_VISIBLE_MS = 4000;
 function nextPhraseNotice(phraseName: string, startBpm: number): string {
   return `${FINISH_NOTICE}。次は「${phraseName}」、${startBpm} BPM`;
 }
+
+/** 記録の知らせと、出したときの練習状態。練習状態が変わったら取り消しの受け付けを終える */
+type ShownRecordedResult = {
+  recorded: RecordedResult;
+  videoId: string | null;
+  activePhraseId: string | null;
+};
 
 type Props = {
   /** ヘッダーメニューの「別の動画を開く」から呼ぶ。AddVideoSheetの開閉はPracticeScreen側で持つ */
@@ -371,14 +379,41 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
     return () => clearTimeout(timer);
   }, [shownNotice]);
 
+  const showNotice = useCallback((notice: string) => {
+    setShownNotice(notice);
+    AccessibilityInfo.announceForAccessibility(notice);
+  }, []);
+
+  const [shownResult, setShownResult] = useState<ShownRecordedResult | null>(null);
+  const clearShownResult = useCallback(() => setShownResult(null), []);
+  const activePhraseId = activePractice?.phrase.id ?? null;
+  const isResultUndoable =
+    shownResult !== null &&
+    shownResult.videoId === loadedVideoId &&
+    shownResult.activePhraseId === activePhraseId;
+  useEffect(() => {
+    if (isResultUndoable) return;
+    setShownResult((current) => (current === shownResult ? null : current));
+  }, [isResultUndoable, shownResult]);
+  const handleResultUndone = useCallback(
+    (undone: RecordedResult) => {
+      setShownResult((current) => (current?.recorded === undone ? null : current));
+      showNotice(
+        undone.unrestorableBpm === undefined
+          ? `「${undone.phraseName}」の記録を取り消しました`
+          : `「${undone.phraseName}」の記録を取り消しました。到達BPMは${undone.unrestorableBpm}のままです`,
+      );
+    },
+    [showNotice],
+  );
+
   const restoredNoticePending = usePracticeStore((s) => s.restoredNoticePending);
   const markRestoredNoticeShown = usePracticeStore((s) => s.markRestoredNoticeShown);
   useEffect(() => {
     if (!restoredNoticePending) return;
-    setShownNotice(RESTORED_NOTICE);
-    AccessibilityInfo.announceForAccessibility(RESTORED_NOTICE);
+    showNotice(RESTORED_NOTICE);
     markRestoredNoticeShown();
-  }, [restoredNoticePending, markRestoredNoticeShown]);
+  }, [restoredNoticePending, markRestoredNoticeShown, showNotice]);
 
   const handleFinishPractice = useCallback(() => {
     beginResultEntry(randomUUID());
@@ -456,24 +491,33 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
           setActivePractice(null);
         }
 
-        if (action === "finish") {
-          if (isStillRecordedPractice) {
+        const showRecorded = (message: string) => {
+          setShownNotice(null);
+          const { loadedVideoId: videoId, activePhrasePractice } = usePracticeStore.getState();
+          setShownResult({
+            recorded: {
+              attempt,
+              phraseName: phrase.name,
+              message,
+              unrestorableBpm:
+                phrase.initialBpm === undefined && result === "ok" && attempt.bpm > phrase.currentBpm
+                  ? attempt.bpm
+                  : undefined,
+            },
+            videoId,
+            activePhraseId: activePhrasePractice?.phrase.id ?? null,
+          });
+        };
+        if (action === "finish" || !plan.next) {
+          if (action === "finish" && isStillRecordedPractice) {
             clearVideo();
           }
-          const notice = plan.next
-            ? FINISH_NOTICE
-            : `${FINISH_NOTICE}。${NO_NEXT_PHRASE_MESSAGE}`;
-          setShownNotice(notice);
-          AccessibilityInfo.announceForAccessibility(notice);
-        } else if (!plan.next) {
-          Alert.alert(FINISH_NOTICE, NO_NEXT_PHRASE_MESSAGE);
+          showRecorded(plan.next ? FINISH_NOTICE : `${FINISH_NOTICE}。${NO_NEXT_PHRASE_MESSAGE}`);
         } else {
           // 直前に保存が成功しており未保存の記録は無いため、確認ダイアログを経由せず開始する
           startPhraseDirectly(plan.next.phrase, plan.next.startBpm);
           setMetronomeEnabled(metronomeEnabledBeforeFinishRef.current);
-          const notice = nextPhraseNotice(plan.next.phrase.name, usePracticeStore.getState().metronomeBpm);
-          setShownNotice(notice);
-          AccessibilityInfo.announceForAccessibility(notice);
+          showRecorded(nextPhraseNotice(plan.next.phrase.name, usePracticeStore.getState().metronomeBpm));
           void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         }
       } finally {
@@ -594,9 +638,18 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
   const headerSubtitle = activePractice ? `今日の1本・残り${remainingCount}本` : null;
 
   const noticeBanner = shownNotice !== null && (
-    <View testID="practice-finish-notice" style={styles.notice}>
+    <View testID="practice-notice" style={styles.notice}>
       <Text style={styles.noticeText}>{shownNotice}</Text>
     </View>
+  );
+
+  const recordedToast = shownResult && isResultUndoable && (
+    <RecordedResultToast
+      key={shownResult.recorded.attempt.id}
+      recorded={shownResult.recorded}
+      onExpire={clearShownResult}
+      onUndone={handleResultUndone}
+    />
   );
 
   const menuSheet = (
@@ -653,7 +706,7 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
           showsVerticalScrollIndicator={false}
         >
           <View style={{ gap: 12 }}>
-            {noticeBanner}
+            {recordedToast || noticeBanner}
             <TodayPickCard
               onStartPhrase={handleStartPhrase}
               onTryPreset={handleTryPreset}
@@ -690,7 +743,9 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
 
   return (
     <View style={{ flex: 1, justifyContent: "space-between" }} onTouchStart={markActivity}>
-      <ScrollWhenOverflow enabled={!fitsOneScreen}>
+      {/* 重ねると下の操作を押したつもりで記録を消してしまうため、スクロールの外に場所を取って置く */}
+      {(recordedToast || noticeBanner) && <View style={styles.noticeArea}>{recordedToast || noticeBanner}</View>}
+      <ScrollWhenOverflow enabled={!fitsOneScreen || isResultUndoable || shownNotice !== null}>
         <View style={{ gap: 10 }}>
           <View testID="practice-video-header" style={styles.header}>
             <IconButton name="arrow_back" accessibilityLabel="今日の練習へ戻る" onPress={handleCloseVideo} />
@@ -709,8 +764,6 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
             <IconButton name="tune" accessibilityLabel="チューナーを開く" onPress={() => router.push("/(tabs)/tuner")} />
             <IconButton name="settings" accessibilityLabel="設定を開く" onPress={() => router.push("/settings")} />
           </View>
-
-          {noticeBanner}
 
           {playerError !== null ? (
             <VideoErrorCard
@@ -867,6 +920,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 12,
     backgroundColor: colors.primaryContainer,
+  },
+  noticeArea: {
+    paddingBottom: 8,
   },
   noticeText: {
     fontSize: 14,

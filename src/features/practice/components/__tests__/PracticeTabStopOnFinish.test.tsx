@@ -36,6 +36,9 @@ jest.mock("@/features/practice/api/useSavePracticePhrase", () => ({
 jest.mock("@/features/practice/api/useRecordPhraseResult", () => ({
   useRecordPhraseResult: () => ({ mutateAsync: jest.fn(async () => {}) }),
 }));
+jest.mock("@/features/practice/api/useUndoPhraseResult", () => ({
+  useUndoPhraseResult: () => ({ mutateAsync: jest.fn(async () => null) }),
+}));
 jest.mock("@/features/practice/api/usePhraseAttempts", () => ({
   usePhraseAttempts: () => ({ data: [] }),
 }));
