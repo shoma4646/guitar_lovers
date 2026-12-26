@@ -39,12 +39,30 @@ export function defaultPhraseDraft(metronomeBpm: number): PhraseDraft {
   return { name: "", currentBpm: String(currentBpm), targetBpm: String(targetBpm) };
 }
 
+type ParseFieldResult<T> = { ok: true; value: T } | { ok: false; error: string };
+
+/** フレーズ名の入力を検証し、前後の空白を除いた名前を返す */
+export function parsePhraseName(text: string): ParseFieldResult<string> {
+  const name = text.trim();
+  return name ? { ok: true, value: name } : { ok: false, error: "フレーズの名前を入力してください" };
+}
+
+/** 目標BPMの入力が許容範囲の整数かを検証する。到達BPMとの大小は見ない */
+export function parseTargetBpm(text: string): ParseFieldResult<number> {
+  const target = parseIntegerInput(text);
+  if (!target.ok && target.reason !== "empty") {
+    return { ok: false, error: BPM_INPUT_ERRORS[target.reason] };
+  }
+  if (!target.ok || !isValidBpm(target.value)) {
+    return { ok: false, error: `目標BPMは${BPM_MIN}〜${BPM_MAX}の範囲で入力してください` };
+  }
+  return { ok: true, value: target.value };
+}
+
 /** 入力値を検証し、保存できる値か、誤りのある欄と利用者向けのエラーメッセージを返す */
 export function parsePhraseDraft(draft: PhraseDraft): ParsePhraseDraftResult {
-  const name = draft.name.trim();
-  if (!name) {
-    return { ok: false, field: "name", error: "フレーズの名前を入力してください" };
-  }
+  const name = parsePhraseName(draft.name);
+  if (!name.ok) return { ok: false, field: "name", error: name.error };
   const current = parseIntegerInput(draft.currentBpm);
   if (!current.ok && current.reason !== "empty") {
     return { ok: false, field: "currentBpm", error: BPM_INPUT_ERRORS[current.reason] };
@@ -56,17 +74,12 @@ export function parsePhraseDraft(draft: PhraseDraft): ParsePhraseDraftResult {
       error: `現在のBPMは${BPM_MIN}〜${PHRASE_CURRENT_BPM_MAX}の範囲で入力してください`,
     };
   }
-  const target = parseIntegerInput(draft.targetBpm);
-  if (!target.ok && target.reason !== "empty") {
-    return { ok: false, field: "targetBpm", error: BPM_INPUT_ERRORS[target.reason] };
-  }
-  if (!target.ok || !isValidBpm(target.value)) {
-    return { ok: false, field: "targetBpm", error: `目標BPMは${BPM_MIN}〜${BPM_MAX}の範囲で入力してください` };
-  }
+  const target = parseTargetBpm(draft.targetBpm);
+  if (!target.ok) return { ok: false, field: "targetBpm", error: target.error };
   const currentBpm = current.value;
   const targetBpm = target.value;
   if (targetBpm <= currentBpm) {
     return { ok: false, field: "targetBpm", error: "目標BPMは現在のBPMより大きい値にしてください" };
   }
-  return { ok: true, value: { name, currentBpm, targetBpm } };
+  return { ok: true, value: { name: name.value, currentBpm, targetBpm } };
 }

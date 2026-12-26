@@ -5,7 +5,7 @@
  * 前回BPM → 今日の目標BPMと進捗バー、開始ボタンをまとめる。
  * フレーズが0本のときは、動画の追加からフレーズ保存までの流れを案内する「はじめに」カードになる。
  * 全フレーズが卒業済みのときは、次のフレーズを足すための動画追加ボタンを出す。
- * 長押しと読み上げ用の操作で、他のフレーズ行と同じ整理（アーカイブ・削除）ができる。
+ * 長押しと読み上げ用の操作で、他のフレーズ行と同じ整理（編集・アーカイブ・削除）ができる。
  */
 
 import { useMemo } from "react";
@@ -30,6 +30,7 @@ import {
 } from "@/features/practice/lib/phraseRowLabel";
 import { usePhraseLongPressActions } from "@/features/practice/hooks/usePhraseLongPressActions";
 import { useTodayMenu } from "@/features/practice/hooks/useTodayMenu";
+import type { PhraseEditRequest } from "@/features/practice/lib/phraseEdit";
 import type { PracticePhrase, TodayGoalBpm } from "@/shared/types/models";
 
 const FIRST_STEPS = ["YouTubeのURLを貼る", "A・Bで区間を囲んで保存", "翌日からワンタップで練習"];
@@ -46,14 +47,16 @@ type Props = {
   onTryPreset: () => void;
   /** 空状態・全卒業時の主ボタンから動画追加シートを開くためのコールバック */
   onOpenAddVideo: () => void;
+  /** 整理メニューで編集を選んだときに呼ぶ */
+  onEditPhrase: (request: PhraseEditRequest) => void;
 };
 
-export function TodayPickCard({ onStartPhrase, onTryPreset, onOpenAddVideo }: Props) {
+export function TodayPickCard({ onStartPhrase, onTryPreset, onOpenAddVideo, onEditPhrase }: Props) {
   const phrasesQuery = usePracticePhrases();
   const attemptsQuery = usePhraseAttempts();
   const { data: phrases } = phrasesQuery;
   const { data: attempts } = attemptsQuery;
-  const organizePhrase = usePhraseLongPressActions();
+  const organizePhrase = usePhraseLongPressActions(onEditPhrase);
   const menuItems = useTodayMenu();
   const todayPick = pickTodayPick(menuItems);
   const progress = useMemo(

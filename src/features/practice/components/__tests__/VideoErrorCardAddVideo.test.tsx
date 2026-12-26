@@ -30,7 +30,7 @@ function ErrorCardWithAddVideoSheet({ code }: { code: number }) {
   const [addVideoVisible, setAddVideoVisible] = useState(false);
   return (
     <>
-      <VideoErrorCard code={code} onOpenAddVideo={() => setAddVideoVisible(true)} />
+      <VideoErrorCard onEditPhrase={jest.fn()} code={code} onOpenAddVideo={() => setAddVideoVisible(true)} />
       <AddVideoSheet visible={addVideoVisible} onClose={() => setAddVideoVisible(false)} />
     </>
   );

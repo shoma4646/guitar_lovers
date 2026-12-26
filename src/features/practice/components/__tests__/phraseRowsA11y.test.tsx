@@ -53,14 +53,14 @@ jest.mock("@/features/practice/hooks/usePhraseLongPressActions", () => ({
 
 describe("今日のフレーズ行の読み上げ", () => {
   it("未完了の行のラベルに前回BPMと今日の目標BPMの数値が含まれる", () => {
-    render(<TodayPhraseRows onStartPhrase={jest.fn()} onOpenAllPhrases={jest.fn()} />);
+    render(<TodayPhraseRows onEditPhrase={jest.fn()} onStartPhrase={jest.fn()} onOpenAllPhrases={jest.fn()} />);
     const row = screen.getByRole("button", { name: /^三本目、/ });
     expect(row.props.accessibilityLabel).toMatch(/^三本目、前回\d+、今日の目標\d+BPM$/);
     expect(row.props.accessibilityHint).toContain("練習を開始");
   });
 
   it("今日完了の行のラベルに「今日完了」が含まれる", () => {
-    render(<TodayPhraseRows onStartPhrase={jest.fn()} onOpenAllPhrases={jest.fn()} />);
+    render(<TodayPhraseRows onEditPhrase={jest.fn()} onStartPhrase={jest.fn()} onOpenAllPhrases={jest.fn()} />);
     const row = screen.getByRole("button", { name: /^二本目、/ });
     expect(row.props.accessibilityLabel).toContain("今日完了200BPM");
   });
@@ -68,7 +68,7 @@ describe("今日のフレーズ行の読み上げ", () => {
 
 describe("全件シートの読み上げ", () => {
   it("卒業済みの行のラベルに「卒業」が含まれ、未卒業の行には含まれない", () => {
-    render(<AllPhrasesSheet visible onClose={jest.fn()} onStartPhrase={jest.fn()} />);
+    render(<AllPhrasesSheet onEditPhrase={jest.fn()} visible onClose={jest.fn()} onStartPhrase={jest.fn()} />);
     expect(screen.getByRole("button", { name: /卒業済み、卒業フレーズ/ })).toBeTruthy();
     expect(screen.getByRole("button", { name: /^三本目、前回\d+、今日の目標\d+BPM/ })).toBeTruthy();
   });
@@ -76,7 +76,7 @@ describe("全件シートの読み上げ", () => {
 
 describe("全フレーズシートのスクロール", () => {
   it("一覧は自前のスクロール1つの中に描き、シートのスクロールと二重にしない", () => {
-    render(<AllPhrasesSheet visible onClose={jest.fn()} onStartPhrase={jest.fn()} />);
+    render(<AllPhrasesSheet onEditPhrase={jest.fn()} visible onClose={jest.fn()} onStartPhrase={jest.fn()} />);
 
     expect(isInsideVerticalScroll(screen.getByRole("button", { name: /^三本目、/ }))).toBe(true);
     expect(countNestedVerticalScrolls()).toBe(0);
