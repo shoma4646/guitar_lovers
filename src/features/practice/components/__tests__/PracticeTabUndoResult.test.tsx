@@ -2,7 +2,7 @@ import mockAsyncStorage from "@react-native-async-storage/async-storage/jest/asy
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
-import { Alert } from "react-native";
+import { AccessibilityInfo, Alert } from "react-native";
 import { createAppQueryClient } from "@/shared/lib/createAppQueryClient";
 import {
   getPhraseAttempts,
@@ -118,7 +118,7 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-const SECOND: PracticePhrase = { ...PHRASE, id: "p2", name: "Aメロ" };
+const SECOND: PracticePhrase = { ...PHRASE, id: "p2", name: "Aメロ", initialBpm: 80 };
 const EARLIER_OK = {
   id: "earlier",
   phraseId: "p1",
@@ -206,12 +206,41 @@ describe("PracticeTab の記録直後の取り消し", () => {
     expect(await attemptIds()).toHaveLength(3);
   });
 
+  it("練習を始めて画面が切り替わっても、前の記録の知らせを読み直さない", async () => {
+    await openWithPhrase();
+    await record("finish");
+    const announceSpy = jest.spyOn(AccessibilityInfo, "announceForAccessibility").mockImplementation(() => {});
+    announceSpy.mockClear();
+
+    act(() => usePracticeStore.getState().startPhrasePractice(SECOND, todayGoalBpm(105)));
+
+    expect(announceSpy).not.toHaveBeenCalled();
+  });
+
+  it("保存時のBPMが無い古いフレーズでは、到達BPMが戻らないことを伝える", async () => {
+    await savePracticePhrase(PHRASE);
+    act(() => usePracticeStore.getState().startPhrasePractice(PHRASE, todayGoalBpm(85)));
+    render(
+      <QueryClientProvider client={queryClient}>
+        <PracticeTab onOpenAddVideo={jest.fn()} />
+      </QueryClientProvider>,
+    );
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+    await record("finish");
+
+    fireEvent.press(screen.getByRole("button", { name: "元に戻す" }));
+
+    await screen.findByText("「イントロ」の記録を取り消しました。到達BPMは125のままです");
+    expect(await attemptIds()).toEqual([]);
+  });
+
   it("動画画面では、知らせをスクロールする範囲の外に出す", async () => {
     await openWithPhrase();
     await record("next");
 
     expect(within(screen.getByTestId("practice-overflow-scroll")).queryByTestId("undo-toast")).toBeNull();
     expect(screen.getByTestId("undo-toast")).toBeTruthy();
+    expect(screen.getByTestId("practice-overflow-scroll").props.scrollEnabled).toBe(true);
   });
 
   it("取り消しの保存に失敗したら記録を残し、もう一度押せる", async () => {

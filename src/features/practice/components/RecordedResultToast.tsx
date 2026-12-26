@@ -15,6 +15,8 @@ export type RecordedResult = {
   attempt: Pick<PhraseAttempt, "id" | "phraseId">;
   phraseName: string;
   message: string;
+  /** 保存時のBPMを持たない古いフレーズで、取り消しても下がらない到達BPM。戻せるときはundefined */
+  unrestorableBpm: number | undefined;
 };
 
 type Props = {
