@@ -854,6 +854,14 @@ export function recordPhraseResult(attempt: PhraseAttempt): Promise<void> {
   });
 }
 
+/** 到達BPMを今の値へ上げた記録か。同じBPMで弾けただけの記録とは、更新日時が記録の日時と一致するかで見分ける */
+function didRaiseReachedBpm(attempt: PhraseAttempt, phrase: PracticePhrase): boolean {
+  if (attempt.result !== "ok") return false;
+  // 到達BPMを書く前に保存が止まった記録は、保存済みの到達BPMより速いまま残る
+  if (attempt.bpm > phrase.currentBpm) return true;
+  return attempt.bpm === phrase.currentBpm && attempt.date === phrase.updatedAt;
+}
+
 /**
  * 記録したフレーズ練習の結果を1件取り消し、フレーズの到達BPMを残りの記録に合わせて戻す
  * フレーズを先に書くため、途中で失敗しても記録が残っている間は読み出し側で取り消し前の値に補われ、再実行で完了できる
@@ -870,8 +878,8 @@ export function undoPhraseResult(
 
     const phrases = await loadPracticePhrases();
     const phrase = phrases.find((p) => p.id === undone.phraseId);
-    // 過去の記録が欠けていると求め直した値は下がるため、到達BPMに影響しない記録の取り消しでは触らない
-    if (phrase && undone.result === "ok" && undone.bpm >= phrase.currentBpm) {
+    // 過去の記録が欠けていると求め直した値は下がるため、到達BPMを上げていない記録の取り消しでは触らない
+    if (phrase && didRaiseReachedBpm(undone, phrase)) {
       const rebuilt = rebuildReachedState(
         phrase,
         remaining.filter((a) => a.phraseId === phrase.id)

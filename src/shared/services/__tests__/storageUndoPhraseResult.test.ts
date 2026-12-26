@@ -9,6 +9,7 @@ import {
   recordPhraseResult,
   savePracticePhrase,
   undoPhraseResult,
+  updatePracticePhrase,
 } from "../storage";
 
 jest.mock("@react-native-async-storage/async-storage", () => mockAsyncStorage);
@@ -86,6 +87,7 @@ describe("undoPhraseResult", () => {
     { label: "弾けなかった", wrong: { ...WRONG, result: "ng" as const } },
     { label: "あやしい", wrong: { ...WRONG, result: "partial" as const } },
     { label: "到達BPMより遅い弾けた", wrong: { ...WRONG, bpm: 110 } },
+    { label: "到達BPMと同じ弾けた", wrong: { ...WRONG, bpm: 120 } },
   ])("過去の記録が壊れて欠けていても、「$label」の取り消しでは到達BPMと卒業を変えない", async ({ wrong }) => {
     const reached = { ...PHRASE, id: "reached", currentBpm: 120 };
     await savePracticePhrase(reached);
@@ -97,6 +99,19 @@ describe("undoPhraseResult", () => {
 
     expect((await getPracticePhrases()).find((p) => p.id === "reached")).toEqual(reached);
     expect(await getPhraseAttempts()).toEqual([]);
+  });
+
+  it("記録した後に名前と目標BPMを編集していても、編集を残して到達BPMを戻す", async () => {
+    await recordPhraseResult(WRONG);
+    await updatePracticePhrase("p", { name: "サビ", targetBpm: 140 });
+
+    await undoPhraseResult(WRONG);
+
+    expect((await getPracticePhrases()).find((p) => p.id === "p")).toEqual({
+      ...PHRASE,
+      name: "サビ",
+      targetBpm: 140,
+    });
   });
 
   it("フレーズが削除済みなら、ほかのフレーズと記録を変えない", async () => {
