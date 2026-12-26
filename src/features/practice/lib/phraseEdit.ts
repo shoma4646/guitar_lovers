@@ -31,16 +31,18 @@ export function canRaiseTarget(reachedBpm: number, targetBpm: number): boolean {
   return isGraduated(reachedBpm, targetBpm) && reachedBpm < BPM_MAX;
 }
 
-/**
- * 編集シートの初期値を作る
- * 目標を上げるときは今の目標+10。到達BPMが目標を超えていれば、そのまま保存しても未卒業に戻るよう到達BPM+10にする
- */
+/** 引き上げ先の目標BPM。今の目標+10で、到達BPMが目標を超えていれば未卒業に戻るよう到達BPM+10にする */
+export function raisedTargetBpm(targetBpm: number, reachedBpm: number): number {
+  return clampBpm(Math.max(targetBpm, reachedBpm) + RAISE_TARGET_STEP);
+}
+
+/** 編集シートの初期値を作る */
 export function initialPhraseEditDraft(
   { phrase, raisesTarget }: PhraseEditRequest,
   reachedBpm: number,
 ): PhraseEditDraft {
   const targetBpm = raisesTarget
-    ? clampBpm(Math.max(phrase.targetBpm, reachedBpm) + RAISE_TARGET_STEP)
+    ? raisedTargetBpm(phrase.targetBpm, reachedBpm)
     : phrase.targetBpm;
   return { name: phrase.name, targetBpm: String(targetBpm) };
 }

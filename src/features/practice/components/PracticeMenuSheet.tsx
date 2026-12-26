@@ -191,7 +191,8 @@ export function PracticeMenuSheet({
                     onSelectPhrase(entry.phrase, entry.today.targetBeforeToday);
                     onClose();
                   }}
-                  onOrganize={(options) => handleLongPress(entry.phrase, options)}
+                  onLongPress={() => handleLongPress(entry.phrase)}
+                  onOrganize={(action) => handleLongPress(entry.phrase, action)}
                 />
               ))
             )}

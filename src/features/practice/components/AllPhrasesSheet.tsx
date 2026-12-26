@@ -76,7 +76,8 @@ export function AllPhrasesSheet({ visible, onClose, onStartPhrase, onEditPhrase,
                 isFirst={index === 0}
                 reserveLeadingSlot={hasLeadingIcon}
                 onPress={() => onStartPhrase(entry.phrase, entry.today.targetBeforeToday)}
-                onOrganize={(options) => handleLongPress(entry.phrase, options)}
+                onLongPress={() => handleLongPress(entry.phrase)}
+                onOrganize={(action) => handleLongPress(entry.phrase, action)}
               />
             ))
           )}

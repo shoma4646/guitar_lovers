@@ -10,26 +10,19 @@ import { usePracticeStore } from "@/stores/practice";
 import { useArchivePracticePhrase } from "@/features/practice/api/useArchivePracticePhrase";
 import { useDeletePracticePhrase } from "@/features/practice/api/useDeletePracticePhrase";
 import type { PhraseEditRequest } from "@/features/practice/lib/phraseEdit";
-import { phraseEditLabel, type PhraseOrganizeAction } from "@/features/practice/lib/phraseRowLabel";
+import type { PhraseOrganizeAction } from "@/features/practice/lib/phraseRowLabel";
 import type { PracticePhrase } from "@/shared/types/models";
 
 const ORGANIZE_MESSAGE = "このフレーズをどうしますか？";
 
-/** フレーズの整理の始め方 */
-export type OrganizePhraseOptions = {
-  /** 省くと長押しのメニューを出し、渡すとメニューを飛ばしてその操作へ進む */
-  action?: PhraseOrganizeAction;
-  /** 編集を「目標を上げる」として出すか（卒業済みで、まだ上げられるフレーズ） */
-  raisesTarget?: boolean;
-};
-
 /**
  * フレーズの整理を始めるハンドラを返す
+ * actionを省くと長押しのメニューを出し、渡すとメニューを飛ばしてその操作へ進む
  * @param onEdit - 編集を選んだときに呼ぶ。編集シートを開くのは呼び出し側が行う
  */
 export function usePhraseLongPressActions(
   onEdit: (request: PhraseEditRequest) => void,
-): (phrase: PracticePhrase, options?: OrganizePhraseOptions) => void {
+): (phrase: PracticePhrase, action?: PhraseOrganizeAction) => void {
   const { mutate: archivePhrase } = useArchivePracticePhrase();
   const { mutate: deletePhrase } = useDeletePracticePhrase();
   const activePhraseId = usePracticeStore(
@@ -77,13 +70,13 @@ export function usePhraseLongPressActions(
   );
 
   return useCallback(
-    (phrase: PracticePhrase, { action, raisesTarget = false }: OrganizePhraseOptions = {}) => {
-      const edit = () => onEdit({ phrase, raisesTarget });
+    (phrase: PracticePhrase, action?: PhraseOrganizeAction) => {
+      const edit = () => onEdit({ phrase, raisesTarget: false });
       if (action === "edit") return edit();
       if (action === "archive") return confirmArchive(phrase);
       if (action === "delete") return confirmDelete(phrase);
       const choices: AlertButton[] = [
-        { text: phraseEditLabel(raisesTarget), onPress: edit },
+        { text: "編集", onPress: edit },
         { text: "アーカイブ", onPress: () => confirmArchive(phrase) },
         { text: "削除", style: "destructive", onPress: () => confirmDelete(phrase) },
       ];

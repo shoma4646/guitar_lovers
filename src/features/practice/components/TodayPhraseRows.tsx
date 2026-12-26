@@ -122,7 +122,8 @@ export function TodayPhraseRows({ onStartPhrase, onOpenAllPhrases, onEditPhrase 
             isFirst={index === 0}
             reserveLeadingSlot={hasVisibleLeadingIcon}
             onPress={() => onStartPhrase(entry.phrase, status.targetBeforeToday)}
-            onOrganize={(options) => handleLongPress(entry.phrase, options)}
+            onLongPress={() => handleLongPress(entry.phrase)}
+            onOrganize={(action) => handleLongPress(entry.phrase, action)}
           />
         ))}
       </View>

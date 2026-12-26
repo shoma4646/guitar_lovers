@@ -3,6 +3,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import { Modal } from "react-native";
+import { todayGoalBpm } from "@/features/practice/testing/todayGoalBpm";
 import { savePracticePhrase } from "@/shared/services/storage";
 import { createTestQueryClient } from "@/shared/testing/createTestQueryClient";
 import type { PracticePhrase } from "@/shared/types/models";
@@ -20,6 +21,7 @@ jest.mock("@/features/reminder/hooks/useReminderPermissionPrompt", () => ({
 }));
 jest.mock("@/shared/hooks/useKeepAwakeWhileFocused", () => ({ useKeepAwakeWhileFocused: () => {} }));
 jest.mock("../VideoPlayerCard", () => ({ VideoPlayerCard: () => null }));
+jest.mock("../PracticeSeekBar", () => ({ PracticeSeekBar: () => null }));
 
 function makePhrase(id: string, name: string, currentBpm: number): PracticePhrase {
   return {
@@ -92,5 +94,15 @@ it.each([
 
   expect(screen.queryByLabelText("目標BPM入力")).toBeNull();
   finishDismiss();
-  expect(screen.getByLabelText("目標BPM入力").props.value).toBe("130");
+  expect(screen.getByLabelText("目標BPM入力").props.value).toBe("120");
+});
+
+it("編集の途中で通知から練習が始まっても、入力は残る", async () => {
+  renderTab();
+  chooseEdit(await screen.findByRole("button", { name: "この1本から始める" }));
+  fireEvent.changeText(screen.getByLabelText("フレーズ名入力"), "イントロ前半");
+  act(() => usePracticeStore.getState().startPhrasePractice(makePhrase("p1", "イントロ", 80), todayGoalBpm(80)));
+
+  expect(screen.getByRole("button", { name: "メニューを開く" })).toBeTruthy();
+  expect(screen.getByLabelText("フレーズ名入力").props.value).toBe("イントロ前半");
 });

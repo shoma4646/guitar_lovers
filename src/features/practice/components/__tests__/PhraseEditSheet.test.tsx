@@ -197,3 +197,15 @@ it("練習中の別のフレーズには影響しない", async () => {
 
   expect(usePracticeStore.getState().activePhrasePractice).toBe(before);
 });
+
+it("卒業済みを「編集」で開くと目標は今のままで、「目標を130に上げる」を押したときだけ上がる", async () => {
+  const onClose = open();
+  expect(targetInput().props.value).toBe("120");
+  fireEvent.press(screen.getByRole("button", { name: "目標を130に上げる" }));
+  expect(targetInput().props.value).toBe("130");
+  expect(screen.queryByRole("button", { name: "目標を130に上げる" })).toBeNull();
+  pressSave();
+
+  await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+  expect((await saved())?.targetBpm).toBe(130);
+});

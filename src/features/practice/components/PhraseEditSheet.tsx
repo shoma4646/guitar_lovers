@@ -1,7 +1,7 @@
 /**
  * 保存済みフレーズの名前と目標BPMを直すシート
  *
- * フレーズ行の長押しメニューの「編集」「目標を上げる」と、進捗タブの卒業一覧から開く。
+ * フレーズ行の長押しメニューの「編集」と、進捗タブの卒業一覧から開く。
  * 区間は、変えると過去の記録がどの区間のものか分からなくなるため、表示だけにする。
  */
 
@@ -21,8 +21,10 @@ import {
 } from "@/features/practice/api/useUpdatePracticePhrase";
 import { DUPLICATE_PHRASE_NAME_MESSAGE, findDuplicatePhraseName } from "@/features/practice/lib/phraseName";
 import {
+  canRaiseTarget,
   initialPhraseEditDraft,
   parsePhraseEditDraft,
+  raisedTargetBpm,
   type PhraseEditDraft,
   type PhraseEditPatch,
   type PhraseEditRequest,
@@ -65,6 +67,10 @@ export function PhraseEditSheet({ request, onClose }: Props) {
   const { phrase, raisesTarget } = request;
   const attempts = allAttempts.filter((a) => a.phraseId === phrase.id);
   const reachedBpm = resolveCurrentBpm(phrase.currentBpm, attempts);
+
+  const raisedTarget = canRaiseTarget(reachedBpm, phrase.targetBpm)
+    ? String(raisedTargetBpm(phrase.targetBpm, reachedBpm))
+    : null;
 
   const [isSaving, setIsSaving] = useState(false);
   // 再描画でボタンが無効化される前の連打も弾くため、stateとは別に同期的なフラグを持つ
@@ -162,7 +168,16 @@ export function PhraseEditSheet({ request, onClose }: Props) {
           {errorFor("targetBpm")}
           <Text testID="edit-phrase-bpm-hint" style={{ fontSize: 12, color: colors.onSurfaceVariant }}>
             今の目標 {phrase.targetBpm}・到達 {reachedBpm}
+            {raisedTarget !== null && "（目標を上げて保存すると卒業が外れます）"}
           </Text>
+          {raisedTarget !== null && draft.targetBpm !== raisedTarget && (
+            <Button
+              label={`目標を${raisedTarget}に上げる`}
+              variant="tonal"
+              size="sm"
+              onPress={() => changeField("targetBpm")(raisedTarget)}
+            />
+          )}
         </View>
 
         <Button label="保存する" onPress={() => void handleSave()} disabled={isSaving} fullWidth />

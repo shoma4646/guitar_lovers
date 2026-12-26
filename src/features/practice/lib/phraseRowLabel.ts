@@ -25,34 +25,24 @@ export const PHRASE_ROW_HINT = "タップで練習を開始。長押しで編集
 /** フレーズ行の整理操作（編集・アーカイブ・削除） */
 export type PhraseOrganizeAction = "edit" | "archive" | "delete";
 
-/** 編集操作の名前。卒業して目標を引き上げられるフレーズでは「目標を上げる」になる */
-export function phraseEditLabel(raisesTarget: boolean): string {
-  return raisesTarget ? "目標を上げる" : "編集";
-}
-
 /** フレーズ行に付ける読み上げ用アクション。長押しと同じ整理操作を読み上げ操作から呼べるようにする */
-function phraseRowAccessibilityActions(raisesTarget: boolean): { name: PhraseOrganizeAction; label: string }[] {
-  return [
-    { name: "edit", label: phraseEditLabel(raisesTarget) },
-    { name: "archive", label: "アーカイブ" },
-    { name: "delete", label: "削除" },
-  ];
-}
+export const PHRASE_ROW_ACCESSIBILITY_ACTIONS: { name: PhraseOrganizeAction; label: string }[] = [
+  { name: "edit", label: "編集" },
+  { name: "archive", label: "アーカイブ" },
+  { name: "delete", label: "削除" },
+];
 
 /**
  * フレーズ行のPressableに渡す読み上げ用アクションのprops
  * @param onOrganize - 編集・アーカイブ・削除のアクションが実行されたときに呼ぶ
- * @param raisesTarget - 編集を「目標を上げる」として出すか
  */
-export function phraseRowAccessibilityActionProps(
-  onOrganize: (action: PhraseOrganizeAction) => void,
-  raisesTarget: boolean,
-) {
-  const actions = phraseRowAccessibilityActions(raisesTarget);
+export function phraseRowAccessibilityActionProps(onOrganize: (action: PhraseOrganizeAction) => void) {
   return {
-    accessibilityActions: actions,
+    accessibilityActions: PHRASE_ROW_ACCESSIBILITY_ACTIONS,
     onAccessibilityAction: (event: AccessibilityActionEvent) => {
-      const action = actions.find((a) => a.name === event.nativeEvent.actionName)?.name;
+      const action = PHRASE_ROW_ACCESSIBILITY_ACTIONS.find(
+        (a) => a.name === event.nativeEvent.actionName,
+      )?.name;
       if (action) onOrganize(action);
     },
   };

@@ -74,7 +74,7 @@ function pressAlertButton(text: string) {
 
 function openConfirm(phrase: PracticePhrase, action: "archive" | "delete") {
   const { result } = renderHook(() => usePhraseLongPressActions(mockEdit));
-  act(() => result.current(phrase, { action }));
+  act(() => result.current(phrase, action));
 }
 
 function runOnSuccess(mutate: jest.Mock<void, [string, MutateOptions?]>) {

@@ -147,27 +147,14 @@ describe.each(placements)("%sの読み上げ用アクション", (_label, render
   });
 });
 
-describe("卒業済みの行の「目標を上げる」", () => {
-  const graduatedRow = () => screen.getByRole("button", { name: /^卒業済み、卒業フレーズ/ });
+it("卒業済みの行でも長押しメニューは「編集」で、目標を上げずに開く", () => {
+  const onEditPhrase = jest.fn();
+  render(<AllPhrasesSheet visible onClose={jest.fn()} onStartPhrase={jest.fn()} onEditPhrase={onEditPhrase} />);
+  fireEvent(screen.getByRole("button", { name: /^卒業済み、卒業フレーズ/ }), "longPress");
+  const buttons = alertSpy.mock.calls[0][2] as { text: string; onPress?: () => void }[];
+  buttons.find((b) => b.text === "編集")?.onPress?.();
 
-  it("読み上げ用アクションが「目標を上げる」になり、選ぶと引き上げとして編集を依頼する", () => {
-    const onEditPhrase = jest.fn();
-    render(<AllPhrasesSheet visible onClose={jest.fn()} onStartPhrase={jest.fn()} onEditPhrase={onEditPhrase} />);
-
-    expect(graduatedRow().props.accessibilityActions[0]).toEqual({ name: "edit", label: "目標を上げる" });
-    fireEvent(graduatedRow(), "accessibilityAction", { nativeEvent: { actionName: "edit" } });
-
-    expect(alertSpy).not.toHaveBeenCalled();
-    expect(onEditPhrase).toHaveBeenCalledWith({ phrase: mockPhrases[2], raisesTarget: true });
-  });
-
-  it("長押しメニューの先頭が「目標を上げる」になる", () => {
-    renderMenuSheet();
-    fireEvent(graduatedRow(), "longPress");
-
-    const buttons = alertSpy.mock.calls[0][2] as { text: string }[];
-    expect(buttons[0].text).toBe("目標を上げる");
-  });
+  expect(onEditPhrase).toHaveBeenCalledWith({ phrase: mockPhrases[2], raisesTarget: false });
 });
 
 describe("メニュー集の行の読み上げ", () => {

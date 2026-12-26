@@ -638,8 +638,9 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
     />
   );
 
+  // 編集中に動画が読み込まれても入力が消えないよう、2つのreturnで同じkeyにしてマウントし続ける
   const editSheet = editRequest && (
-    <PhraseEditSheet request={editRequest} onClose={() => setEditRequest(null)} />
+    <PhraseEditSheet key="phrase-edit" request={editRequest} onClose={() => setEditRequest(null)} />
   );
 
   if (!loadedVideoId) {

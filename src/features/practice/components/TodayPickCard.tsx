@@ -227,7 +227,7 @@ export function TodayPickCard({ onStartPhrase, onTryPreset, onOpenAddVideo, onEd
           onPress={() => onStartPhrase(phrase, targetBeforeToday)}
           onLongPress={() => organizePhrase(phrase)}
           accessibilityHint={PHRASE_ROW_HINT}
-          {...phraseRowAccessibilityActionProps((action) => organizePhrase(phrase, { action }), false)}
+          {...phraseRowAccessibilityActionProps((action) => organizePhrase(phrase, action))}
           variant="primary"
           size="lg"
           icon="play_arrow"
