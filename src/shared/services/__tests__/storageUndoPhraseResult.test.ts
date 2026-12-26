@@ -55,11 +55,10 @@ describe("undoPhraseResult", () => {
     const attempts = await getPhraseAttempts();
 
     await recordPhraseResult(WRONG);
-    const returned = await undoPhraseResult(WRONG);
+    await undoPhraseResult(WRONG);
 
     expect(await getPracticePhrases()).toEqual(phrases);
     expect(await getPhraseAttempts()).toEqual(attempts);
-    expect(returned).toEqual(PHRASE);
   });
 
   it.each([STORAGE_KEYS.PRACTICE_PHRASES, STORAGE_KEYS.PHRASE_ATTEMPTS])(
@@ -83,8 +82,8 @@ describe("undoPhraseResult", () => {
     },
   );
 
-  it("フレーズが削除済みなら、ほかのフレーズと記録を変えずにnullを返す", async () => {
-    expect(await undoPhraseResult({ id: "wrong", phraseId: "missing" })).toBeNull();
+  it("フレーズが削除済みなら、ほかのフレーズと記録を変えない", async () => {
+    await undoPhraseResult({ id: "wrong", phraseId: "missing" });
 
     expect((await getPracticePhrases()).map((p) => p.id)).toEqual(["p", "other"]);
     expect((await getPhraseAttempts()).map((a) => a.id)).toEqual(["other-ok"]);

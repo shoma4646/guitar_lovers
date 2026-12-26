@@ -1,7 +1,7 @@
 import mockAsyncStorage from "@react-native-async-storage/async-storage/jest/async-storage-mock";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
 import { Alert } from "react-native";
 import { createAppQueryClient } from "@/shared/lib/createAppQueryClient";
 import {
@@ -192,18 +192,26 @@ describe("PracticeTab の記録直後の取り消し", () => {
     expect(await attemptIds()).toEqual(["uuid-1", "earlier"]);
   });
 
-  it("取り消したフレーズをもう練習し始めていたら、練習中の到達BPMも戻す", async () => {
+  it("別の練習を始めたり動画を閉じたりしたら、取り消しの受け付けを終える", async () => {
     await openWithPhrase();
+    await record("next");
+    act(() => usePracticeStore.getState().clearVideo());
+    expect(screen.queryByRole("button", { name: "元に戻す" })).toBeNull();
+
+    act(() => usePracticeStore.getState().startPhrasePractice(PHRASE, todayGoalBpm(105)));
     await record("finish");
-    const recorded = (await savedPhrase("p1"))!;
-    act(() => {
-      usePracticeStore.getState().startPhrasePractice(recorded, todayGoalBpm(105));
-    });
+    expect(screen.getByRole("button", { name: "元に戻す" })).toBeTruthy();
+    act(() => usePracticeStore.getState().startPhrasePractice(PHRASE, todayGoalBpm(105)));
+    expect(screen.queryByRole("button", { name: "元に戻す" })).toBeNull();
+    expect(await attemptIds()).toHaveLength(3);
+  });
 
-    fireEvent.press(screen.getByRole("button", { name: "元に戻す" }));
-    await screen.findByText("「イントロ」の記録を取り消しました");
+  it("動画画面では、知らせをスクロールする範囲の外に出す", async () => {
+    await openWithPhrase();
+    await record("next");
 
-    expect(usePracticeStore.getState().activePhrasePractice?.phrase.currentBpm).toBe(100);
+    expect(within(screen.getByTestId("practice-overflow-scroll")).queryByTestId("undo-toast")).toBeNull();
+    expect(screen.getByTestId("undo-toast")).toBeTruthy();
   });
 
   it("取り消しの保存に失敗したら記録を残し、もう一度押せる", async () => {

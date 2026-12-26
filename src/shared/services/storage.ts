@@ -858,11 +858,10 @@ export function recordPhraseResult(attempt: PhraseAttempt): Promise<void> {
  * 記録したフレーズ練習の結果を1件取り消し、フレーズの到達BPMを残りの記録に合わせて戻す
  * フレーズを先に書くため、途中で失敗しても記録が残っている間は読み出し側で取り消し前の値に補われ、再実行で完了できる
  * @param attempt - 取り消す練習結果
- * @returns 戻した後のフレーズ。フレーズが削除済みならnull
  */
 export function undoPhraseResult(
   attempt: Pick<PhraseAttempt, "id" | "phraseId">
-): Promise<PracticePhrase | null> {
+): Promise<void> {
   return serialized(async () => {
     const attempts = await loadPhraseAttempts();
     const remaining = attempts.filter((a) => a.id !== attempt.id);
@@ -885,7 +884,6 @@ export function undoPhraseResult(
     if (remaining.length !== attempts.length) {
       await writeList(STORAGE_KEYS.PHRASE_ATTEMPTS, remaining);
     }
-    return rebuilt;
   });
 }
 

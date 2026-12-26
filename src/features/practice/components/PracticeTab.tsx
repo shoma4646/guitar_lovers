@@ -90,6 +90,13 @@ function nextPhraseNotice(phraseName: string, startBpm: number): string {
   return `${FINISH_NOTICE}。次は「${phraseName}」、${startBpm} BPM`;
 }
 
+/** 記録の知らせと、出したときの練習状態。練習状態が変わったら取り消しの受け付けを終える */
+type ShownRecordedResult = {
+  recorded: RecordedResult;
+  videoId: string | null;
+  activePhraseId: string | null;
+};
+
 type Props = {
   /** ヘッダーメニューの「別の動画を開く」から呼ぶ。AddVideoSheetの開閉はPracticeScreen側で持つ */
   onOpenAddVideo: () => void;
@@ -373,17 +380,21 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
     AccessibilityInfo.announceForAccessibility(notice);
   }, []);
 
-  const [recordedResult, setRecordedResult] = useState<RecordedResult | null>(null);
-  const clearRecordedResult = useCallback(() => setRecordedResult(null), []);
+  const [shownResult, setShownResult] = useState<ShownRecordedResult | null>(null);
+  const clearShownResult = useCallback(() => setShownResult(null), []);
+  const activePhraseId = activePractice?.phrase.id ?? null;
+  useEffect(() => {
+    if (shownResult === null) return;
+    if (shownResult.videoId !== loadedVideoId || shownResult.activePhraseId !== activePhraseId) {
+      setShownResult(null);
+    }
+  }, [shownResult, loadedVideoId, activePhraseId]);
   const handleResultUndone = useCallback(
-    (undone: RecordedResult, phrase: PracticePhrase | null) => {
-      setRecordedResult((current) => (current === undone ? null : current));
-      // 取り消したフレーズをもう練習し始めていたら、練習中の表示の到達BPMも戻す
-      const active = usePracticeStore.getState().activePhrasePractice;
-      if (phrase && active?.phrase.id === phrase.id) setActivePractice({ ...active, phrase });
+    (undone: RecordedResult) => {
+      setShownResult((current) => (current?.recorded === undone ? null : current));
       showNotice(`「${undone.phraseName}」の記録を取り消しました`);
     },
-    [setActivePractice, showNotice],
+    [showNotice],
   );
 
   const restoredNoticePending = usePracticeStore((s) => s.restoredNoticePending);
@@ -472,7 +483,12 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
 
         const showRecorded = (message: string) => {
           setShownNotice(null);
-          setRecordedResult({ attempt, phraseName: phrase.name, message });
+          const { loadedVideoId: videoId, activePhrasePractice } = usePracticeStore.getState();
+          setShownResult({
+            recorded: { attempt, phraseName: phrase.name, message },
+            videoId,
+            activePhraseId: activePhrasePractice?.phrase.id ?? null,
+          });
         };
         if (action === "finish" || !plan.next) {
           if (action === "finish" && isStillRecordedPractice) {
@@ -603,19 +619,19 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
   const headerTitle = activePractice?.phrase.name ?? (videoTitle || "動画を再生中");
   const headerSubtitle = activePractice ? `今日の1本・残り${remainingCount}本` : null;
 
-  const noticeBanner = recordedResult ? (
+  const noticeBanner = shownNotice !== null && (
+    <View testID="practice-notice" style={styles.notice}>
+      <Text style={styles.noticeText}>{shownNotice}</Text>
+    </View>
+  );
+
+  const recordedToast = shownResult && (
     <RecordedResultToast
-      key={recordedResult.attempt.id}
-      recorded={recordedResult}
-      onExpire={clearRecordedResult}
+      key={shownResult.recorded.attempt.id}
+      recorded={shownResult.recorded}
+      onExpire={clearShownResult}
       onUndone={handleResultUndone}
     />
-  ) : (
-    shownNotice !== null && (
-      <View testID="practice-notice" style={styles.notice}>
-        <Text style={styles.noticeText}>{shownNotice}</Text>
-      </View>
-    )
   );
 
   const menuSheet = (
@@ -662,7 +678,7 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
           showsVerticalScrollIndicator={false}
         >
           <View style={{ gap: 12 }}>
-            {noticeBanner}
+            {recordedToast || noticeBanner}
             <TodayPickCard
               onStartPhrase={handleStartPhrase}
               onTryPreset={handleTryPreset}
@@ -691,96 +707,101 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
 
   return (
     <View style={{ flex: 1, justifyContent: "space-between" }} onTouchStart={markActivity}>
-      <ScrollWhenOverflow enabled={!fitsOneScreen}>
-        <View style={{ gap: 10 }}>
-          <View testID="practice-video-header" style={styles.header}>
-            <IconButton name="arrow_back" accessibilityLabel="今日の練習へ戻る" onPress={handleCloseVideo} />
-            <IconButton name="menu" accessibilityLabel="メニューを開く" onPress={() => setShowMenu(true)} />
-            <View style={{ flex: 1 }}>
-              <Text accessibilityRole="header" style={styles.headerTitle} numberOfLines={1} maxFontSizeMultiplier={1.3}>
-                {headerTitle}
-              </Text>
-              {headerSubtitle && (
-                <Text style={styles.headerSubtitle} numberOfLines={1} maxFontSizeMultiplier={1.3}>
-                  {headerSubtitle}
+      <View style={styles.scrollArea}>
+        <ScrollWhenOverflow enabled={!fitsOneScreen}>
+          <View style={{ gap: 10 }}>
+            <View testID="practice-video-header" style={styles.header}>
+              <IconButton name="arrow_back" accessibilityLabel="今日の練習へ戻る" onPress={handleCloseVideo} />
+              <IconButton name="menu" accessibilityLabel="メニューを開く" onPress={() => setShowMenu(true)} />
+              <View style={{ flex: 1 }}>
+                <Text accessibilityRole="header" style={styles.headerTitle} numberOfLines={1} maxFontSizeMultiplier={1.3}>
+                  {headerTitle}
                 </Text>
-              )}
+                {headerSubtitle && (
+                  <Text style={styles.headerSubtitle} numberOfLines={1} maxFontSizeMultiplier={1.3}>
+                    {headerSubtitle}
+                  </Text>
+                )}
+              </View>
+              <PracticeTimerText style={styles.headerTimer} maxFontSizeMultiplier={1.3} />
+              <IconButton name="tune" accessibilityLabel="チューナーを開く" onPress={() => router.push("/(tabs)/tuner")} />
+              <IconButton name="settings" accessibilityLabel="設定を開く" onPress={() => router.push("/settings")} />
             </View>
-            <PracticeTimerText style={styles.headerTimer} maxFontSizeMultiplier={1.3} />
-            <IconButton name="tune" accessibilityLabel="チューナーを開く" onPress={() => router.push("/(tabs)/tuner")} />
-            <IconButton name="settings" accessibilityLabel="設定を開く" onPress={() => router.push("/settings")} />
-          </View>
 
-          {noticeBanner}
+            {noticeBanner}
 
-          {playerError !== null ? (
-            <VideoErrorCard
-              code={playerError}
-              onOpenAddVideo={onOpenAddVideo}
-              onStartNextPhrase={
-                nextMenuEntry
-                  ? () => handleStartPhrase(nextMenuEntry.phrase, nextMenuEntry.today.targetBeforeToday)
-                  : undefined
-              }
-            />
-          ) : (
-            <>
-              <VideoPlayerCard
-                key={videoLoadNonce}
-                ref={webViewRef}
-                videoId={loadedVideoId}
-                startSeconds={videoStartSeconds}
-                initialRate={videoInitialRate}
-                startsPaused={videoStartsPaused}
-                isLoading={!isPlayerReady}
-                onTimeUpdate={handleTimeUpdate}
-                onPlayerReady={handlePlayerReady}
-                onDurationKnown={setDuration}
-                onPlayerError={setPlayerError}
-                onUnexpectedNavigation={reloadVideo}
-                onProcessGone={handlePlayerProcessGone}
-                onPlayingChange={handlePlayingChange}
-              />
-
-              <PlaybackRateChips
-                value={playbackRate}
-                onChange={(rate: PlaybackRate) => {
-                  setPlaybackRate(rate);
-                  sendToPlayer({ action: "setRate", rate });
-                }}
-              />
-
-              <PracticeControlPanel
-                abLoop={abLoop}
-                isPlayerReady={isPlayerReady}
-                currentTimeShared={currentTimeShared}
-                duration={duration}
-                onToggleLoop={handleToggleLoop}
-                onClearLoop={handleClearLoop}
-                isAtActivePhraseRange={
-                  activePractice !== null && isAtPhraseRange(abLoop, activePractice.phrase)
+            {playerError !== null ? (
+              <VideoErrorCard
+                code={playerError}
+                onOpenAddVideo={onOpenAddVideo}
+                onStartNextPhrase={
+                  nextMenuEntry
+                    ? () => handleStartPhrase(nextMenuEntry.phrase, nextMenuEntry.today.targetBeforeToday)
+                    : undefined
                 }
-                onTapPoint={handleTapPoint}
-                onPressInPoint={handlePressInPoint}
-                onSetPoint={handleSetPoint}
-                onScrubStart={handleScrubStart}
-                onScrubEnd={handleScrubEnd}
-                onScrubCancel={handleScrubCancel}
-                bookmarkCount={bookmarks.length}
-                onAddBookmark={handleAddBookmark}
-                onOpenSavePhrase={() => setShowSavePhrase(true)}
-                hasNoPhrases={allPhrases.length === 0}
-                metronomeBpm={metronomeBpm}
-                metronomeEnabled={metronomeEnabled}
-                metronomeBeatsPerBar={beatsPerBar}
-                onStepMetronomeBpm={handleStepMetronomeBpm}
-                onToggleMetronome={handleToggleMetronome}
-                phraseProgress={panelPhraseProgress}
               />
-            </>
-          )}
-        </View>
-      </ScrollWhenOverflow>
+            ) : (
+              <>
+                <VideoPlayerCard
+                  key={videoLoadNonce}
+                  ref={webViewRef}
+                  videoId={loadedVideoId}
+                  startSeconds={videoStartSeconds}
+                  initialRate={videoInitialRate}
+                  startsPaused={videoStartsPaused}
+                  isLoading={!isPlayerReady}
+                  onTimeUpdate={handleTimeUpdate}
+                  onPlayerReady={handlePlayerReady}
+                  onDurationKnown={setDuration}
+                  onPlayerError={setPlayerError}
+                  onUnexpectedNavigation={reloadVideo}
+                  onProcessGone={handlePlayerProcessGone}
+                  onPlayingChange={handlePlayingChange}
+                />
+
+                <PlaybackRateChips
+                  value={playbackRate}
+                  onChange={(rate: PlaybackRate) => {
+                    setPlaybackRate(rate);
+                    sendToPlayer({ action: "setRate", rate });
+                  }}
+                />
+
+                <PracticeControlPanel
+                  abLoop={abLoop}
+                  isPlayerReady={isPlayerReady}
+                  currentTimeShared={currentTimeShared}
+                  duration={duration}
+                  onToggleLoop={handleToggleLoop}
+                  onClearLoop={handleClearLoop}
+                  isAtActivePhraseRange={
+                    activePractice !== null && isAtPhraseRange(abLoop, activePractice.phrase)
+                  }
+                  onTapPoint={handleTapPoint}
+                  onPressInPoint={handlePressInPoint}
+                  onSetPoint={handleSetPoint}
+                  onScrubStart={handleScrubStart}
+                  onScrubEnd={handleScrubEnd}
+                  onScrubCancel={handleScrubCancel}
+                  bookmarkCount={bookmarks.length}
+                  onAddBookmark={handleAddBookmark}
+                  onOpenSavePhrase={() => setShowSavePhrase(true)}
+                  hasNoPhrases={allPhrases.length === 0}
+                  metronomeBpm={metronomeBpm}
+                  metronomeEnabled={metronomeEnabled}
+                  metronomeBeatsPerBar={beatsPerBar}
+                  onStepMetronomeBpm={handleStepMetronomeBpm}
+                  onToggleMetronome={handleToggleMetronome}
+                  phraseProgress={panelPhraseProgress}
+                />
+              </>
+            )}
+          </View>
+        </ScrollWhenOverflow>
+
+        {/* スクロール位置や画面の高さによらず取り消せるよう、スクロールの外で操作パネルに重ねる */}
+        {recordedToast && <View style={styles.toast}>{recordedToast}</View>}
+      </View>
 
       {activePractice && (
         <PracticeSessionBar
@@ -866,6 +887,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 12,
     backgroundColor: colors.primaryContainer,
+  },
+  scrollArea: {
+    flex: 1,
+  },
+  toast: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 12,
   },
   noticeText: {
     fontSize: 14,

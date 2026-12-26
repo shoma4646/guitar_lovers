@@ -7,7 +7,7 @@
 import { useRef, useState } from "react";
 import { UndoToast } from "@/shared/components/molecules/UndoToast";
 import { useUndoExpiry } from "@/shared/hooks/useUndoExpiry";
-import type { PhraseAttempt, PracticePhrase } from "@/shared/types/models";
+import type { PhraseAttempt } from "@/shared/types/models";
 import { useUndoPhraseResult } from "@/features/practice/api/useUndoPhraseResult";
 
 /** 記録したばかりの練習結果と、その知らせの文言 */
@@ -21,8 +21,8 @@ type Props = {
   recorded: RecordedResult;
   /** 取り消しを受け付ける時間が過ぎたとき */
   onExpire: () => void;
-  /** 取り消しを保存できたとき。phraseは到達BPMを戻した後のフレーズ（削除済みならnull） */
-  onUndone: (recorded: RecordedResult, phrase: PracticePhrase | null) => void;
+  /** 取り消しを保存できたとき */
+  onUndone: (recorded: RecordedResult) => void;
 };
 
 /** 別の記録に差し替えるときは、読み上げと残り時間をやり直すためkeyに記録のIDを渡す */
@@ -39,7 +39,8 @@ export function RecordedResultToast({ recorded, onExpire, onUndone }: Props) {
     isUndoingRef.current = true;
     setIsUndoing(true);
     try {
-      onUndone(recorded, await undoResultAsync(recorded.attempt));
+      await undoResultAsync(recorded.attempt);
+      onUndone(recorded);
     } catch {
       // 失敗の案内はmutation側が出すため、ここでは押せる状態に戻すだけにする
     } finally {
