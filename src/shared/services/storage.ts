@@ -29,6 +29,7 @@ import {
   type TunerSettings,
 } from "@/shared/lib/schemas/tunerSettings";
 import { isYouTubeVideoId } from "@/shared/lib/schemas/youtubeVideoId";
+import { rebuildReachedState } from "@/shared/lib/reachedState";
 import { clampBpm } from "@/shared/constants/bpm";
 import { PLAYBACK_RATES } from "@/shared/constants/playback";
 
@@ -850,6 +851,41 @@ export function recordPhraseResult(attempt: PhraseAttempt): Promise<void> {
         updatedAt: attempt.date,
       });
     }
+  });
+}
+
+/**
+ * 記録したフレーズ練習の結果を1件取り消し、フレーズの到達BPMを残りの記録に合わせて戻す
+ * フレーズを先に書くため、途中で失敗しても記録が残っている間は読み出し側で取り消し前の値に補われ、再実行で完了できる
+ * @param attempt - 取り消す練習結果
+ * @returns 戻した後のフレーズ。フレーズが削除済みならnull
+ */
+export function undoPhraseResult(
+  attempt: Pick<PhraseAttempt, "id" | "phraseId">
+): Promise<PracticePhrase | null> {
+  return serialized(async () => {
+    const attempts = await loadPhraseAttempts();
+    const remaining = attempts.filter((a) => a.id !== attempt.id);
+
+    const phrases = await loadPracticePhrases();
+    const phrase = phrases.find((p) => p.id === attempt.phraseId);
+    const rebuilt = phrase
+      ? rebuildReachedState(
+          phrase,
+          remaining.filter((a) => a.phraseId === phrase.id)
+        )
+      : null;
+    if (rebuilt !== null && rebuilt !== phrase) {
+      await writeList(
+        STORAGE_KEYS.PRACTICE_PHRASES,
+        phrases.map((p) => (p.id === rebuilt.id ? rebuilt : p))
+      );
+    }
+
+    if (remaining.length !== attempts.length) {
+      await writeList(STORAGE_KEYS.PHRASE_ATTEMPTS, remaining);
+    }
+    return rebuilt;
   });
 }
 

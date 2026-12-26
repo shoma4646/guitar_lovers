@@ -12,6 +12,7 @@ import {
 import { usePracticePhrases } from "@/features/practice/api/usePracticePhrases";
 import { usePhraseAttempts } from "@/features/practice/api/usePhraseAttempts";
 import { useRecordPhraseResult } from "@/features/practice/api/useRecordPhraseResult";
+import { useUndoPhraseResult } from "@/features/practice/api/useUndoPhraseResult";
 import { useArchivePracticePhrase } from "@/features/practice/api/useArchivePracticePhrase";
 import { useDeletePracticePhrase } from "@/features/practice/api/useDeletePracticePhrase";
 import { useUpdatePracticePhrase } from "@/features/practice/api/useUpdatePracticePhrase";
@@ -48,6 +49,7 @@ function useScreenData() {
     phrases: usePracticePhrases(),
     attempts: usePhraseAttempts(),
     recordResult: useRecordPhraseResult(),
+    undoResult: useUndoPhraseResult(),
     saveSession: useSavePracticeSession(),
     deleteSession: useDeletePracticeSession(),
     archivePhrase: useArchivePracticePhrase(),
@@ -85,6 +87,13 @@ const WRITE_CASES: WriteCase[] = [
     read: (h) => ({ attempts: attemptIds(h), currentBpm: phrase1(h)?.currentBpm }),
     before: { attempts: ["a2", "a1"], currentBpm: 80 },
     after: { attempts: ["a3", "a2", "a1"], currentBpm: 100 },
+  },
+  {
+    name: "結果の取り消し: 結果の一覧から消える",
+    write: (h) => h.undoResult.mutateAsync({ id: "a1", phraseId: "p1" }),
+    read: attemptIds,
+    before: ["a2", "a1"],
+    after: ["a2"],
   },
   {
     name: "練習記録の保存: 一覧に追加される",

@@ -74,6 +74,7 @@ import { TodayPickCard } from "./TodayPickCard";
 import { TodayPhraseRows } from "./TodayPhraseRows";
 import { AllPhrasesSheet } from "./AllPhrasesSheet";
 import { PhraseResultSheet } from "./PhraseResultSheet";
+import { RecordedResultToast, type RecordedResult } from "./RecordedResultToast";
 import { PracticeSessionBar } from "./PracticeSessionBar";
 import { PracticeMenuSheet } from "./PracticeMenuSheet";
 import { PracticeTimerText } from "./PracticeTimerText";
@@ -367,14 +368,31 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
     return () => clearTimeout(timer);
   }, [shownNotice]);
 
+  const showNotice = useCallback((notice: string) => {
+    setShownNotice(notice);
+    AccessibilityInfo.announceForAccessibility(notice);
+  }, []);
+
+  const [recordedResult, setRecordedResult] = useState<RecordedResult | null>(null);
+  const clearRecordedResult = useCallback(() => setRecordedResult(null), []);
+  const handleResultUndone = useCallback(
+    (undone: RecordedResult, phrase: PracticePhrase | null) => {
+      setRecordedResult((current) => (current === undone ? null : current));
+      // 取り消したフレーズをもう練習し始めていたら、練習中の表示の到達BPMも戻す
+      const active = usePracticeStore.getState().activePhrasePractice;
+      if (phrase && active?.phrase.id === phrase.id) setActivePractice({ ...active, phrase });
+      showNotice(`「${undone.phraseName}」の記録を取り消しました`);
+    },
+    [setActivePractice, showNotice],
+  );
+
   const restoredNoticePending = usePracticeStore((s) => s.restoredNoticePending);
   const markRestoredNoticeShown = usePracticeStore((s) => s.markRestoredNoticeShown);
   useEffect(() => {
     if (!restoredNoticePending) return;
-    setShownNotice(RESTORED_NOTICE);
-    AccessibilityInfo.announceForAccessibility(RESTORED_NOTICE);
+    showNotice(RESTORED_NOTICE);
     markRestoredNoticeShown();
-  }, [restoredNoticePending, markRestoredNoticeShown]);
+  }, [restoredNoticePending, markRestoredNoticeShown, showNotice]);
 
   const handleFinishPractice = useCallback(() => {
     beginResultEntry(randomUUID());
@@ -452,24 +470,20 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
           setActivePractice(null);
         }
 
-        if (action === "finish") {
-          if (isStillRecordedPractice) {
+        const showRecorded = (message: string) => {
+          setShownNotice(null);
+          setRecordedResult({ attempt, phraseName: phrase.name, message });
+        };
+        if (action === "finish" || !plan.next) {
+          if (action === "finish" && isStillRecordedPractice) {
             clearVideo();
           }
-          const notice = plan.next
-            ? FINISH_NOTICE
-            : `${FINISH_NOTICE}。${NO_NEXT_PHRASE_MESSAGE}`;
-          setShownNotice(notice);
-          AccessibilityInfo.announceForAccessibility(notice);
-        } else if (!plan.next) {
-          Alert.alert(FINISH_NOTICE, NO_NEXT_PHRASE_MESSAGE);
+          showRecorded(plan.next ? FINISH_NOTICE : `${FINISH_NOTICE}。${NO_NEXT_PHRASE_MESSAGE}`);
         } else {
           // 直前に保存が成功しており未保存の記録は無いため、確認ダイアログを経由せず開始する
           startPhraseDirectly(plan.next.phrase, plan.next.startBpm);
           setMetronomeEnabled(metronomeEnabledBeforeFinishRef.current);
-          const notice = nextPhraseNotice(plan.next.phrase.name, usePracticeStore.getState().metronomeBpm);
-          setShownNotice(notice);
-          AccessibilityInfo.announceForAccessibility(notice);
+          showRecorded(nextPhraseNotice(plan.next.phrase.name, usePracticeStore.getState().metronomeBpm));
           void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         }
       } finally {
@@ -589,10 +603,19 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
   const headerTitle = activePractice?.phrase.name ?? (videoTitle || "動画を再生中");
   const headerSubtitle = activePractice ? `今日の1本・残り${remainingCount}本` : null;
 
-  const noticeBanner = shownNotice !== null && (
-    <View testID="practice-finish-notice" style={styles.notice}>
-      <Text style={styles.noticeText}>{shownNotice}</Text>
-    </View>
+  const noticeBanner = recordedResult ? (
+    <RecordedResultToast
+      key={recordedResult.attempt.id}
+      recorded={recordedResult}
+      onExpire={clearRecordedResult}
+      onUndone={handleResultUndone}
+    />
+  ) : (
+    shownNotice !== null && (
+      <View testID="practice-notice" style={styles.notice}>
+        <Text style={styles.noticeText}>{shownNotice}</Text>
+      </View>
+    )
   );
 
   const menuSheet = (

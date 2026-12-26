@@ -1,0 +1,225 @@
+import mockAsyncStorage from "@react-native-async-storage/async-storage/jest/async-storage-mock";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import { Alert } from "react-native";
+import { createAppQueryClient } from "@/shared/lib/createAppQueryClient";
+import {
+  getPhraseAttempts,
+  getPracticePhrases,
+  recordPhraseResult,
+  savePracticePhrase,
+} from "@/shared/services/storage";
+import { usePracticeStore } from "@/stores/practice";
+import type { PracticePhrase } from "@/shared/types/models";
+import { PracticeTab } from "../PracticeTab";
+import { todayGoalBpm } from "@/features/practice/testing/todayGoalBpm";
+
+const PHRASE: PracticePhrase = {
+  id: "p1",
+  videoId: "abc123def45",
+  videoTitle: "テスト動画",
+  name: "イントロ",
+  startSec: 10,
+  endSec: 20,
+  currentBpm: 80,
+  targetBpm: 120,
+  playbackRate: 1,
+  createdAt: "2026-09-01T00:00:00.000Z",
+  updatedAt: "2026-09-01T00:00:00.000Z",
+};
+
+jest.mock("@react-native-async-storage/async-storage", () => mockAsyncStorage);
+jest.mock("react-native-safe-area-context", () => ({
+  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+}));
+jest.mock("expo-router", () => ({ useRouter: () => ({ push: jest.fn() }), useFocusEffect: () => {} }));
+let mockUuidCount = 0;
+jest.mock("expo-crypto", () => ({ randomUUID: () => `uuid-${++mockUuidCount}` }));
+jest.mock("@/features/practice/api/useSavePracticePhrase", () => ({
+  useSavePracticePhrase: () => ({ mutateAsync: jest.fn() }),
+}));
+jest.mock("@/features/practice/api/useVideoPresets", () => ({
+  useVideoPresets: () => ({ data: [] }),
+}));
+jest.mock("@/features/reminder/hooks/useReminderPermissionPrompt", () => ({
+  useReminderPermissionPrompt: () => jest.fn(),
+}));
+jest.mock("@/features/practice/hooks/usePhraseLongPressActions", () => ({
+  usePhraseLongPressActions: () => jest.fn(),
+}));
+jest.mock("@/features/practice/hooks/useSaveTimerSession", () => ({
+  useSaveTimerSession: () => ({ saveTimerSession: jest.fn(), isSaving: false }),
+}));
+jest.mock("@/features/practice/hooks/useCloseVideo", () => ({ useCloseVideo: () => jest.fn() }));
+jest.mock("@/features/practice/hooks/usePausePlayerOnBlur", () => ({ usePausePlayerOnBlur: () => () => false }));
+jest.mock("@/features/practice/hooks/useMetronomeSettings", () => ({
+  useMetronomeSettings: () => ({ bpm: 125, enabled: false, beatsPerBar: 4 }),
+}));
+jest.mock("@/shared/hooks/useKeepAwakeWhileFocused", () => ({ useKeepAwakeWhileFocused: () => {} }));
+jest.mock("../VideoPlayerCard", () => ({ VideoPlayerCard: () => null }));
+jest.mock("../PracticeControlPanel", () => ({ PracticeControlPanel: () => null }));
+type SessionBarProps = { onFinish: () => void };
+const mockSessionBar: { props: SessionBarProps | null } = { props: null };
+jest.mock("../PracticeSessionBar", () => ({
+  PracticeSessionBar: (props: SessionBarProps) => {
+    mockSessionBar.props = props;
+    return null;
+  },
+}));
+type ResultSheetProps = {
+  onClose: () => void;
+  onSubmit: (input: { result: "ok" | "partial" | "ng" }, action: "next" | "finish") => Promise<void>;
+};
+const mockResultSheet: { props: ResultSheetProps | null } = { props: null };
+jest.mock("../PhraseResultSheet", () => ({
+  PhraseResultSheet: (props: ResultSheetProps) => {
+    mockResultSheet.props = props;
+    return null;
+  },
+}));
+jest.mock("../SavePhraseSheet", () => ({ SavePhraseSheet: () => null }));
+
+function sessionBar(): SessionBarProps {
+  if (!mockSessionBar.props) throw new Error("練習中バーが描画されていない");
+  return mockSessionBar.props;
+}
+
+function resultSheet(): ResultSheetProps {
+  if (!mockResultSheet.props) throw new Error("結果シートが描画されていない");
+  return mockResultSheet.props;
+}
+
+// モック版AsyncStorageのsetItemは既にjest.fnのため、spyOnでなく実装を差し替えて戻す
+const setItemMock = AsyncStorage.setItem as jest.MockedFunction<typeof AsyncStorage.setItem>;
+const originalSetItemImpl = setItemMock.getMockImplementation()!;
+
+const initialState = usePracticeStore.getState();
+let queryClient: QueryClient;
+
+beforeEach(async () => {
+  await AsyncStorage.clear();
+  usePracticeStore.setState(initialState, true);
+  mockSessionBar.props = null;
+  mockResultSheet.props = null;
+  mockUuidCount = 0;
+  queryClient = createAppQueryClient();
+  // gcタイマーが残るとjestが終了しないため止める
+  const defaults = queryClient.getDefaultOptions();
+  queryClient.setDefaultOptions({
+    queries: { ...defaults.queries, gcTime: Infinity },
+    mutations: { ...defaults.mutations, gcTime: Infinity },
+  });
+});
+
+afterEach(() => {
+  queryClient.clear();
+  setItemMock.mockImplementation(originalSetItemImpl);
+  jest.restoreAllMocks();
+});
+
+const SECOND: PracticePhrase = { ...PHRASE, id: "p2", name: "Aメロ" };
+const EARLIER_OK = {
+  id: "earlier",
+  phraseId: "p1",
+  date: "2026-09-02T00:00:00.000Z",
+  bpm: 100,
+  result: "ok" as const,
+};
+
+async function openWithPhrase() {
+  await savePracticePhrase(SECOND);
+  await savePracticePhrase({ ...PHRASE, initialBpm: 80 });
+  await recordPhraseResult(EARLIER_OK);
+  const phrase = (await getPracticePhrases()).find((p) => p.id === "p1")!;
+  act(() => {
+    usePracticeStore.getState().startPhrasePractice(phrase, todayGoalBpm(105));
+  });
+  render(
+    <QueryClientProvider client={queryClient}>
+      <PracticeTab onOpenAddVideo={jest.fn()} />
+    </QueryClientProvider>,
+  );
+  await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+}
+
+async function record(action: "next" | "finish") {
+  act(() => sessionBar().onFinish());
+  await act(async () => {
+    await resultSheet().onSubmit({ result: "ok" }, action);
+  });
+}
+
+const savedPhrase = async (id: string) => (await getPracticePhrases()).find((p) => p.id === id);
+const attemptIds = async () => (await getPhraseAttempts()).map((a) => a.id);
+
+describe("PracticeTab の記録直後の取り消し", () => {
+  it.each(["next", "finish"] as const)(
+    "%s で記録した誤りの卒業を取り消すと、その記録だけが消えて到達BPMが戻る",
+    async (action) => {
+      await openWithPhrase();
+      await record(action);
+      expect((await savedPhrase("p1"))?.currentBpm).toBe(125);
+      expect(await attemptIds()).toEqual(["uuid-1", "earlier"]);
+
+      fireEvent.press(screen.getByRole("button", { name: "元に戻す" }));
+
+      await screen.findByText("「イントロ」の記録を取り消しました");
+      expect(screen.queryByRole("button", { name: "元に戻す" })).toBeNull();
+      expect(await attemptIds()).toEqual(["earlier"]);
+      expect((await savedPhrase("p1"))?.currentBpm).toBe(100);
+    },
+  );
+
+  it("次のフレーズの練習中に取り消しても、次のフレーズの練習は続く", async () => {
+    await openWithPhrase();
+    await record("next");
+
+    fireEvent.press(screen.getByRole("button", { name: "元に戻す" }));
+    await screen.findByText("「イントロ」の記録を取り消しました");
+
+    expect(usePracticeStore.getState().activePhrasePractice?.phrase.id).toBe("p2");
+  });
+
+  it("続けて記録したときに取り消せるのは、最後の1件だけ", async () => {
+    await openWithPhrase();
+    await record("next");
+    await record("finish");
+
+    fireEvent.press(screen.getByRole("button", { name: "元に戻す" }));
+    await screen.findByText("「Aメロ」の記録を取り消しました");
+
+    expect(await attemptIds()).toEqual(["uuid-1", "earlier"]);
+  });
+
+  it("取り消したフレーズをもう練習し始めていたら、練習中の到達BPMも戻す", async () => {
+    await openWithPhrase();
+    await record("finish");
+    const recorded = (await savedPhrase("p1"))!;
+    act(() => {
+      usePracticeStore.getState().startPhrasePractice(recorded, todayGoalBpm(105));
+    });
+
+    fireEvent.press(screen.getByRole("button", { name: "元に戻す" }));
+    await screen.findByText("「イントロ」の記録を取り消しました");
+
+    expect(usePracticeStore.getState().activePhrasePractice?.phrase.currentBpm).toBe(100);
+  });
+
+  it("取り消しの保存に失敗したら記録を残し、もう一度押せる", async () => {
+    await openWithPhrase();
+    await record("finish");
+    const alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+    jest.spyOn(console, "error").mockImplementation(() => {});
+    setItemMock.mockImplementation(() => Promise.reject(new Error("disk full")));
+
+    fireEvent.press(screen.getByRole("button", { name: "元に戻す" }));
+    await waitFor(() => expect(alertSpy).toHaveBeenCalledWith("保存に失敗しました", expect.any(String)));
+    expect(await attemptIds()).toEqual(["uuid-1", "earlier"]);
+
+    setItemMock.mockImplementation(originalSetItemImpl);
+    fireEvent.press(screen.getByRole("button", { name: "元に戻す" }));
+    await screen.findByText("「イントロ」の記録を取り消しました");
+    expect(await attemptIds()).toEqual(["earlier"]);
+  });
+});

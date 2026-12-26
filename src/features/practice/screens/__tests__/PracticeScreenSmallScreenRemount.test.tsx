@@ -50,6 +50,9 @@ jest.mock("@/features/practice/api/useSavePracticePhrase", () => ({
 jest.mock("@/features/practice/api/useRecordPhraseResult", () => ({
   useRecordPhraseResult: () => ({ mutateAsync: async () => {} }),
 }));
+jest.mock("@/features/practice/api/useUndoPhraseResult", () => ({
+  useUndoPhraseResult: () => ({ mutateAsync: jest.fn(async () => null) }),
+}));
 jest.mock("@/features/practice/api/usePhraseAttempts", () => ({
   usePhraseAttempts: () => ({ data: [] }),
 }));
@@ -164,6 +167,6 @@ describe.each([
     });
 
     expect(usePracticeStore.getState().loadedVideoId).toBeNull();
-    expect(screen.getByTestId("practice-finish-notice")).toBeOnTheScreen();
+    expect(screen.getByTestId("undo-toast")).toBeOnTheScreen();
   });
 });

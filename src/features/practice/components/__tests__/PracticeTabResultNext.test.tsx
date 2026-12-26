@@ -41,6 +41,9 @@ jest.mock("@/features/practice/api/useSavePracticePhrase", () => ({
 jest.mock("@/features/practice/api/useRecordPhraseResult", () => ({
   useRecordPhraseResult: () => ({ mutateAsync: jest.fn(async () => {}) }),
 }));
+jest.mock("@/features/practice/api/useUndoPhraseResult", () => ({
+  useUndoPhraseResult: () => ({ mutateAsync: jest.fn(async () => null) }),
+}));
 jest.mock("@/features/practice/api/usePhraseAttempts", () => ({
   usePhraseAttempts: () => ({ data: [] }),
 }));
@@ -182,7 +185,7 @@ describe("PracticeTab の「記録して次の1本へ」の知らせ", () => {
     expect(Haptics.notificationAsync).toHaveBeenCalledWith(Haptics.NotificationFeedbackType.Success);
   });
 
-  it("動画を読み込んだ後の画面に同じ文言の帯を出し、4秒後に消す", async () => {
+  it("動画を読み込んだ後の画面に同じ文言の帯を出し、5秒後に消す", async () => {
     jest.useFakeTimers();
     const props = startAndRender();
 
@@ -192,13 +195,13 @@ describe("PracticeTab の「記録して次の1本へ」の知らせ", () => {
 
     expect(usePracticeStore.getState().loadedVideoId).not.toBeNull();
     expect(screen.getByTestId("practice-video-header")).toBeTruthy();
-    expect(screen.getByTestId("practice-finish-notice")).toHaveTextContent(NEXT_NOTICE);
+    expect(screen.getByTestId("undo-toast")).toHaveTextContent(`${NEXT_NOTICE}元に戻す`);
 
     act(() => {
-      jest.advanceTimersByTime(4000);
+      jest.advanceTimersByTime(5000);
     });
 
-    expect(screen.queryByTestId("practice-finish-notice")).toBeNull();
+    expect(screen.queryByTestId("undo-toast")).toBeNull();
   });
 
   it("読み上げるBPMは、メトロノームが実際に鳴らす範囲内の値", async () => {
@@ -216,6 +219,6 @@ describe("PracticeTab の「記録して次の1本へ」の知らせ", () => {
   it("練習を始めただけでは帯を出さない", () => {
     startAndRender();
 
-    expect(screen.queryByTestId("practice-finish-notice")).toBeNull();
+    expect(screen.queryByTestId("undo-toast")).toBeNull();
   });
 });
