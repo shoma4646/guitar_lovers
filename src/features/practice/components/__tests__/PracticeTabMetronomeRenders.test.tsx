@@ -4,6 +4,8 @@ import { usePracticeStore } from "@/stores/practice";
 import { useMetronomeBeatStore } from "@/stores/metronomeBeat";
 import type { PracticePhrase } from "@/shared/types/models";
 import { PracticeTab } from "../PracticeTab";
+import { MetronomeEngine } from "../MetronomeEngine";
+import { todayGoalBpm } from "@/features/practice/testing/todayGoalBpm";
 
 const PHRASE: PracticePhrase = {
   id: "p1",
@@ -39,10 +41,14 @@ jest.mock("react-native-audio-api", () => ({
     get currentTime() {
       return Date.now() / 1000;
     },
+    resume: jest.fn(async () => {}),
+    suspend: jest.fn(async () => {}),
     close: jest.fn(async () => {}),
   })),
 }));
-jest.mock("@/features/practice/lib/metronomeClick", () => ({ scheduleClick: jest.fn() }));
+jest.mock("@/features/practice/lib/metronomeClick", () => ({
+  scheduleClick: jest.fn(() => ({ endTime: 0, cancel: jest.fn() })),
+}));
 jest.mock("@/features/practice/api/useSavePracticePhrase", () => ({
   useSavePracticePhrase: () => ({ mutateAsync: jest.fn() }),
 }));
@@ -118,15 +124,22 @@ afterEach(() => {
 });
 
 describe("PracticeTab のメトロノーム再生中の描き直し", () => {
-  it("メトロノームの拍が進んでも、練習画面・動画プレイヤー・メニューシートは描き直されない", () => {
+  it("メトロノームの拍が進んでも、練習画面・動画プレイヤー・メニューシートは描き直されない", async () => {
     act(() => {
-      usePracticeStore.getState().startPhrasePractice(PHRASE, 85);
+      usePracticeStore.getState().startPhrasePractice(PHRASE, todayGoalBpm(85));
       // 練習タイマーの1秒ごとの描き直しを混ぜず、拍だけの影響を見る
       usePracticeStore.getState().stopPracticeTimer();
       usePracticeStore.getState().setMetronomeBpm(180);
       usePracticeStore.getState().setMetronomeEnabled(true);
     });
-    render(<PracticeTab onOpenAddVideo={jest.fn()} />);
+    render(
+      <>
+        <MetronomeEngine />
+        <PracticeTab onOpenAddVideo={jest.fn()} />
+      </>,
+    );
+    // 音声エンジンの再開を待つ
+    await act(async () => {});
     act(() => {
       jest.advanceTimersByTime(100);
     });

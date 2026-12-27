@@ -22,7 +22,7 @@ import { ReadErrorCard } from "@/shared/components/molecules/ReadErrorCard";
 import { readStatus, refetchAll } from "@/shared/lib/readFailure";
 import { colors } from "@/shared/theme";
 import { semantic } from "@/shared/theme/semantic";
-import type { PracticeSession, PracticeStats } from "@/shared/types/models";
+import type { PracticePhrase, PracticeSession, PracticeStats } from "@/shared/types/models";
 import { ErrorBoundary } from "@/shared/components/molecules/ErrorBoundary";
 import { useRunAfterDismiss } from "@/shared/hooks/useRunAfterDismiss";
 import { useLocalDay } from "@/shared/hooks/useLocalDay";
@@ -34,6 +34,8 @@ import { useSavePracticeSession } from "@/features/progress/api/useSavePracticeS
 import { useDeletePracticeSession } from "@/features/progress/api/useDeletePracticeSession";
 import { usePracticePhrases } from "@/features/practice/api/usePracticePhrases";
 import { usePhraseAttempts } from "@/features/practice/api/usePhraseAttempts";
+import { PhraseEditSheet } from "@/features/practice/components/PhraseEditSheet";
+import type { PhraseEditRequest } from "@/features/practice/lib/phraseEdit";
 import { pickTodayPick } from "@/features/practice/lib/progression";
 import { useTodayMenu } from "@/features/practice/hooks/useTodayMenu";
 import { calcStats } from "@/features/progress/lib/calcStats";
@@ -65,7 +67,6 @@ type PhraseKind = "active" | "graduated";
 export function ProgressScreen() {
   const router = useRouter();
   const startPhrasePractice = usePracticeStore((s) => s.startPhrasePractice);
-  const activePractice = usePracticeStore((s) => s.activePhrasePractice);
   const setPracticeSubTab = usePracticeStore((s) => s.setPracticeSubTab);
   const setAddVideoSheetOpen = usePracticeStore((s) => s.setAddVideoSheetOpen);
   const confirmSwitch = useConfirmPhraseSwitch();
@@ -79,15 +80,20 @@ export function ProgressScreen() {
   const { mutate: deleteSession } = useDeletePracticeSession();
   const { inProgress, graduated } = usePhraseProgressSummaries();
 
-  const [phraseKind, setPhraseKind] = useState<PhraseKind>("active");
+  const [selectedPhraseKind, setSelectedPhraseKind] = useState<PhraseKind | undefined>(undefined);
   const [showRecentSheet, setShowRecentSheet] = useState(false);
   const [showAllPhrasesSheet, setShowAllPhrasesSheet] = useState(false);
   const [showAddModal, setShowAddModal] = useState(false);
+  const [editRequest, setEditRequest] = useState<PhraseEditRequest | null>(null);
   const [listAreaHeight, setListAreaHeight] = useState<number | undefined>(undefined);
   const [rowHeight, setRowHeight] = useState<number | undefined>(undefined);
   const [showMoreHeight, setShowMoreHeight] = useState(SHOW_MORE_DEFAULT_HEIGHT);
   const { schedule: runAfterRecentSheetDismissed, flush: handleRecentSheetDismissed } =
     useRunAfterDismiss();
+
+  const { schedule: runAfterAllPhrasesSheetDismissed, flush: handleAllPhrasesSheetDismissed } =
+    useRunAfterDismiss();
+  const openRaiseTarget = (phrase: PracticePhrase) => setEditRequest({ phrase, raisesTarget: true });
 
   const localDay = useLocalDay();
 
@@ -143,23 +149,29 @@ export function ProgressScreen() {
     }
     // すでに同じフレーズを練習中なら、completedReps/startedAtをリセットしないよう
     // startPhrasePracticeを呼ばずに練習タブへ戻るだけにする
-    if (activePractice?.phrase.id === todayPick.phrase.id) {
+    if (usePracticeStore.getState().activePhrasePractice?.phrase.id === todayPick.phrase.id) {
       router.push("/(tabs)/practice");
       return;
     }
-    confirmSwitch(() => {
-      startPhrasePractice(todayPick.phrase, todayPick.today.targetBeforeToday);
-      router.push("/(tabs)/practice");
-    });
+    confirmSwitch(
+      () => {
+        startPhrasePractice(todayPick.phrase, todayPick.today.targetBeforeToday);
+        router.push("/(tabs)/practice");
+      },
+      undefined,
+      { onRecordChosen: () => router.push("/(tabs)/practice") },
+    );
   }, [
     todayPick,
-    activePractice,
     confirmSwitch,
     startPhrasePractice,
     setPracticeSubTab,
     setAddVideoSheetOpen,
     router,
   ]);
+
+  const phraseKind =
+    selectedPhraseKind ?? (inProgress.length === 0 && graduated.length > 0 ? "graduated" : "active");
 
   const segmentItems: SegmentedItem<PhraseKind>[] = [
     { value: "active", label: "上達中", suffix: `${inProgress.length}` },
@@ -281,7 +293,7 @@ export function ProgressScreen() {
         <SegmentedControl
           items={segmentItems}
           value={phraseKind}
-          onChange={setPhraseKind}
+          onChange={setSelectedPhraseKind}
           role="tab"
           accessibilityLabel="進捗の種類"
         />
@@ -292,12 +304,14 @@ export function ProgressScreen() {
             {phraseKind === "active" ? (
               <PhraseProgressList
                 items={inProgress}
+                emptyReason={graduated.length > 0 ? "allGraduated" : "noPhrases"}
                 maxItems={listCap}
                 onRowLayout={setRowHeight}
               />
             ) : (
               <GraduatedPhraseList
                 items={graduated}
+                onRaiseTarget={openRaiseTarget}
                 maxItems={listCap}
                 onRowLayout={setRowHeight}
               />
@@ -348,7 +362,14 @@ export function ProgressScreen() {
           inProgress={inProgress}
           graduated={graduated}
           initialKind={phraseKind}
+          onRaiseTarget={(phrase) => {
+            runAfterAllPhrasesSheetDismissed(() => openRaiseTarget(phrase));
+            setShowAllPhrasesSheet(false);
+          }}
+          onDismissed={handleAllPhrasesSheetDismissed}
         />
+
+        {editRequest && <PhraseEditSheet request={editRequest} onClose={() => setEditRequest(null)} />}
 
         <AddSessionModal
           visible={showAddModal}

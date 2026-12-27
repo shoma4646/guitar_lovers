@@ -1,5 +1,6 @@
 import { render, screen, within } from "@testing-library/react-native";
 import { StyleSheet } from "react-native";
+import { colors } from "@/shared/theme";
 import { semantic } from "@/shared/theme/semantic";
 import type { PhraseAttempt, PracticePhrase } from "@/shared/types/models";
 import { TodayPhraseRows } from "../TodayPhraseRows";
@@ -54,16 +55,17 @@ jest.mock("@/features/practice/hooks/usePhraseLongPressActions", () => ({
 }));
 
 function renderTodayRows() {
-  return render(<TodayPhraseRows onStartPhrase={jest.fn()} onOpenAllPhrases={jest.fn()} />);
+  return render(<TodayPhraseRows onEditPhrase={jest.fn()} onStartPhrase={jest.fn()} onOpenAllPhrases={jest.fn()} />);
 }
 
 function renderAllPhrasesSheet() {
-  return render(<AllPhrasesSheet visible onClose={jest.fn()} onStartPhrase={jest.fn()} />);
+  return render(<AllPhrasesSheet onEditPhrase={jest.fn()} visible onClose={jest.fn()} onStartPhrase={jest.fn()} />);
 }
 
 function renderMenuSheet(activePhraseId: string | null = null) {
   return render(
     <PracticeMenuSheet
+      onEditPhrase={jest.fn()}
       visible
       onClose={jest.fn()}
       activePhraseId={activePhraseId}
@@ -73,7 +75,6 @@ function renderMenuSheet(activePhraseId: string | null = null) {
       metronomeBeatsPerBar={4}
       onStepMetronomeBpm={jest.fn()}
       onToggleMetronome={jest.fn()}
-      displaySeconds={0}
       isTimerRunning={false}
       onToggleTimer={jest.fn()}
       onSaveSession={jest.fn()}
@@ -122,6 +123,22 @@ describe.each(sheets)("%sシートの行の今日完了の表示", (_, renderShe
 
     expect(style.minHeight).toBe(56);
     expect(style.height).toBeUndefined();
+  });
+
+  it("卒業済みで今日まだ弾いていない行は「→」を出さず、到達BPMだけを卒業の意味色で出す", () => {
+    renderSheet();
+    const bpm = within(rowOf("卒業済み")).getByTestId("phrase-menu-row-bpm");
+
+    expect(within(rowOf("卒業済み")).queryByText(/→/)).toBeNull();
+    expect(within(rowOf("卒業済み")).getByText(/^140 BPM$/)).toBeTruthy();
+    expect(StyleSheet.flatten(bpm.props.style).color).toBe(semantic.graduated);
+  });
+
+  it("上達中で今日まだ弾いていない行の目標は強調色で出す", () => {
+    renderSheet();
+    const target = within(rowOf("未練習")).getByText(/^\d+$/);
+
+    expect(StyleSheet.flatten(target.props.style).color).toBe(colors.primary);
   });
 
   it("卒業の接頭辞は卒業の意味色で描く", () => {

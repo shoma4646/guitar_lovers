@@ -3,6 +3,7 @@ import { AppState, type AppStateStatus } from "react-native";
 import { usePracticeStore } from "@/stores/practice";
 import type { PracticePhrase } from "@/shared/types/models";
 import { PracticeTab } from "../PracticeTab";
+import { todayGoalBpm } from "@/features/practice/testing/todayGoalBpm";
 
 const PHRASE: PracticePhrase = {
   id: "p1",
@@ -59,8 +60,9 @@ jest.mock("@/features/practice/hooks/useSaveTimerSession", () => ({
   useSaveTimerSession: () => ({ saveTimerSession: jest.fn(), isSaving: false }),
 }));
 jest.mock("@/features/practice/hooks/useCloseVideo", () => ({ useCloseVideo: () => jest.fn() }));
-jest.mock("@/features/practice/hooks/useMetronomeEngine", () => ({
-  useMetronomeEngine: () => ({ bpm: 85, enabled: false, beatsPerBar: 4 }),
+jest.mock("@/shared/hooks/useHardwareBackWhileFocused", () => ({ useHardwareBackWhileFocused: () => {} }));
+jest.mock("@/features/practice/hooks/useMetronomeSettings", () => ({
+  useMetronomeSettings: () => ({ bpm: 85, enabled: false, beatsPerBar: 4 }),
 }));
 jest.mock("@/shared/hooks/useKeepAwakeWhileFocused", () => ({ useKeepAwakeWhileFocused: () => {} }));
 const mockPlayer = {
@@ -126,7 +128,7 @@ afterEach(() => {
 /** 動画を読み込み、練習タブにフォーカスを当てる。返り値はフォーカスを外す関数 */
 function renderLoadingPlayer(): () => void {
   act(() => {
-    usePracticeStore.getState().startPhrasePractice({ ...PHRASE, startSec: 12.7 }, 85);
+    usePracticeStore.getState().startPhrasePractice({ ...PHRASE, startSec: 12.7 }, todayGoalBpm(85));
   });
   render(<PracticeTab onOpenAddVideo={jest.fn()} />);
   let cleanup: void | (() => void) = undefined;

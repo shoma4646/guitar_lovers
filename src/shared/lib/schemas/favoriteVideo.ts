@@ -9,5 +9,3 @@ export const favoriteVideoSchema = z.object({
   /** 追加日時（ISO 8601形式） */
   addedAt: z.iso.datetime(),
 });
-
-export const favoriteVideosSchema = z.array(favoriteVideoSchema);

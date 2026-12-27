@@ -50,6 +50,7 @@ beforeEach(() => {
 function renderMenuSheet() {
   render(
     <PracticeMenuSheet
+      onEditPhrase={jest.fn()}
       visible
       onClose={jest.fn()}
       activePhraseId={null}
@@ -59,7 +60,6 @@ function renderMenuSheet() {
       metronomeBeatsPerBar={4}
       onStepMetronomeBpm={jest.fn()}
       onToggleMetronome={jest.fn()}
-      displaySeconds={0}
       isTimerRunning={false}
       onToggleTimer={jest.fn()}
       onSaveSession={jest.fn()}
@@ -77,7 +77,7 @@ function renderMenuSheet() {
 }
 
 function renderAllPhrasesSheet() {
-  render(<AllPhrasesSheet visible onClose={jest.fn()} onStartPhrase={jest.fn()} />);
+  render(<AllPhrasesSheet onEditPhrase={jest.fn()} visible onClose={jest.fn()} onStartPhrase={jest.fn()} />);
 }
 
 describe.each([

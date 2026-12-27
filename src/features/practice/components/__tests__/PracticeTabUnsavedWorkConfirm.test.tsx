@@ -4,6 +4,7 @@ import type { SavePhraseInput } from "../SavePhraseSheet";
 import { usePracticeStore } from "@/stores/practice";
 import type { PracticePhrase } from "@/shared/types/models";
 import { PracticeTab } from "../PracticeTab";
+import { todayGoalBpm } from "@/features/practice/testing/todayGoalBpm";
 
 const PHRASE: PracticePhrase = {
   id: "p1",
@@ -27,7 +28,7 @@ jest.mock("@react-native-async-storage/async-storage", () => ({
 jest.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
-jest.mock("expo-router", () => ({ useRouter: () => ({ push: jest.fn() }) }));
+jest.mock("expo-router", () => ({ useRouter: () => ({ push: jest.fn() }), useFocusEffect: () => {} }));
 jest.mock("expo-crypto", () => ({ randomUUID: () => "uuid" }));
 jest.mock("@/features/practice/api/useSavePracticePhrase", () => ({
   useSavePracticePhrase: () => ({ mutateAsync: jest.fn(async () => {}) }),
@@ -54,8 +55,8 @@ jest.mock("@/features/practice/hooks/useSaveTimerSession", () => ({
   useSaveTimerSession: () => ({ saveTimerSession: jest.fn(), isSaving: false }),
 }));
 jest.mock("@/features/practice/hooks/usePausePlayerOnBlur", () => ({ usePausePlayerOnBlur: () => () => false }));
-jest.mock("@/features/practice/hooks/useMetronomeEngine", () => ({
-  useMetronomeEngine: () => ({ bpm: 85, enabled: false, beatsPerBar: 4 }),
+jest.mock("@/features/practice/hooks/useMetronomeSettings", () => ({
+  useMetronomeSettings: () => ({ bpm: 85, enabled: false, beatsPerBar: 4 }),
 }));
 jest.mock("@/shared/hooks/useKeepAwakeWhileFocused", () => ({ useKeepAwakeWhileFocused: () => {} }));
 jest.mock("../VideoPlayerCard", () => ({ VideoPlayerCard: () => null }));
@@ -79,6 +80,7 @@ jest.mock("../SavePhraseSheet", () => ({
 const initialState = usePracticeStore.getState();
 const UNSAVED_TITLE = "保存していない内容が消えます";
 const UNSAVED_MESSAGE = "区間 01:23〜01:41とブックマーク2件はまだ保存されていません。切り替えると失われます。";
+const UNSAVED_CLOSE_MESSAGE = "区間 01:23〜01:41とブックマーク2件はまだ保存されていません。閉じると失われます。";
 
 let alertSpy: jest.SpyInstance;
 
@@ -128,19 +130,19 @@ describe("PracticeTab: 保存していない区間・ブックマークがある
     fireEvent.press(screen.getByRole("button", { name: "メニューを開く" }));
     fireEvent.press(screen.getByRole("button", { name: "動画を閉じる" }));
 
-    expect(alertSpy).toHaveBeenCalledWith(UNSAVED_TITLE, UNSAVED_MESSAGE, expect.any(Array));
+    expect(alertSpy).toHaveBeenCalledWith(UNSAVED_TITLE, UNSAVED_CLOSE_MESSAGE, expect.any(Array));
     expectWorkKept();
     pressAlertButton(UNSAVED_TITLE, "キャンセル");
     expectWorkKept();
   });
 
-  it("確認で「切り替える」を選ぶと動画を閉じる", () => {
+  it("確認で「閉じる」を選ぶと動画を閉じる", () => {
     prepareUnsavedWork();
     render(<PracticeTab onOpenAddVideo={jest.fn()} />);
 
     fireEvent.press(screen.getByRole("button", { name: "メニューを開く" }));
     fireEvent.press(screen.getByRole("button", { name: "動画を閉じる" }));
-    pressAlertButton(UNSAVED_TITLE, "切り替える");
+    pressAlertButton(UNSAVED_TITLE, "閉じる");
 
     expect(usePracticeStore.getState().loadedVideoId).toBeNull();
   });
@@ -160,7 +162,7 @@ describe("PracticeTab: 保存していない区間・ブックマークがある
 
   it("今日のメニューから開いた直後（区間が保存済みフレーズと一致）は確認なしで閉じる", () => {
     act(() => {
-      usePracticeStore.getState().startPhrasePractice(PHRASE, 85);
+      usePracticeStore.getState().startPhrasePractice(PHRASE, todayGoalBpm(85));
     });
     render(<PracticeTab onOpenAddVideo={jest.fn()} />);
 
@@ -225,7 +227,7 @@ describe("PracticeTab: ABループの「×」", () => {
 
   it("保存済みフレーズと同じ区間なら確認なしで解除する", () => {
     act(() => {
-      usePracticeStore.getState().startPhrasePractice(PHRASE, 85);
+      usePracticeStore.getState().startPhrasePractice(PHRASE, todayGoalBpm(85));
     });
     render(<PracticeTab onOpenAddVideo={jest.fn()} />);
 

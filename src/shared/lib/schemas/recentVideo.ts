@@ -8,5 +8,3 @@ export const recentVideoSchema = z.object({
   /** 最終視聴日時（ISO 8601形式） */
   lastWatchedAt: z.iso.datetime(),
 });
-
-export const recentVideosSchema = z.array(recentVideoSchema);

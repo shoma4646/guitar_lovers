@@ -15,6 +15,7 @@ import type {
   GraduatedPhraseSummary,
   PhraseProgressSummary,
 } from "@/features/progress/lib/phraseProgress";
+import type { PracticePhrase } from "@/shared/types/models";
 
 type PhraseKind = "active" | "graduated";
 
@@ -25,6 +26,10 @@ type Props = {
   graduated: GraduatedPhraseSummary[];
   /** 開いたときに表示するセグメント（画面側で選択中だった方を引き継ぐ） */
   initialKind: PhraseKind;
+  /** 卒業の行の「目標を上げる」を押したときに呼ぶ */
+  onRaiseTarget: (phrase: PracticePhrase) => void;
+  /** シートが閉じ終わった後に呼ぶ */
+  onDismissed?: () => void;
 };
 
 export function AllPhrasesProgressSheet({
@@ -33,6 +38,8 @@ export function AllPhrasesProgressSheet({
   inProgress,
   graduated,
   initialKind,
+  onRaiseTarget,
+  onDismissed,
 }: Props) {
   const [kind, setKind] = useState<PhraseKind>(initialKind);
   const [wasVisible, setWasVisible] = useState(visible);
@@ -54,7 +61,7 @@ export function AllPhrasesProgressSheet({
   ];
 
   return (
-    <BottomSheet visible={visible} onClose={onClose} title="フレーズの上達" scrollable={false}>
+    <BottomSheet visible={visible} onClose={onClose} title="フレーズの上達" scrollable={false} onDismissed={onDismissed}>
       <SegmentedControl
         items={items}
         value={kind}
@@ -64,9 +71,12 @@ export function AllPhrasesProgressSheet({
       />
       <ScrollView testID="all-phrases-progress-scroll" style={styles.scroll} showsVerticalScrollIndicator={false}>
         {kind === "active" ? (
-          <PhraseProgressList items={inProgress} />
+          <PhraseProgressList
+            items={inProgress}
+            emptyReason={graduated.length > 0 ? "allGraduated" : "noPhrases"}
+          />
         ) : (
-          <GraduatedPhraseList items={graduated} />
+          <GraduatedPhraseList items={graduated} onRaiseTarget={onRaiseTarget} />
         )}
       </ScrollView>
     </BottomSheet>

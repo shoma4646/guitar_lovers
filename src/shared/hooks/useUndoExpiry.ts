@@ -1,9 +1,15 @@
 import { useEffect, useRef } from "react";
-import { AccessibilityInfo } from "react-native";
+import { AccessibilityInfo, Platform } from "react-native";
 import { useScreenReaderEnabled } from "./useScreenReaderEnabled";
 
 /** 取り消しを受け付ける最短の時間 */
 export const UNDO_DURATION_MS = 5000;
+
+function recommendedUndoTimeoutMs(): Promise<number> {
+  // Web版にはOSの推奨時間を返すAPIが無く、呼ぶと画面ごと落ちる
+  if (Platform.OS === "web") return Promise.resolve(UNDO_DURATION_MS);
+  return AccessibilityInfo.getRecommendedTimeoutMillis(UNDO_DURATION_MS);
+}
 
 /**
  * 取り消し待ちの項目（pending）がある間、5秒とOSの推奨時間の長い方が経ったら expire を呼ぶ。
@@ -22,7 +28,7 @@ export function useUndoExpiry(pending: unknown, expire: () => void): void {
     if (pending == null || screenReaderEnabled) return;
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    void AccessibilityInfo.getRecommendedTimeoutMillis(UNDO_DURATION_MS).then((recommendedMs) => {
+    void recommendedUndoTimeoutMs().then((recommendedMs) => {
       if (cancelled) return;
       timer = setTimeout(() => expireRef.current(), Math.max(UNDO_DURATION_MS, recommendedMs));
     });

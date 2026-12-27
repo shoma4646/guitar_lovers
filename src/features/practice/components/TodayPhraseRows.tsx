@@ -2,7 +2,7 @@
  * 今日のフレーズ一覧（今日の1本・卒業済みを除く先頭3件）
  *
  * 今日の練習メニューから「今日の1本」と卒業済みフレーズを除いた残りを一覧表示する。
- * 行タップで練習を再開し、長押しでアーカイブ・削除できる。全件は別シートへ逃がす。
+ * 行タップで練習を再開し、長押しで編集・アーカイブ・削除できる。全件は別シートへ逃がす。
  */
 
 import { View, Text, ActivityIndicator } from "react-native";
@@ -15,20 +15,23 @@ import { pickTodayPick } from "@/features/practice/lib/progression";
 import { usePhraseLongPressActions } from "@/features/practice/hooks/usePhraseLongPressActions";
 import { useTodayMenu } from "@/features/practice/hooks/useTodayMenu";
 import { PhraseMenuRow, needsLeadingIcon } from "./PhraseMenuRow";
-import type { PracticePhrase } from "@/shared/types/models";
+import type { PhraseEditRequest } from "@/features/practice/lib/phraseEdit";
+import type { PracticePhrase, TodayGoalBpm } from "@/shared/types/models";
 
 /** カード内に表示する行数。それ以上は「すべてのフレーズ」シートへ */
 const VISIBLE_COUNT = 3;
 
 type Props = {
-  onStartPhrase: (phrase: PracticePhrase, startBpm: number) => void;
+  onStartPhrase: (phrase: PracticePhrase, startBpm: TodayGoalBpm) => void;
   onOpenAllPhrases: () => void;
+  /** 整理メニューで編集を選んだときに呼ぶ */
+  onEditPhrase: (request: PhraseEditRequest) => void;
 };
 
-export function TodayPhraseRows({ onStartPhrase, onOpenAllPhrases }: Props) {
+export function TodayPhraseRows({ onStartPhrase, onOpenAllPhrases, onEditPhrase }: Props) {
   const { isLoading: isLoadingPhrases } = usePracticePhrases();
   const { isLoading: isLoadingAttempts } = usePhraseAttempts();
-  const handleLongPress = usePhraseLongPressActions();
+  const handleLongPress = usePhraseLongPressActions(onEditPhrase);
   const menuItems = useTodayMenu();
 
   if (isLoadingPhrases || isLoadingAttempts) {
@@ -54,21 +57,26 @@ export function TodayPhraseRows({ onStartPhrase, onOpenAllPhrases }: Props) {
     />
   );
 
+  const allPhrasesOnlyCard = (
+    <Card background={colors.surfaceContainerLow} style={{ gap: 8 }}>
+      {allPhrasesButton}
+    </Card>
+  );
+
   if (!todayPick) {
     // 保存済みフレーズが1件も無ければ、TodayPickCard側の案内で十分なのでここは何も出さない
     if (menuItems.length === 0) return null;
     // 全件卒業済み: 練習すべき行は無いので、全件シートへの導線だけ残す
-    return (
-      <Card background={colors.surfaceContainerLow} style={{ gap: 8 }}>
-        {allPhrasesButton}
-      </Card>
-    );
+    return allPhrasesOnlyCard;
   }
 
   const rest = menuItems.filter(
     (entry) => entry !== todayPick && entry.priority !== "graduated",
   );
-  if (rest.length === 0) return null;
+  if (rest.length === 0) {
+    // 今日の1本のほかは卒業済みだけ: 行は無いが、卒業したフレーズの一覧と整理への導線は残す
+    return menuItems.length >= 2 ? allPhrasesOnlyCard : null;
+  }
 
   const rows = rest.map((entry) => ({
     entry,

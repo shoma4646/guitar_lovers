@@ -38,6 +38,7 @@ function setup(onSubmit = jest.fn(), completedReps = 2, hasNextPhrase = true, ph
       phrase={phrase}
       bpm={85}
       progress={null}
+      attempts={[]}
       phraseElapsedSeconds={phraseElapsedSeconds}
       completedReps={completedReps}
       onChangeCompletedReps={onChangeCompletedReps}
@@ -123,6 +124,7 @@ describe("PhraseResultSheet の見出し", () => {
         phrase={{ ...phrase, name: longName }}
         bpm={85}
         progress={null}
+        attempts={[]}
         phraseElapsedSeconds={60}
         completedReps={0}
         onChangeCompletedReps={jest.fn()}
@@ -165,6 +167,11 @@ describe("PhraseResultSheet の練習時間", () => {
   it("60分を超えると時:分:秒で表示する", () => {
     setup(jest.fn(), 2, true, 4500);
     expect(screen.getByText(/練習時間 1:15:00/)).toBeTruthy();
+  });
+
+  it("読み上げ名は「練習時間 15分」で、表示は mm:ss のまま", () => {
+    setup(jest.fn(), 2, true, 900);
+    expect(screen.getByText(/練習時間 15:00/).props.accessibilityLabel).toBe("練習時間 15分");
   });
 });
 

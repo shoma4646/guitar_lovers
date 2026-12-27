@@ -38,6 +38,7 @@ describe("TodayPickCard（フレーズ0本の空状態）", () => {
     const onTryPreset = jest.fn();
     render(
       <TodayPickCard
+        onEditPhrase={jest.fn()}
         onStartPhrase={jest.fn()}
         onTryPreset={onTryPreset}
         onOpenAddVideo={onOpenAddVideo}
@@ -56,7 +57,7 @@ describe("TodayPickCard（フレーズ0本の空状態）", () => {
   });
 
   it("動画追加からフレーズ保存までの3ステップを案内する", () => {
-    render(<TodayPickCard onStartPhrase={jest.fn()} onTryPreset={jest.fn()} onOpenAddVideo={jest.fn()} />);
+    render(<TodayPickCard onEditPhrase={jest.fn()} onStartPhrase={jest.fn()} onTryPreset={jest.fn()} onOpenAddVideo={jest.fn()} />);
     expect(screen.getByText("YouTubeのURLを貼る")).toBeTruthy();
     expect(screen.getByText("A・Bで区間を囲んで保存")).toBeTruthy();
     expect(screen.getByText("翌日からワンタップで練習")).toBeTruthy();
@@ -83,7 +84,7 @@ describe("TodayPickCard（全フレーズ卒業済み）", () => {
       },
     ];
     const onOpenAddVideo = jest.fn();
-    render(<TodayPickCard onStartPhrase={jest.fn()} onTryPreset={jest.fn()} onOpenAddVideo={onOpenAddVideo} />);
+    render(<TodayPickCard onEditPhrase={jest.fn()} onStartPhrase={jest.fn()} onTryPreset={jest.fn()} onOpenAddVideo={onOpenAddVideo} />);
 
     expect(screen.getByText("今日の1本は全て目標BPMに到達しました")).toBeTruthy();
     const addVideo = screen.getByRole("button", { name: "動画を追加" });
@@ -100,7 +101,7 @@ describe("TodayPickCard（記録の読み出し失敗）", () => {
     ["練習結果", mockAttemptsQuery],
   ])("%sを読み込めないときは、0本の空状態ではなく読み込み失敗と再読み込みボタンを出す", (_name, failed) => {
     failed.data = undefined;
-    render(<TodayPickCard onStartPhrase={jest.fn()} onTryPreset={jest.fn()} onOpenAddVideo={jest.fn()} />);
+    render(<TodayPickCard onEditPhrase={jest.fn()} onStartPhrase={jest.fn()} onTryPreset={jest.fn()} onOpenAddVideo={jest.fn()} />);
 
     expect(screen.getByText("練習の記録を読み込めませんでした")).toBeTruthy();
     expect(screen.queryByText("練習したいフレーズを登録しよう")).toBeNull();
@@ -130,7 +131,7 @@ describe("TodayPickCard（今日の1本の進捗バー）", () => {
         updatedAt: "2026-09-01T00:00:00.000Z",
       },
     ];
-    render(<TodayPickCard onStartPhrase={jest.fn()} onTryPreset={jest.fn()} onOpenAddVideo={jest.fn()} />);
+    render(<TodayPickCard onEditPhrase={jest.fn()} onStartPhrase={jest.fn()} onTryPreset={jest.fn()} onOpenAddVideo={jest.fn()} />);
   });
 
   it("「開始 N」「卒業 N」は1行に固定する", () => {
@@ -173,7 +174,7 @@ describe("TodayPickCard（前回BPM → 今日の目標が文字サイズを大�
         updatedAt: "2026-09-01T00:00:00.000Z",
       },
     ];
-    render(<TodayPickCard onStartPhrase={jest.fn()} onTryPreset={jest.fn()} onOpenAddVideo={jest.fn()} />);
+    render(<TodayPickCard onEditPhrase={jest.fn()} onStartPhrase={jest.fn()} onTryPreset={jest.fn()} onOpenAddVideo={jest.fn()} />);
   });
 
   it("前回・矢印・目標の数値Text 3つすべてに数字用の文字サイズ上限が付いている", () => {
@@ -226,7 +227,7 @@ describe("TodayPickCard（理由の行と区間時刻が切れない）", () => 
     mockAttemptsQuery.data = result
       ? [{ id: "a1", phraseId: "p1", date: "2026-09-02T00:00:00.000Z", bpm: 155, result }]
       : [];
-    render(<TodayPickCard onStartPhrase={jest.fn()} onTryPreset={jest.fn()} onOpenAddVideo={jest.fn()} />);
+    render(<TodayPickCard onEditPhrase={jest.fn()} onStartPhrase={jest.fn()} onTryPreset={jest.fn()} onOpenAddVideo={jest.fn()} />);
 
     expect(screen.getByText(reason)).toBeTruthy();
     const goal = screen.getByText(/^目標まであと\d+BPM$/);
@@ -234,7 +235,7 @@ describe("TodayPickCard（理由の行と区間時刻が切れない）", () => 
   });
 
   it("区間時刻は動画名とは別のTextで、切り詰めない", () => {
-    render(<TodayPickCard onStartPhrase={jest.fn()} onTryPreset={jest.fn()} onOpenAddVideo={jest.fn()} />);
+    render(<TodayPickCard onEditPhrase={jest.fn()} onStartPhrase={jest.fn()} onTryPreset={jest.fn()} onOpenAddVideo={jest.fn()} />);
 
     const range = screen.getByText("00:10-00:20");
     expect(range.props.numberOfLines).toBeUndefined();
@@ -243,7 +244,7 @@ describe("TodayPickCard（理由の行と区間時刻が切れない）", () => 
 
   it("終了位置が1時間以上なら、両方の点を時の桁付きで揃えて表示する", () => {
     mockPhrasesQuery.data = [{ ...(mockPhrasesQuery.data![0] as object), startSec: 485, endSec: 4210 }];
-    render(<TodayPickCard onStartPhrase={jest.fn()} onTryPreset={jest.fn()} onOpenAddVideo={jest.fn()} />);
+    render(<TodayPickCard onEditPhrase={jest.fn()} onStartPhrase={jest.fn()} onTryPreset={jest.fn()} onOpenAddVideo={jest.fn()} />);
 
     expect(screen.getByText("0:08:05-1:10:10")).toBeTruthy();
   });
@@ -294,7 +295,7 @@ describe("TodayPickCard（読み上げのまとまり）", () => {
       },
     ];
     mockAttemptsQuery.data = [];
-    render(<TodayPickCard onStartPhrase={jest.fn()} onTryPreset={jest.fn()} onOpenAddVideo={jest.fn()} />);
+    render(<TodayPickCard onEditPhrase={jest.fn()} onStartPhrase={jest.fn()} onTryPreset={jest.fn()} onOpenAddVideo={jest.fn()} />);
   });
 
   it("読み上げ要素は見出し・フレーズ・BPM・進捗バー・開始ボタンの5つ", () => {

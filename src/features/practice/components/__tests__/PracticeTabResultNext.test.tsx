@@ -4,6 +4,7 @@ import { AccessibilityInfo, Alert } from "react-native";
 import { usePracticeStore } from "@/stores/practice";
 import type { PracticePhrase } from "@/shared/types/models";
 import { PracticeTab } from "../PracticeTab";
+import { todayGoalBpm } from "@/features/practice/testing/todayGoalBpm";
 
 const PHRASE: PracticePhrase = {
   id: "p1",
@@ -27,7 +28,7 @@ jest.mock("@react-native-async-storage/async-storage", () => ({
 jest.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
-jest.mock("expo-router", () => ({ useRouter: () => ({ push: jest.fn() }) }));
+jest.mock("expo-router", () => ({ useRouter: () => ({ push: jest.fn() }), useFocusEffect: () => {} }));
 jest.mock("expo-crypto", () => ({ randomUUID: () => "uuid" }));
 jest.mock("expo-haptics", () => ({
   selectionAsync: jest.fn(async () => {}),
@@ -39,6 +40,9 @@ jest.mock("@/features/practice/api/useSavePracticePhrase", () => ({
 }));
 jest.mock("@/features/practice/api/useRecordPhraseResult", () => ({
   useRecordPhraseResult: () => ({ mutateAsync: jest.fn(async () => {}) }),
+}));
+jest.mock("@/features/practice/api/useUndoPhraseResult", () => ({
+  useUndoPhraseResult: () => ({ mutateAsync: jest.fn(async () => null) }),
 }));
 jest.mock("@/features/practice/api/usePhraseAttempts", () => ({
   usePhraseAttempts: () => ({ data: [] }),
@@ -61,8 +65,8 @@ jest.mock("@/features/practice/hooks/useSaveTimerSession", () => ({
 }));
 jest.mock("@/features/practice/hooks/useCloseVideo", () => ({ useCloseVideo: () => jest.fn() }));
 jest.mock("@/features/practice/hooks/usePausePlayerOnBlur", () => ({ usePausePlayerOnBlur: () => () => false }));
-jest.mock("@/features/practice/hooks/useMetronomeEngine", () => ({
-  useMetronomeEngine: () => ({ bpm: 85, enabled: false, beatsPerBar: 4 }),
+jest.mock("@/features/practice/hooks/useMetronomeSettings", () => ({
+  useMetronomeSettings: () => ({ bpm: 85, enabled: false, beatsPerBar: 4 }),
 }));
 jest.mock("@/shared/hooks/useKeepAwakeWhileFocused", () => ({ useKeepAwakeWhileFocused: () => {} }));
 jest.mock("../VideoPlayerCard", () => ({ VideoPlayerCard: () => null }));
@@ -92,7 +96,7 @@ beforeEach(() => {
 
 function startAndRender() {
   act(() => {
-    usePracticeStore.getState().startPhrasePractice(PHRASE, 85);
+    usePracticeStore.getState().startPhrasePractice(PHRASE, todayGoalBpm(85));
   });
   render(<PracticeTab onOpenAddVideo={jest.fn()} />);
   const props = mockResultSheet.props;
@@ -181,7 +185,7 @@ describe("PracticeTab の「記録して次の1本へ」の知らせ", () => {
     expect(Haptics.notificationAsync).toHaveBeenCalledWith(Haptics.NotificationFeedbackType.Success);
   });
 
-  it("動画を読み込んだ後の画面に同じ文言の帯を出し、4秒後に消す", async () => {
+  it("動画を読み込んだ後の画面に同じ文言の帯を出し、5秒後に消す", async () => {
     jest.useFakeTimers();
     const props = startAndRender();
 
@@ -191,13 +195,13 @@ describe("PracticeTab の「記録して次の1本へ」の知らせ", () => {
 
     expect(usePracticeStore.getState().loadedVideoId).not.toBeNull();
     expect(screen.getByTestId("practice-video-header")).toBeTruthy();
-    expect(screen.getByTestId("practice-finish-notice")).toHaveTextContent(NEXT_NOTICE);
+    expect(screen.getByTestId("undo-toast")).toHaveTextContent(`${NEXT_NOTICE}元に戻す`);
 
     act(() => {
-      jest.advanceTimersByTime(4000);
+      jest.advanceTimersByTime(5000);
     });
 
-    expect(screen.queryByTestId("practice-finish-notice")).toBeNull();
+    expect(screen.queryByTestId("undo-toast")).toBeNull();
   });
 
   it("読み上げるBPMは、メトロノームが実際に鳴らす範囲内の値", async () => {
@@ -215,6 +219,6 @@ describe("PracticeTab の「記録して次の1本へ」の知らせ", () => {
   it("練習を始めただけでは帯を出さない", () => {
     startAndRender();
 
-    expect(screen.queryByTestId("practice-finish-notice")).toBeNull();
+    expect(screen.queryByTestId("undo-toast")).toBeNull();
   });
 });

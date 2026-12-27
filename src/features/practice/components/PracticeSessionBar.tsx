@@ -177,6 +177,8 @@ const styles = StyleSheet.create({
     borderRadius: 22,
     alignItems: "center",
     justifyContent: "center",
+    borderWidth: 1,
+    borderColor: semantic.sessionBarOn,
   },
   incrementButton: {
     height: 44,

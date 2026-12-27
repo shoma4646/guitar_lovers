@@ -16,12 +16,11 @@ import {
   describePlayerError,
   describePlayerErrorTitle,
   isPermanentPlayerError,
+  PLAYER_LOAD_FAILED_CODE,
 } from "@/features/practice/lib/playerError";
 import { useCloseVideo } from "@/features/practice/hooks/useCloseVideo";
 import { usePhraseLongPressActions } from "@/features/practice/hooks/usePhraseLongPressActions";
-
-/** 読み込み失敗（通信エラー）を表すプレイヤーのエラーコード */
-const LOAD_FAILED_CODE = -1;
+import type { PhraseEditRequest } from "@/features/practice/lib/phraseEdit";
 
 type Props = {
   /** YouTube IFrame Player APIのエラーコード */
@@ -30,18 +29,20 @@ type Props = {
   onStartNextPhrase?: () => void;
   /** 動画の入力シートを開く。練習中のフレーズが無いときの「別の動画を読み込む」から呼ぶ */
   onOpenAddVideo: () => void;
+  /** 整理メニューで編集を選んだときに呼ぶ */
+  onEditPhrase: (request: PhraseEditRequest) => void;
 };
 
-export function VideoErrorCard({ code, onStartNextPhrase, onOpenAddVideo }: Props) {
+export function VideoErrorCard({ code, onStartNextPhrase, onOpenAddVideo, onEditPhrase }: Props) {
   const reloadVideo = usePracticeStore((s) => s.reloadVideo);
   const activePhrase = usePracticeStore((s) => s.activePhrasePractice?.phrase ?? null);
   const hasActivePhrase = activePhrase !== null;
   const closeVideo = useCloseVideo();
-  const organizePhrase = usePhraseLongPressActions();
+  const organizePhrase = usePhraseLongPressActions(onEditPhrase);
 
   const title = describePlayerErrorTitle(code);
   const message = describePlayerError(code);
-  const canReload = code === LOAD_FAILED_CODE;
+  const canReload = code === PLAYER_LOAD_FAILED_CODE;
   const unplayablePhrase = activePhrase !== null && isPermanentPlayerError(code) ? activePhrase : null;
   const canStartNext = unplayablePhrase !== null && onStartNextPhrase !== undefined;
 
@@ -69,7 +70,7 @@ export function VideoErrorCard({ code, onStartNextPhrase, onOpenAddVideo }: Prop
           label="このフレーズを整理"
           onPress={() => organizePhrase(unplayablePhrase)}
           variant="outline"
-          accessibilityHint="アーカイブまたは削除を選べます"
+          accessibilityHint="編集・アーカイブ・削除を選べます"
         />
       ) : null}
       {hasActivePhrase ? (

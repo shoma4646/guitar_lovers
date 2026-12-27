@@ -324,3 +324,339 @@ exports[`保存データの形式とスキーマバージョン 形式を変え�
   },
 }
 `;
+
+exports[`保存データの形式とスキーマバージョン 練習の続きの形式を変えたときは、専用の版も上がっている（移行せず、版が違う保存データは捨てる）: practice draft v1 1`] = `
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "savedAt": {
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+      "type": "string",
+    },
+    "timer": {
+      "anyOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "elapsedMs": {
+              "maximum": 9007199254740991,
+              "minimum": -9007199254740991,
+              "type": "integer",
+            },
+            "startedAt": {
+              "anyOf": [
+                {
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer",
+                },
+                {
+                  "type": "null",
+                },
+              ],
+            },
+          },
+          "required": [
+            "elapsedMs",
+            "startedAt",
+          ],
+          "type": "object",
+        },
+        {
+          "type": "null",
+        },
+      ],
+    },
+    "version": {
+      "const": 1,
+      "type": "number",
+    },
+    "video": {
+      "anyOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "abLoop": {
+              "additionalProperties": false,
+              "properties": {
+                "enabled": {
+                  "type": "boolean",
+                },
+                "pointA": {
+                  "anyOf": [
+                    {
+                      "minimum": 0,
+                      "type": "number",
+                    },
+                    {
+                      "type": "null",
+                    },
+                  ],
+                },
+                "pointB": {
+                  "anyOf": [
+                    {
+                      "minimum": 0,
+                      "type": "number",
+                    },
+                    {
+                      "type": "null",
+                    },
+                  ],
+                },
+              },
+              "required": [
+                "pointA",
+                "pointB",
+                "enabled",
+              ],
+              "type": "object",
+            },
+            "activePractice": {
+              "anyOf": [
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "completedReps": {
+                      "maximum": 9007199254740991,
+                      "minimum": 0,
+                      "type": "integer",
+                    },
+                    "goalBpm": {
+                      "maximum": 240,
+                      "minimum": 40,
+                      "type": "integer",
+                    },
+                    "phrase": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "archivedAt": {
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                          "type": "string",
+                        },
+                        "createdAt": {
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                          "type": "string",
+                        },
+                        "currentBpm": {
+                          "maximum": 240,
+                          "minimum": 40,
+                          "type": "integer",
+                        },
+                        "endSec": {
+                          "minimum": 0,
+                          "type": "number",
+                        },
+                        "graduatedAt": {
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                          "type": "string",
+                        },
+                        "id": {
+                          "type": "string",
+                        },
+                        "initialBpm": {
+                          "maximum": 240,
+                          "minimum": 40,
+                          "type": "integer",
+                        },
+                        "name": {
+                          "type": "string",
+                        },
+                        "playbackRate": {
+                          "anyOf": [
+                            {
+                              "const": 0.5,
+                              "type": "number",
+                            },
+                            {
+                              "const": 0.75,
+                              "type": "number",
+                            },
+                            {
+                              "const": 1,
+                              "type": "number",
+                            },
+                            {
+                              "const": 1.25,
+                              "type": "number",
+                            },
+                            {
+                              "const": 1.5,
+                              "type": "number",
+                            },
+                            {
+                              "const": 2,
+                              "type": "number",
+                            },
+                          ],
+                        },
+                        "startSec": {
+                          "minimum": 0,
+                          "type": "number",
+                        },
+                        "targetBpm": {
+                          "maximum": 240,
+                          "minimum": 40,
+                          "type": "integer",
+                        },
+                        "updatedAt": {
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                          "type": "string",
+                        },
+                        "videoId": {
+                          "pattern": "^[A-Za-z0-9_-]{11}$",
+                          "type": "string",
+                        },
+                        "videoTitle": {
+                          "type": "string",
+                        },
+                      },
+                      "required": [
+                        "id",
+                        "videoId",
+                        "videoTitle",
+                        "name",
+                        "startSec",
+                        "endSec",
+                        "currentBpm",
+                        "targetBpm",
+                        "playbackRate",
+                        "createdAt",
+                        "updatedAt",
+                      ],
+                      "type": "object",
+                    },
+                    "startedAt": {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer",
+                    },
+                    "targetReps": {
+                      "exclusiveMinimum": 0,
+                      "maximum": 9007199254740991,
+                      "type": "integer",
+                    },
+                  },
+                  "required": [
+                    "phrase",
+                    "goalBpm",
+                    "targetReps",
+                    "completedReps",
+                    "startedAt",
+                  ],
+                  "type": "object",
+                },
+                {
+                  "type": "null",
+                },
+              ],
+            },
+            "bookmarks": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "createdAt": {
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                    "type": "string",
+                  },
+                  "id": {
+                    "type": "string",
+                  },
+                  "label": {
+                    "type": "string",
+                  },
+                  "time": {
+                    "minimum": 0,
+                    "type": "number",
+                  },
+                },
+                "required": [
+                  "id",
+                  "time",
+                  "createdAt",
+                ],
+                "type": "object",
+              },
+              "type": "array",
+            },
+            "id": {
+              "pattern": "^[A-Za-z0-9_-]{11}$",
+              "type": "string",
+            },
+            "metronomeBpm": {
+              "maximum": 240,
+              "minimum": 40,
+              "type": "integer",
+            },
+            "pendingAttemptId": {
+              "type": [
+                "string",
+                "null",
+              ],
+            },
+            "playbackRate": {
+              "anyOf": [
+                {
+                  "const": 0.5,
+                  "type": "number",
+                },
+                {
+                  "const": 0.75,
+                  "type": "number",
+                },
+                {
+                  "const": 1,
+                  "type": "number",
+                },
+                {
+                  "const": 1.25,
+                  "type": "number",
+                },
+                {
+                  "const": 1.5,
+                  "type": "number",
+                },
+                {
+                  "const": 2,
+                  "type": "number",
+                },
+              ],
+            },
+            "title": {
+              "type": "string",
+            },
+          },
+          "required": [
+            "id",
+            "title",
+            "abLoop",
+            "bookmarks",
+            "playbackRate",
+            "metronomeBpm",
+            "activePractice",
+            "pendingAttemptId",
+          ],
+          "type": "object",
+        },
+        {
+          "type": "null",
+        },
+      ],
+    },
+  },
+  "required": [
+    "version",
+    "savedAt",
+    "video",
+    "timer",
+  ],
+  "type": "object",
+}
+`;

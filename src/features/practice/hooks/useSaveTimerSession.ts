@@ -4,13 +4,12 @@ import { randomUUID } from "expo-crypto";
 import { useSavePracticeSession } from "@/features/progress/api/useSavePracticeSession";
 import { LONG_SESSION_SECONDS } from "@/shared/constants/practiceSession";
 import type { PracticeSession } from "@/shared/types/models";
+import { practiceTimerSeconds, usePracticeStore } from "@/stores/practice";
 
 /** これ未満の練習時間は記録前に確認する */
 const SHORT_SESSION_SECONDS = 30;
 
 type Params = {
-  /** 練習タイマーの計測秒数 */
-  seconds: number;
   videoId: string | null;
   /** 保存に成功したときに呼ぶ（タイマーのリセット等） */
   onSaved: () => void;
@@ -19,11 +18,11 @@ type Params = {
 };
 
 /**
- * 練習タイマーの計測時間を練習セッションとして記録する。
+ * 練習タイマーの、呼んだ時点までの計測時間を練習セッションとして記録する。
  * 0秒は記録せず案内し、30秒未満と3時間以上は確認してから記録する。
  * 保存中・確認中の再実行は無視する。保存失敗は外へ投げない
  */
-export function useSaveTimerSession({ seconds, videoId, onSaved, onDiscard }: Params) {
+export function useSaveTimerSession({ videoId, onSaved, onDiscard }: Params) {
   const { mutateAsync: saveSession } = useSavePracticeSession();
   const [isSaving, setIsSaving] = useState(false);
   const isBusyRef = useRef(false);
@@ -48,6 +47,7 @@ export function useSaveTimerSession({ seconds, videoId, onSaved, onDiscard }: Pa
 
   const saveTimerSession = useCallback(async () => {
     if (isBusyRef.current) return;
+    const seconds = practiceTimerSeconds(usePracticeStore.getState(), Date.now());
     if (seconds <= 0) {
       Alert.alert("記録できません", "記録する練習時間がありません");
       return;
@@ -86,7 +86,7 @@ export function useSaveTimerSession({ seconds, videoId, onSaved, onDiscard }: Pa
       return;
     }
     await commit(session);
-  }, [commit, onDiscard, seconds, videoId]);
+  }, [commit, onDiscard, videoId]);
 
   return { saveTimerSession, isSaving };
 }

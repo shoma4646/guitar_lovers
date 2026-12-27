@@ -4,7 +4,8 @@
  */
 
 import { create } from "zustand";
-import type { ABLoop, Bookmark, PracticePhrase } from "@/shared/types/models";
+import type { PracticeDraft } from "@/shared/lib/schemas/practiceDraft";
+import type { ABLoop, Bookmark, PracticePhrase, TodayGoalBpm } from "@/shared/types/models";
 import { clampBpm } from "@/shared/constants/bpm";
 import { isYouTubeVideoId } from "@/shared/lib/schemas/youtubeVideoId";
 import type { PlaybackRate } from "@/shared/constants/playback";
@@ -21,7 +22,7 @@ export const DEFAULT_TARGET_REPS = 3;
 export type ActivePhrasePractice = {
   phrase: PracticePhrase;
   /** 練習開始時の今日の目標BPM */
-  goalBpm: number;
+  goalBpm: TodayGoalBpm;
   /** 今日の目標BPMで弾く目標回数 */
   targetReps: number;
   /** 弾き終えた回数 */
@@ -47,7 +48,7 @@ interface PracticeState {
   playbackRate: PlaybackRate;
   /**
    * 動画読み込み時の初期再生位置（秒）
-   * loadVideo呼び出し時のみ更新する。setABLoopでのA点調整では変えない
+   * loadVideo・rebuildPlayer呼び出し時のみ更新する。setABLoopでのA点調整では変えない
    * （WebViewの再読み込みをフレーズ練習開始時のみに限定するため）
    */
   videoStartSeconds: number;
@@ -58,7 +59,7 @@ interface PracticeState {
    */
   videoInitialRate: PlaybackRate;
   /**
-   * プレイヤーを作り直すloadVideo・reloadVideoのたびにインクリメントされる値
+   * プレイヤーを作り直すloadVideo・reloadVideo・rebuildPlayerのたびにインクリメントされる値
    * WebViewのkeyに渡し、HTML文字列が同一でも強制再マウント（＝再読み込み）させるために使う
    */
   videoLoadNonce: number;
@@ -67,6 +68,12 @@ interface PracticeState {
    * 画面側はこの変化を受けて、videoStartSeconds・videoInitialRate・区間をプレイヤーへ送り直す
    */
   videoRetargetNonce: number;
+  /** 準備完了時に再生を始めず一時停止にするか。利用者が再生を求めていないのに音が出ないよう、起動時に戻した動画とrebuildPlayerで作り直した動画だけtrueにする */
+  videoStartsPaused: boolean;
+
+  // --- 練習の続き ---
+  /** 練習の続きを戻したことを、まだ画面で知らせていないか */
+  restoredNoticePending: boolean;
 
   // --- 練習サブタブ ---
   /** Practice画面のサブタブ選択状態。画面遷移をまたいで保持し、loadVideoのたびに「練習」へ戻す */
@@ -110,6 +117,13 @@ interface PracticeState {
   /** 動画追加シートの開閉。練習タブの外（進捗タブ等）からも開けるようストアに持つ */
   addVideoSheetOpen: boolean;
 
+  // --- 記録シートを開く依頼 ---
+  /**
+   * 切り替えの確認で「記録する」を選んだときの、練習タブへの記録シートを開く依頼。
+   * afterSheetDismissed は開いていたシートが閉じ終わるのを待っている状態（iOSはモーダルを重ねて出せないため）
+   */
+  resultEntryRequest: "ready" | "afterSheetDismissed" | null;
+
   // --- アクション ---
   setUrlInput: (url: string) => void;
   /**
@@ -137,20 +151,25 @@ interface PracticeState {
   /** 読み込み済みの動画を読み込み直す。練習中のフレーズ・区間・再生速度は保ち、プレイヤーのエラーを消す */
   reloadVideo: () => void;
   /**
+   * 途中で動かなくなったプレイヤーを、一時停止の状態で作り直す。練習中のフレーズ・区間・ブックマーク・再生速度は保つ
+   * @param resumeSeconds - 作り直したプレイヤーを合わせる再生位置（秒）
+   */
+  rebuildPlayer: (resumeSeconds: number) => void;
+  /**
    * 今日の練習メニューからフレーズ練習を開始する
    * 動画・区間・再生速度・メトロノームBPM・練習中フレーズを一貫して設定し、回数0から始める
    */
-  startPhrasePractice: (phrase: PracticePhrase, goalBpm: number) => void;
+  startPhrasePractice: (phrase: PracticePhrase, goalBpm: TodayGoalBpm) => void;
   /**
    * 読み込み済みの動画のまま、練習中のフレーズとメトロノームBPMだけを設定して回数0から始める
    * 動画・区間・ブックマークは作り直さない。フレーズの動画が読み込み中の動画と違えばstartPhrasePracticeと同じく読み込む
    */
-  startPracticeOnLoadedVideo: (phrase: PracticePhrase, goalBpm: number) => void;
+  startPracticeOnLoadedVideo: (phrase: PracticePhrase, goalBpm: TodayGoalBpm) => void;
   /**
    * 練習中のフレーズの区間・再生速度・メトロノームBPMだけをフレーズの設定に戻す
    * 弾き終えた回数と開始時刻は保つ。練習中のフレーズと別のフレーズを渡したときは何もしない
    */
-  restorePhraseSettings: (phrase: PracticePhrase, goalBpm: number) => void;
+  restorePhraseSettings: (phrase: PracticePhrase, goalBpm: TodayGoalBpm) => void;
   /** プレイヤーの準備完了を記録する。長さが分からなければnullを渡し、分かっている長さは消さない */
   markPlayerReady: (duration: number | null) => void;
   /** 準備後に判明した動画の長さを記録する */
@@ -171,6 +190,15 @@ interface PracticeState {
   setMetronomeEnabled: (enabled: boolean) => void;
   setToolsSheetOpen: (open: boolean) => void;
   setAddVideoSheetOpen: (open: boolean) => void;
+  /**
+   * 記録シートを開くよう練習タブへ依頼する。受け取る練習サブタブへ切り替え、
+   * 道具シート・動画追加シートが開いていれば閉じ、閉じ終わるまで待たせる
+   */
+  requestResultEntry: () => void;
+  /** シートが閉じ終わったと知らせる。閉じ終わりを待っていた記録シートの依頼を開ける状態にする */
+  notifySheetDismissed: () => void;
+  /** 記録シートを開く依頼を取り下げる（受け取ったとき） */
+  clearResultEntryRequest: () => void;
   setPracticeSubTab: (tab: PracticeSubTab) => void;
   setActivePhrasePractice: (value: ActivePhrasePractice | null) => void;
   /** 練習中フレーズの弾き終えた回数を1増やし、増やした後の回数を返す（練習中でなければ何もせず0を返す） */
@@ -180,6 +208,13 @@ interface PracticeState {
   /** 結果記録を開始し、未発番なら新しいattempt IDを発番して返す（再送時は同じIDを返す） */
   beginResultEntry: (newId: string) => string;
   setPlayerError: (code: number | null) => void;
+  /**
+   * 端末に保存した練習の続きを戻す。プレイヤーの準備状態・動画の長さは戻さない
+   * 既に動画を開いている・タイマーを使っている場合、その部分は今の状態を優先して戻さない
+   */
+  restorePracticeDraft: (draft: PracticeDraft) => void;
+  /** 練習の続きを戻したことを知らせ終えたと記録する */
+  markRestoredNoticeShown: () => void;
 }
 
 // RNのURLクラスは正規表現による簡易実装でJest(Node)と解析結果が異なるため、new URL()を使わず自前で分解する
@@ -223,7 +258,7 @@ function phraseLoadOptions(phrase: PracticePhrase) {
   };
 }
 
-function newActivePhrasePractice(phrase: PracticePhrase, goalBpm: number): ActivePhrasePractice {
+function newActivePhrasePractice(phrase: PracticePhrase, goalBpm: TodayGoalBpm): ActivePhrasePractice {
   return {
     phrase,
     goalBpm,
@@ -244,6 +279,28 @@ export function practiceTimerSeconds(
   return Math.floor((timer.elapsedMs + runningMs) / 1000);
 }
 
+function restoredVideoState(video: NonNullable<PracticeDraft["video"]>, current: PracticeState) {
+  return {
+    loadedVideoId: video.id,
+    videoTitle: video.title,
+    playerReady: false,
+    duration: null,
+    playbackRate: video.playbackRate,
+    videoStartSeconds: video.abLoop.pointA ?? 0,
+    videoInitialRate: video.playbackRate,
+    videoLoadNonce: current.videoLoadNonce + 1,
+    videoStartsPaused: true,
+    abLoop: video.abLoop,
+    bookmarks: video.bookmarks,
+    activePhrasePractice: video.activePractice,
+    pendingAttemptId: video.pendingAttemptId,
+    playerError: null,
+    metronomeBpm: video.metronomeBpm,
+    // 動画読み込み後はサブタブ切替が隠れるため、プレイヤーのあるpracticeを表示する
+    practiceSubTab: "practice" as const,
+  };
+}
+
 /**
  * 練習画面グローバルストア
  */
@@ -259,6 +316,8 @@ export const usePracticeStore = create<PracticeState>((set, get) => ({
   videoInitialRate: 1.0,
   videoLoadNonce: 0,
   videoRetargetNonce: 0,
+  videoStartsPaused: false,
+  restoredNoticePending: false,
   practiceSubTab: "practice",
   activePhrasePractice: null,
   pendingAttemptId: null,
@@ -271,6 +330,7 @@ export const usePracticeStore = create<PracticeState>((set, get) => ({
   metronomeEnabled: false,
   toolsSheetOpen: false,
   addVideoSheetOpen: false,
+  resultEntryRequest: null,
 
   // アクション実装
   setUrlInput: (url) => set({ urlInput: url }),
@@ -297,6 +357,7 @@ export const usePracticeStore = create<PracticeState>((set, get) => ({
         playbackRate: nextPlaybackRate,
         videoLoadNonce: reusePlayer ? state.videoLoadNonce : state.videoLoadNonce + 1,
         videoRetargetNonce: reusePlayer ? state.videoRetargetNonce + 1 : state.videoRetargetNonce,
+        videoStartsPaused: false,
         abLoop: options?.abLoop ?? { pointA: null, pointB: null, enabled: false },
         bookmarks: [],
         // 別の動画・別のフレーズに切り替えたら、前のフレーズへ結果が記録されないよう練習中状態を解除する
@@ -361,7 +422,22 @@ export const usePracticeStore = create<PracticeState>((set, get) => ({
             duration: null,
             videoInitialRate: state.playbackRate,
             videoLoadNonce: state.videoLoadNonce + 1,
+            videoStartsPaused: false,
             playerError: null,
+          }
+    ),
+
+  rebuildPlayer: (resumeSeconds) =>
+    set((state) =>
+      state.loadedVideoId === null
+        ? {}
+        : {
+            playerReady: false,
+            duration: null,
+            videoStartSeconds: resumeSeconds,
+            videoInitialRate: state.playbackRate,
+            videoLoadNonce: state.videoLoadNonce + 1,
+            videoStartsPaused: true,
           }
     ),
 
@@ -411,6 +487,19 @@ export const usePracticeStore = create<PracticeState>((set, get) => ({
   setMetronomeEnabled: (enabled) => set({ metronomeEnabled: enabled }),
   setToolsSheetOpen: (open) => set({ toolsSheetOpen: open }),
   setAddVideoSheetOpen: (open) => set({ addVideoSheetOpen: open }),
+  requestResultEntry: () => {
+    const { toolsSheetOpen, addVideoSheetOpen } = get();
+    set({
+      resultEntryRequest: toolsSheetOpen || addVideoSheetOpen ? "afterSheetDismissed" : "ready",
+      toolsSheetOpen: false,
+      addVideoSheetOpen: false,
+      practiceSubTab: "practice",
+    });
+  },
+  notifySheetDismissed: () => {
+    if (get().resultEntryRequest === "afterSheetDismissed") set({ resultEntryRequest: "ready" });
+  },
+  clearResultEntryRequest: () => set({ resultEntryRequest: null }),
   setPracticeSubTab: (tab) => set({ practiceSubTab: tab }),
   setActivePhrasePractice: (value) =>
     set({
@@ -438,6 +527,19 @@ export const usePracticeStore = create<PracticeState>((set, get) => ({
     return completedReps;
   },
   setPlayerError: (code) => set({ playerError: code }),
+
+  restorePracticeDraft: (draft) =>
+    set((state) => {
+      const video = state.loadedVideoId === null ? draft.video : null;
+      const timer = state.practiceStartTime === null && state.elapsedMs === 0 ? draft.timer : null;
+      if (video === null && timer === null) return state;
+      return {
+        ...(video !== null ? restoredVideoState(video, state) : {}),
+        ...(timer !== null ? { elapsedMs: timer.elapsedMs, practiceStartTime: timer.startedAt } : {}),
+        restoredNoticePending: true,
+      };
+    }),
+  markRestoredNoticeShown: () => set({ restoredNoticePending: false }),
 }));
 
 /** URLからYouTube動画IDを抽出するユーティリティ（外部公開） */

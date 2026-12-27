@@ -3,6 +3,7 @@ import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
 import { usePracticeStore } from "@/stores/practice";
 import type { PracticePhrase } from "@/shared/types/models";
 import { PracticeTab } from "../PracticeTab";
+import { todayGoalBpm } from "@/features/practice/testing/todayGoalBpm";
 
 const PHRASE: PracticePhrase = {
   id: "p1",
@@ -65,10 +66,10 @@ jest.mock("@/features/practice/hooks/useSaveTimerSession", () => ({
 }));
 jest.mock("@/features/practice/hooks/useCloseVideo", () => ({ useCloseVideo: () => jest.fn() }));
 jest.mock("@/features/practice/hooks/usePausePlayerOnBlur", () => ({ usePausePlayerOnBlur: () => () => false }));
-jest.mock("@/features/practice/hooks/useMetronomeEngine", () => {
+jest.mock("@/features/practice/hooks/useMetronomeSettings", () => {
   const { usePracticeStore: store } = jest.requireActual<typeof import("@/stores/practice")>("@/stores/practice");
   return {
-    useMetronomeEngine: () => ({
+    useMetronomeSettings: () => ({
       bpm: store((s) => s.metronomeBpm),
       enabled: store((s) => s.metronomeEnabled),
      
@@ -119,7 +120,7 @@ afterEach(() => {
 
 function startPractice() {
   act(() => {
-    usePracticeStore.getState().startPhrasePractice(PHRASE, 85);
+    usePracticeStore.getState().startPhrasePractice(PHRASE, todayGoalBpm(85));
   });
   render(<PracticeTab onOpenAddVideo={jest.fn()} />);
   act(() => {

@@ -6,7 +6,9 @@ import { PracticeScreen } from "@/features/practice/screens/PracticeScreen";
 import { usePracticeStore, type PracticeSubTab } from "@/stores/practice";
 import type { PhraseAttempt, PracticePhrase } from "@/shared/types/models";
 import { ProgressScreen } from "../ProgressScreen";
+import { todayGoalBpm } from "@/features/practice/testing/todayGoalBpm";
 
+jest.mock("@/features/practice/components/MetronomeEngine", () => ({ MetronomeEngine: () => null }));
 jest.mock("@react-native-async-storage/async-storage", () => ({
   getItem: jest.fn(async () => null),
   setItem: jest.fn(async () => {}),
@@ -149,7 +151,7 @@ describe("進捗タブの「フレーズを追加する」", () => {
     mockPhrases = [graduatedPhrase];
     act(() => {
       const store = usePracticeStore.getState();
-      store.startPhrasePractice(graduatedPhrase, 160);
+      store.startPhrasePractice(graduatedPhrase, todayGoalBpm(160));
       store.incrementCompletedReps();
     });
     await renderTabs();

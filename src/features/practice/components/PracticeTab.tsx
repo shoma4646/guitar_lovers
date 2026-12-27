@@ -4,9 +4,7 @@
  * 動画読み込み前は今日の1本＋今日のフレーズ一覧、読み込み後は動画プレイヤー・操作パネル
  * （シークバー・ABループ・BPM・メトロノーム）・練習中バーの1画面を束ねるコンテナ。
  * WebViewの再生制御（sendToPlayer）はここで一元管理し、子コンポーネントへはpropsとして渡す。
- * メトロノームのエンジン（useMetronomeEngine）はloadedVideoIdの有無に関わらず常時呼び出す。
- * 動画エラーでPracticeControlPanelごと消えても音が止まらないようにするためと、
- * 動画読み込み前でもPracticeMenuSheet経由でメトロノーム単体を使えるようにするため。
+ * メトロノームの音出しはPracticeScreen側が持ち、ここはBPM・ON/OFFの表示と操作だけを扱う。
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -19,7 +17,7 @@ import * as Haptics from "expo-haptics";
 import { usePracticeStore, type PlaybackRate } from "@/stores/practice";
 import { colors, radius } from "@/shared/theme";
 import { IconButton } from "@/shared/components/atoms/IconButton";
-import type { PracticePhrase } from "@/shared/types/models";
+import type { PracticePhrase, TodayGoalBpm } from "@/shared/types/models";
 import { useSavePracticePhrase } from "@/features/practice/api/useSavePracticePhrase";
 import { useRecordPhraseResult } from "@/features/practice/api/useRecordPhraseResult";
 import { usePhraseAttempts } from "@/features/practice/api/usePhraseAttempts";
@@ -28,11 +26,11 @@ import { PhraseNotFoundError } from "@/shared/services/storage";
 import { useRunAfterDismiss } from "@/shared/hooks/useRunAfterDismiss";
 import { useVideoPresets } from "@/features/practice/api/useVideoPresets";
 import { useReminderPermissionPrompt } from "@/features/reminder/hooks/useReminderPermissionPrompt";
-import { resolveCurrentBpm } from "@/features/practice/lib/progression";
+import { resolveCurrentBpm, resolveTodayProgress } from "@/features/practice/lib/progression";
 import { buildPhraseAttempt, buildPracticePhrase } from "@/features/practice/lib/practiceRecords";
 import { filterOpenMenuEntries, pickNextMenuEntry, planAfterResult } from "@/features/practice/lib/afterResult";
 import { summarizePhraseProgress } from "@/features/progress/lib/phraseProgress";
-import { formatDuration, formatSpokenDuration } from "@/features/practice/lib/formatters";
+import { formatSpokenDuration } from "@/features/practice/lib/formatters";
 import {
   applyPoint,
   didClearOppositePoint,
@@ -41,19 +39,21 @@ import {
   pointSetAnnouncement,
   resolvePointTime,
 } from "@/features/practice/lib/abLoop";
+import type { PhraseEditRequest } from "@/features/practice/lib/phraseEdit";
 import { stepBpm } from "@/features/practice/lib/tempo";
-import { useMetronomeEngine } from "@/features/practice/hooks/useMetronomeEngine";
+import { useMetronomeSettings } from "@/features/practice/hooks/useMetronomeSettings";
 import { useConfirmPhraseSwitch } from "@/features/practice/hooks/useConfirmPhraseSwitch";
 import { useSaveTimerSession } from "@/features/practice/hooks/useSaveTimerSession";
-import { usePracticeTimerSeconds } from "@/features/practice/hooks/usePracticeTimerSeconds";
 import { useCloseVideo } from "@/features/practice/hooks/useCloseVideo";
 import { useBookmarkUndo } from "@/features/practice/hooks/useBookmarkUndo";
 import { nextBookmarkLabel } from "@/features/practice/lib/bookmarkLabel";
 import { useClearLoopWithConfirm } from "@/features/practice/hooks/useClearLoopWithConfirm";
 import { usePausePlayerOnBlur } from "@/features/practice/hooks/usePausePlayerOnBlur";
+import { PLAYER_LOAD_FAILED_CODE } from "@/features/practice/lib/playerError";
 import type { SendToPlayer } from "@/features/practice/lib/playerFocus";
 import { useSyncPlayerLoop } from "@/features/practice/hooks/useSyncPlayerLoop";
 import { useKeepAwakeWhileFocused } from "@/shared/hooks/useKeepAwakeWhileFocused";
+import { useHardwareBackWhileFocused } from "@/shared/hooks/useHardwareBackWhileFocused";
 import { useInactivityTimeout } from "@/shared/hooks/useInactivityTimeout";
 import { useFitsOneScreen } from "@/shared/hooks/useFitsOneScreen";
 import {
@@ -70,23 +70,34 @@ import {
 import { VideoPlayerCard } from "./VideoPlayerCard";
 import { PlaybackRateChips } from "./PlaybackRateChips";
 import { PracticeControlPanel, type PointTimeSource } from "./PracticeControlPanel";
+import { PhraseEditSheet } from "./PhraseEditSheet";
 import { SavePhraseSheet, type SavePhraseInput } from "./SavePhraseSheet";
 import { TodayPickCard } from "./TodayPickCard";
 import { TodayPhraseRows } from "./TodayPhraseRows";
 import { AllPhrasesSheet } from "./AllPhrasesSheet";
 import { PhraseResultSheet } from "./PhraseResultSheet";
+import { RecordedResultToast, type RecordedResult } from "./RecordedResultToast";
 import { PracticeSessionBar } from "./PracticeSessionBar";
 import { PracticeMenuSheet } from "./PracticeMenuSheet";
+import { PracticeTimerText } from "./PracticeTimerText";
 import { VideoErrorCard } from "./VideoErrorCard";
 
 const FINISH_NOTICE = "記録しました";
 const NO_NEXT_PHRASE_MESSAGE = "今日のメニューで次に練習するフレーズはありません";
-const FINISH_NOTICE_VISIBLE_MS = 4000;
+const RESTORED_NOTICE = "前回の続きを復元しました";
+const NOTICE_VISIBLE_MS = 4000;
 
 /** 「記録して次の1本へ」で、記録できたことと次に始まるフレーズ・BPMを伝える文 */
 function nextPhraseNotice(phraseName: string, startBpm: number): string {
   return `${FINISH_NOTICE}。次は「${phraseName}」、${startBpm} BPM`;
 }
+
+/** 記録の知らせと、出したときの練習状態。練習状態が変わったら取り消しの受け付けを終える */
+type ShownRecordedResult = {
+  recorded: RecordedResult;
+  videoId: string | null;
+  activePhraseId: string | null;
+};
 
 type Props = {
   /** ヘッダーメニューの「別の動画を開く」から呼ぶ。AddVideoSheetの開閉はPracticeScreen側で持つ */
@@ -119,6 +130,7 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
   const videoInitialRate = usePracticeStore((s) => s.videoInitialRate);
   const videoLoadNonce = usePracticeStore((s) => s.videoLoadNonce);
   const videoRetargetNonce = usePracticeStore((s) => s.videoRetargetNonce);
+  const videoStartsPaused = usePracticeStore((s) => s.videoStartsPaused);
   // 「今日の練習メニュー」から開始した練習中フレーズ。サブタブ切替をまたいで保持するためストアで管理する
   const activePractice = usePracticeStore((s) => s.activePhrasePractice);
   const setActivePractice = usePracticeStore((s) => s.setActivePhrasePractice);
@@ -129,6 +141,7 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
   // 動画読み込み前後・PracticeScreenのヘッダーからも同じシートを開けるよう、開閉状態はストアで持つ
   const showMenu = usePracticeStore((s) => s.toolsSheetOpen);
   const setShowMenu = usePracticeStore((s) => s.setToolsSheetOpen);
+  const showAddVideo = usePracticeStore((s) => s.addVideoSheetOpen);
 
   const router = useRouter();
   const { mutateAsync: savePhraseAsync } = useSavePracticePhrase();
@@ -138,7 +151,7 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
   const { data: presets = [] } = useVideoPresets();
   const promptReminderPermission = useReminderPermissionPrompt();
   const confirmSwitch = useConfirmPhraseSwitch();
-  const { bpm: metronomeBpm, enabled: metronomeEnabled, beatsPerBar } = useMetronomeEngine();
+  const { bpm: metronomeBpm, enabled: metronomeEnabled, beatsPerBar } = useMetronomeSettings();
 
   const [showResultSheet, setShowResultSheet] = useState(false);
   const [showSavePhrase, setShowSavePhrase] = useState(false);
@@ -148,13 +161,17 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
   const playerError = usePracticeStore((s) => s.playerError);
   const setPlayerError = usePracticeStore((s) => s.setPlayerError);
   const reloadVideo = usePracticeStore((s) => s.reloadVideo);
+  const rebuildPlayer = usePracticeStore((s) => s.rebuildPlayer);
   const pendingAttemptId = usePracticeStore((s) => s.pendingAttemptId);
   const beginResultEntry = usePracticeStore((s) => s.beginResultEntry);
 
   const webViewRef = useRef<WebView>(null);
   const scrollViewRef = useRef<ScrollView>(null);
   const [showAllPhrases, setShowAllPhrases] = useState(false);
+  const [editRequest, setEditRequest] = useState<PhraseEditRequest | null>(null);
+  const { schedule: runAfterAllPhrasesDismissed, flush: handleAllPhrasesDismissed } = useRunAfterDismiss();
   const { schedule: runAfterMenuDismissed, flush: handleMenuDismissed } = useRunAfterDismiss();
+  const notifySheetDismissed = usePracticeStore((s) => s.notifySheetDismissed);
 
   const sendToPlayer = useCallback<SendToPlayer>((cmd) => {
     webViewRef.current?.postMessage(JSON.stringify(cmd));
@@ -175,7 +192,7 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
     PRACTICE_KEEP_AWAKE_TAG,
   );
 
-  const { seconds: displaySeconds, isRunning: isTimerRunning } = usePracticeTimerSeconds();
+  const isTimerRunning = usePracticeStore((s) => s.practiceStartTime !== null);
 
   // 再生位置の高頻度な値（onTimeUpdateは再生中200msごと）はここに集約する。
   // currentTimeRef=JS側の同期読み取り用、currentTimeShared=シークバー描画用で、
@@ -183,12 +200,20 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
   const currentTimeRef = useRef(0);
   const currentTimeShared = useSharedValue(0);
 
+  const isVideoPlayingRef = useRef(false);
+  const handlePlayingChange = useCallback((playing: boolean) => {
+    isVideoPlayingRef.current = playing;
+  }, []);
+
   // プレイヤーを作り直すと開始位置から再生し直すため、前のプレイヤーの再生位置を持ち越さない
   useEffect(() => {
     const { videoStartSeconds: startSeconds } = usePracticeStore.getState();
     currentTimeRef.current = startSeconds;
     currentTimeShared.value = startSeconds;
   }, [videoLoadNonce, currentTimeShared]);
+  useEffect(() => {
+    isVideoPlayingRef.current = false;
+  }, [videoLoadNonce]);
 
   const handleTimeUpdate = useCallback(
     (time: number) => {
@@ -199,17 +224,29 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
     [currentTimeShared, markActivity],
   );
 
+  const isRebuildingPlayerRef = useRef(false);
   const handlePlayerReady = useCallback(
     (videoDuration: number | null) => {
+      isRebuildingPlayerRef.current = false;
       markPlayerReady(videoDuration);
       resendLoopToPlayer();
-      // HTMLへ焼き込む開始位置は秒単位に切り捨てられるため、準備ができた時点で正確なA点へ合わせる
+      // HTMLへ焼き込む開始位置は秒単位に切り捨てられるため、準備ができた時点で正確な開始位置へ合わせる
       if (videoStartSeconds > 0) sendToPlayer({ action: "seek", time: videoStartSeconds });
       // 準備中にタブを離れた・裏に回ったときの一時停止が届いていない場合に備え、見えていなければ止め直す
-      if (isPlayerHidden()) sendToPlayer({ action: "pause" });
+      if (isPlayerHidden() || videoStartsPaused) sendToPlayer({ action: "pause" });
     },
-    [markPlayerReady, resendLoopToPlayer, videoStartSeconds, sendToPlayer, isPlayerHidden],
+    [markPlayerReady, resendLoopToPlayer, videoStartSeconds, videoStartsPaused, sendToPlayer, isPlayerHidden],
   );
+
+  const handlePlayerProcessGone = useCallback(() => {
+    // 作り直した直後にまた落ちるなら、繰り返しても読み込み中のまま抜け出せないため案内に切り替える
+    if (isRebuildingPlayerRef.current) {
+      setPlayerError(PLAYER_LOAD_FAILED_CODE);
+      return;
+    }
+    isRebuildingPlayerRef.current = true;
+    rebuildPlayer(currentTimeRef.current);
+  }, [rebuildPlayer, setPlayerError]);
 
   // プレイヤーごと画面が外れたら準備済みでなくなるため、次のloadVideoで作り直させる
   useEffect(() => () => resetPlayerReady(), [resetPlayerReady]);
@@ -246,7 +283,6 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
   }, [sendToPlayer]);
 
   const { saveTimerSession, isSaving: isSavingSession } = useSaveTimerSession({
-    seconds: displaySeconds,
     videoId: loadedVideoId,
     onSaved: resetPracticeTimer,
     onDiscard: resetPracticeTimer,
@@ -290,7 +326,7 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
         ]);
       confirmSwitch(
         () => {
-          startPracticeOnLoadedVideo(phrase, input.currentBpm);
+          startPracticeOnLoadedVideo(phrase, resolveTodayProgress(phrase, [], new Date()).targetBeforeToday);
           announceSaved();
         },
         announceSaved,
@@ -312,7 +348,7 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
   // 確認ダイアログを経由せずフレーズ練習を開始する。「記録して次の1本へ」など、直前に
   // recordResultAsyncで保存済みで未保存の記録が無いことが分かっている遷移から使う
   const startPhraseDirectly = useCallback(
-    (phrase: PracticePhrase, startBpm: number) => {
+    (phrase: PracticePhrase, startBpm: TodayGoalBpm) => {
       startPhrasePractice(phrase, startBpm);
       // 読み込み前の一覧はScrollViewだが、読み込み後は同じ画面のまま切り替わるため
       // 一覧を開いていた場合に備えて先頭へ戻しておく（読み込み後は無関係でno-op）
@@ -322,7 +358,7 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
   );
 
   const handleStartPhrase = useCallback(
-    (phrase: PracticePhrase, startBpm: number) => {
+    (phrase: PracticePhrase, startBpm: TodayGoalBpm) => {
       // 今練習中のフレーズを選び直したときは、回数を残したまま区間・速度・BPMだけを戻す
       if (activePractice?.phrase.id === phrase.id) {
         restorePhraseSettings(phrase, startBpm);
@@ -334,13 +370,50 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
   );
 
   const metronomeEnabledBeforeFinishRef = useRef(false);
+  const videoPlayingBeforeFinishRef = useRef(false);
   const clearVideo = usePracticeStore((s) => s.clearVideo);
-  const [finishNotice, setFinishNotice] = useState<string | null>(null);
+  const [shownNotice, setShownNotice] = useState<string | null>(null);
   useEffect(() => {
-    if (finishNotice === null) return;
-    const timer = setTimeout(() => setFinishNotice(null), FINISH_NOTICE_VISIBLE_MS);
+    if (shownNotice === null) return;
+    const timer = setTimeout(() => setShownNotice(null), NOTICE_VISIBLE_MS);
     return () => clearTimeout(timer);
-  }, [finishNotice]);
+  }, [shownNotice]);
+
+  const showNotice = useCallback((notice: string) => {
+    setShownNotice(notice);
+    AccessibilityInfo.announceForAccessibility(notice);
+  }, []);
+
+  const [shownResult, setShownResult] = useState<ShownRecordedResult | null>(null);
+  const clearShownResult = useCallback(() => setShownResult(null), []);
+  const activePhraseId = activePractice?.phrase.id ?? null;
+  const isResultUndoable =
+    shownResult !== null &&
+    shownResult.videoId === loadedVideoId &&
+    shownResult.activePhraseId === activePhraseId;
+  useEffect(() => {
+    if (isResultUndoable) return;
+    setShownResult((current) => (current === shownResult ? null : current));
+  }, [isResultUndoable, shownResult]);
+  const handleResultUndone = useCallback(
+    (undone: RecordedResult) => {
+      setShownResult((current) => (current?.recorded === undone ? null : current));
+      showNotice(
+        undone.unrestorableBpm === undefined
+          ? `「${undone.phraseName}」の記録を取り消しました`
+          : `「${undone.phraseName}」の記録を取り消しました。到達BPMは${undone.unrestorableBpm}のままです`,
+      );
+    },
+    [showNotice],
+  );
+
+  const restoredNoticePending = usePracticeStore((s) => s.restoredNoticePending);
+  const markRestoredNoticeShown = usePracticeStore((s) => s.markRestoredNoticeShown);
+  useEffect(() => {
+    if (!restoredNoticePending) return;
+    showNotice(RESTORED_NOTICE);
+    markRestoredNoticeShown();
+  }, [restoredNoticePending, markRestoredNoticeShown, showNotice]);
 
   const handleFinishPractice = useCallback(() => {
     beginResultEntry(randomUUID());
@@ -348,15 +421,24 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
       activePractice ? Math.max(0, Math.floor((Date.now() - activePractice.startedAt) / 1000)) : 0,
     );
     metronomeEnabledBeforeFinishRef.current = metronomeEnabled;
+    videoPlayingBeforeFinishRef.current = isVideoPlayingRef.current;
     sendToPlayer({ action: "pause" });
     setMetronomeEnabled(false);
     setShowResultSheet(true);
   }, [activePractice, beginResultEntry, metronomeEnabled, sendToPlayer, setMetronomeEnabled]);
 
+  const resultEntryRequest = usePracticeStore((s) => s.resultEntryRequest);
+  const clearResultEntryRequest = usePracticeStore((s) => s.clearResultEntryRequest);
+  useEffect(() => {
+    if (resultEntryRequest !== "ready") return;
+    clearResultEntryRequest();
+    if (activePractice && !showResultSheet) handleFinishPractice();
+  }, [resultEntryRequest, clearResultEntryRequest, activePractice, showResultSheet, handleFinishPractice]);
+
   const handleCloseResultSheet = useCallback(() => {
     setShowResultSheet(false);
     setMetronomeEnabled(metronomeEnabledBeforeFinishRef.current);
-    sendToPlayer({ action: "play" });
+    if (videoPlayingBeforeFinishRef.current) sendToPlayer({ action: "play" });
   }, [sendToPlayer, setMetronomeEnabled]);
 
   const fitsOneScreen = useFitsOneScreen(
@@ -409,24 +491,33 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
           setActivePractice(null);
         }
 
-        if (action === "finish") {
-          if (isStillRecordedPractice) {
+        const showRecorded = (message: string) => {
+          setShownNotice(null);
+          const { loadedVideoId: videoId, activePhrasePractice } = usePracticeStore.getState();
+          setShownResult({
+            recorded: {
+              attempt,
+              phraseName: phrase.name,
+              message,
+              unrestorableBpm:
+                phrase.initialBpm === undefined && result === "ok" && attempt.bpm > phrase.currentBpm
+                  ? attempt.bpm
+                  : undefined,
+            },
+            videoId,
+            activePhraseId: activePhrasePractice?.phrase.id ?? null,
+          });
+        };
+        if (action === "finish" || !plan.next) {
+          if (action === "finish" && isStillRecordedPractice) {
             clearVideo();
           }
-          const notice = plan.next
-            ? FINISH_NOTICE
-            : `${FINISH_NOTICE}。${NO_NEXT_PHRASE_MESSAGE}`;
-          setFinishNotice(notice);
-          AccessibilityInfo.announceForAccessibility(notice);
-        } else if (!plan.next) {
-          Alert.alert(FINISH_NOTICE, NO_NEXT_PHRASE_MESSAGE);
+          showRecorded(plan.next ? FINISH_NOTICE : `${FINISH_NOTICE}。${NO_NEXT_PHRASE_MESSAGE}`);
         } else {
           // 直前に保存が成功しており未保存の記録は無いため、確認ダイアログを経由せず開始する
           startPhraseDirectly(plan.next.phrase, plan.next.startBpm);
           setMetronomeEnabled(metronomeEnabledBeforeFinishRef.current);
-          const notice = nextPhraseNotice(plan.next.phrase.name, usePracticeStore.getState().metronomeBpm);
-          setFinishNotice(notice);
-          AccessibilityInfo.announceForAccessibility(notice);
+          showRecorded(nextPhraseNotice(plan.next.phrase.name, usePracticeStore.getState().metronomeBpm));
           void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         }
       } finally {
@@ -456,6 +547,8 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
   }, [presets, confirmSwitch, loadVideo]);
 
   const handleCloseVideo = useCloseVideo();
+  const isSheetOpen = showMenu || showAddVideo || showResultSheet || showSavePhrase || editRequest !== null;
+  useHardwareBackWhileFocused(loadedVideoId !== null && !isSheetOpen, handleCloseVideo);
   const handleClearLoop = useClearLoopWithConfirm();
 
   const handleTapPoint = useCallback(
@@ -544,10 +637,19 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
   const headerTitle = activePractice?.phrase.name ?? (videoTitle || "動画を再生中");
   const headerSubtitle = activePractice ? `今日の1本・残り${remainingCount}本` : null;
 
-  const finishNoticeBanner = finishNotice !== null && (
-    <View testID="practice-finish-notice" style={styles.finishNotice}>
-      <Text style={styles.finishNoticeText}>{finishNotice}</Text>
+  const noticeBanner = shownNotice !== null && (
+    <View testID="practice-notice" style={styles.notice}>
+      <Text style={styles.noticeText}>{shownNotice}</Text>
     </View>
+  );
+
+  const recordedToast = shownResult && isResultUndoable && (
+    <RecordedResultToast
+      key={shownResult.recorded.attempt.id}
+      recorded={shownResult.recorded}
+      onExpire={clearShownResult}
+      onUndone={handleResultUndone}
+    />
   );
 
   const menuSheet = (
@@ -556,12 +658,15 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
       onClose={() => setShowMenu(false)}
       activePhraseId={activePractice?.phrase.id ?? null}
       onSelectPhrase={handleStartPhrase}
+      onEditPhrase={(request) => {
+        runAfterMenuDismissed(() => setEditRequest(request));
+        setShowMenu(false);
+      }}
       metronomeBpm={metronomeBpm}
       metronomeEnabled={metronomeEnabled}
       metronomeBeatsPerBar={beatsPerBar}
       onStepMetronomeBpm={handleStepMetronomeBpm}
       onToggleMetronome={handleToggleMetronome}
-      displaySeconds={displaySeconds}
       isTimerRunning={isTimerRunning}
       onToggleTimer={isTimerRunning ? stopPracticeTimer : startPracticeTimer}
       onSaveSession={() => void saveTimerSession()}
@@ -578,29 +683,40 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
         runAfterMenuDismissed(onOpenAddVideo);
         setShowMenu(false);
       }}
-      onDismissed={handleMenuDismissed}
+      onDismissed={() => {
+        handleMenuDismissed();
+        notifySheetDismissed();
+      }}
       onCloseVideo={handleCloseVideo}
     />
   );
 
+  // 編集中に動画が読み込まれても入力が消えないよう、2つのreturnで同じkeyにしてマウントし続ける
+  const editSheet = editRequest && (
+    <PhraseEditSheet key="phrase-edit" request={editRequest} onClose={() => setEditRequest(null)} />
+  );
+
   if (!loadedVideoId) {
     return (
-      <View style={styles.container}>
+      // 省略されると動画の読み込みでネイティブの親が変わり、開いている編集シートが閉じて出し直されるため実体を残す
+      <View style={styles.container} collapsable={false}>
         <ScrollView
           ref={scrollViewRef}
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
         >
           <View style={{ gap: 12 }}>
-            {finishNoticeBanner}
+            {recordedToast || noticeBanner}
             <TodayPickCard
               onStartPhrase={handleStartPhrase}
               onTryPreset={handleTryPreset}
               onOpenAddVideo={onOpenAddVideo}
+              onEditPhrase={setEditRequest}
             />
             <TodayPhraseRows
               onStartPhrase={handleStartPhrase}
               onOpenAllPhrases={() => setShowAllPhrases(true)}
+              onEditPhrase={setEditRequest}
             />
           </View>
         </ScrollView>
@@ -612,18 +728,27 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
             setShowAllPhrases(false);
             handleStartPhrase(phrase, startBpm);
           }}
+          onEditPhrase={(request) => {
+            runAfterAllPhrasesDismissed(() => setEditRequest(request));
+            setShowAllPhrases(false);
+          }}
+          onDismissed={handleAllPhrasesDismissed}
         />
 
         {menuSheet}
+        {editSheet}
       </View>
     );
   }
 
   return (
     <View style={{ flex: 1, justifyContent: "space-between" }} onTouchStart={markActivity}>
-      <ScrollWhenOverflow enabled={!fitsOneScreen}>
+      {/* 重ねると下の操作を押したつもりで記録を消してしまうため、スクロールの外に場所を取って置く */}
+      {(recordedToast || noticeBanner) && <View style={styles.noticeArea}>{recordedToast || noticeBanner}</View>}
+      <ScrollWhenOverflow enabled={!fitsOneScreen || isResultUndoable || shownNotice !== null}>
         <View style={{ gap: 10 }}>
           <View testID="practice-video-header" style={styles.header}>
+            <IconButton name="arrow_back" accessibilityLabel="今日の練習へ戻る" onPress={handleCloseVideo} />
             <IconButton name="menu" accessibilityLabel="メニューを開く" onPress={() => setShowMenu(true)} />
             <View style={{ flex: 1 }}>
               <Text accessibilityRole="header" style={styles.headerTitle} numberOfLines={1} maxFontSizeMultiplier={1.3}>
@@ -635,17 +760,16 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
                 </Text>
               )}
             </View>
-            <Text style={styles.headerTimer} maxFontSizeMultiplier={1.3}>{formatDuration(displaySeconds)}</Text>
+            <PracticeTimerText style={styles.headerTimer} maxFontSizeMultiplier={1.3} />
             <IconButton name="tune" accessibilityLabel="チューナーを開く" onPress={() => router.push("/(tabs)/tuner")} />
             <IconButton name="settings" accessibilityLabel="設定を開く" onPress={() => router.push("/settings")} />
           </View>
-
-          {finishNoticeBanner}
 
           {playerError !== null ? (
             <VideoErrorCard
               code={playerError}
               onOpenAddVideo={onOpenAddVideo}
+              onEditPhrase={setEditRequest}
               onStartNextPhrase={
                 nextMenuEntry
                   ? () => handleStartPhrase(nextMenuEntry.phrase, nextMenuEntry.today.targetBeforeToday)
@@ -660,12 +784,15 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
                 videoId={loadedVideoId}
                 startSeconds={videoStartSeconds}
                 initialRate={videoInitialRate}
+                startsPaused={videoStartsPaused}
                 isLoading={!isPlayerReady}
                 onTimeUpdate={handleTimeUpdate}
                 onPlayerReady={handlePlayerReady}
                 onDurationKnown={setDuration}
                 onPlayerError={setPlayerError}
                 onUnexpectedNavigation={reloadVideo}
+                onProcessGone={handlePlayerProcessGone}
+                onPlayingChange={handlePlayingChange}
               />
 
               <PlaybackRateChips
@@ -723,6 +850,7 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
         phrase={activePractice?.phrase ?? null}
         bpm={metronomeBpm}
         progress={resultSheetProgress}
+        attempts={activePhraseAttempts}
         phraseElapsedSeconds={phraseElapsedSeconds}
         completedReps={activePractice?.completedReps ?? 0}
         onChangeCompletedReps={(delta) => (delta > 0 ? incrementCompletedReps() : decrementCompletedReps())}
@@ -733,6 +861,7 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
       />
 
       {menuSheet}
+      {editSheet}
 
       <SavePhraseSheet
         visible={showSavePhrase}
@@ -743,6 +872,7 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
             ? { pointA: abLoop.pointA, pointB: abLoop.pointB }
             : null
         }
+        existingPhrases={allPhrases}
         onSave={handleSavePhrase}
       />
     </View>
@@ -785,13 +915,16 @@ const styles = StyleSheet.create({
     // 画面の横paddingはPracticeScreenのScreenFrameが担うため、ここでは付けない
     paddingBottom: 32,
   },
-  finishNotice: {
+  notice: {
     borderRadius: radius.md,
     paddingHorizontal: 16,
     paddingVertical: 12,
     backgroundColor: colors.primaryContainer,
   },
-  finishNoticeText: {
+  noticeArea: {
+    paddingBottom: 8,
+  },
+  noticeText: {
     fontSize: 14,
     fontWeight: "700",
     color: colors.onPrimaryContainer,

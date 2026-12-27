@@ -56,7 +56,7 @@ jest.mock("@/features/practice/hooks/usePhraseLongPressActions", () => ({
 }));
 
 function renderRows() {
-  return render(<TodayPhraseRows onStartPhrase={jest.fn()} onOpenAllPhrases={jest.fn()} />);
+  return render(<TodayPhraseRows onEditPhrase={jest.fn()} onStartPhrase={jest.fn()} onOpenAllPhrases={jest.fn()} />);
 }
 
 beforeEach(() => {

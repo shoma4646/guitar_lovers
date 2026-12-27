@@ -6,11 +6,13 @@ import { createAppQueryClient } from "@/shared/lib/createAppQueryClient";
 import {
   getPhraseAttempts,
   getPracticePhrases,
+  recordPhraseResult,
   savePracticePhrase,
 } from "@/shared/services/storage";
 import { usePracticeStore } from "@/stores/practice";
-import type { PracticePhrase } from "@/shared/types/models";
+import type { PhraseAttempt, PracticePhrase } from "@/shared/types/models";
 import { PracticeTab } from "../PracticeTab";
+import { todayGoalBpm } from "@/features/practice/testing/todayGoalBpm";
 
 const GOAL_BPM = 85;
 const MOCK_METRONOME_BPM = 80;
@@ -33,7 +35,7 @@ jest.mock("@react-native-async-storage/async-storage", () => mockAsyncStorage);
 jest.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
-jest.mock("expo-router", () => ({ useRouter: () => ({ push: jest.fn() }) }));
+jest.mock("expo-router", () => ({ useRouter: () => ({ push: jest.fn() }), useFocusEffect: () => {} }));
 let mockUuidCount = 0;
 jest.mock("expo-crypto", () => ({ randomUUID: () => `uuid-${++mockUuidCount}` }));
 jest.mock("@/features/practice/api/useSavePracticePhrase", () => ({
@@ -53,8 +55,8 @@ jest.mock("@/features/practice/hooks/useSaveTimerSession", () => ({
 }));
 jest.mock("@/features/practice/hooks/useCloseVideo", () => ({ useCloseVideo: () => jest.fn() }));
 jest.mock("@/features/practice/hooks/usePausePlayerOnBlur", () => ({ usePausePlayerOnBlur: () => () => false }));
-jest.mock("@/features/practice/hooks/useMetronomeEngine", () => ({
-  useMetronomeEngine: () => ({ bpm: MOCK_METRONOME_BPM, enabled: false, beatsPerBar: 4 }),
+jest.mock("@/features/practice/hooks/useMetronomeSettings", () => ({
+  useMetronomeSettings: () => ({ bpm: MOCK_METRONOME_BPM, enabled: false, beatsPerBar: 4 }),
 }));
 jest.mock("@/shared/hooks/useKeepAwakeWhileFocused", () => ({ useKeepAwakeWhileFocused: () => {} }));
 jest.mock("../VideoPlayerCard", () => ({ VideoPlayerCard: () => null }));
@@ -68,6 +70,7 @@ jest.mock("../PracticeSessionBar", () => ({
   },
 }));
 type ResultSheetProps = {
+  attempts: PhraseAttempt[];
   onClose: () => void;
   onSubmit: (input: { result: "ok" | "partial" | "ng" }, action: "next" | "finish") => Promise<void>;
 };
@@ -118,7 +121,7 @@ describe("PracticeTab の記録するBPM", () => {
     await savePracticePhrase(PHRASE);
 
     act(() => {
-      usePracticeStore.getState().startPhrasePractice(PHRASE, GOAL_BPM);
+      usePracticeStore.getState().startPhrasePractice(PHRASE, todayGoalBpm(GOAL_BPM));
     });
     render(
       <QueryClientProvider client={queryClient}>
@@ -144,7 +147,7 @@ describe("PracticeTab の記録する回数", () => {
     await savePracticePhrase(PHRASE);
     act(() => {
       const store = usePracticeStore.getState();
-      store.startPhrasePractice(PHRASE, GOAL_BPM);
+      store.startPhrasePractice(PHRASE, todayGoalBpm(GOAL_BPM));
       for (let i = 0; i < reps; i++) store.incrementCompletedReps();
     });
     render(
@@ -173,5 +176,34 @@ describe("PracticeTab の記録する回数", () => {
 
     expect(attempts).toHaveLength(1);
     expect(attempts[0]).not.toHaveProperty("reps");
+  });
+});
+
+describe("PracticeTab が結果シートへ渡す練習結果", () => {
+  it("練習中のフレーズの保存済みの練習結果だけを渡す", async () => {
+    await savePracticePhrase(PHRASE);
+    const own: PhraseAttempt = {
+      id: "own",
+      phraseId: PHRASE.id,
+      date: "2026-09-10T10:00:00.000Z",
+      bpm: 75,
+      result: "ok",
+    };
+    await recordPhraseResult(own);
+    await savePracticePhrase({ ...PHRASE, id: "p2" });
+    await recordPhraseResult({ ...own, id: "other", phraseId: "p2", bpm: 200 });
+
+    act(() => {
+      usePracticeStore.getState().startPhrasePractice(PHRASE, todayGoalBpm(GOAL_BPM));
+    });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <PracticeTab onOpenAddVideo={jest.fn()} />
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+
+    expect(resultSheet().attempts).toEqual([own]);
   });
 });

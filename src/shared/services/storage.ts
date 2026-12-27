@@ -1,6 +1,6 @@
 /**
  * AsyncStorageを使用したローカルストレージサービス
- * 練習セッション・お気に入り・最近視聴した動画・練習フレーズ・練習結果・各種設定の永続化を担当する
+ * 練習セッション・お気に入り・最近視聴した動画・練習フレーズ・練習結果・練習の続き・各種設定の永続化を担当する
  */
 
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -17,6 +17,7 @@ import { favoriteVideoSchema } from "@/shared/lib/schemas/favoriteVideo";
 import { recentVideoSchema } from "@/shared/lib/schemas/recentVideo";
 import { practicePhraseSchema } from "@/shared/lib/schemas/practicePhrase";
 import { phraseAttemptSchema } from "@/shared/lib/schemas/phraseAttempt";
+import { practiceDraftSchema, type PracticeDraft } from "@/shared/lib/schemas/practiceDraft";
 import {
   DEFAULT_REMINDER_SETTINGS,
   reminderSettingsSchema,
@@ -28,6 +29,7 @@ import {
   type TunerSettings,
 } from "@/shared/lib/schemas/tunerSettings";
 import { isYouTubeVideoId } from "@/shared/lib/schemas/youtubeVideoId";
+import { rebuildReachedState } from "@/shared/lib/reachedState";
 import { clampBpm } from "@/shared/constants/bpm";
 import { PLAYBACK_RATES } from "@/shared/constants/playback";
 
@@ -38,8 +40,10 @@ export const STORAGE_KEYS = {
   RECENT_VIDEOS: "@guitar_lovers/recent_videos",
   PRACTICE_PHRASES: "@guitar_lovers/practice_phrases",
   PHRASE_ATTEMPTS: "@guitar_lovers/phrase_attempts",
+  PRACTICE_DRAFT: "@guitar_lovers/practice_draft",
   REMINDER_SETTINGS: "@guitar_lovers/reminder_settings",
   TUNER_SETTINGS: "@guitar_lovers/tuner_settings",
+  MIC_PERMISSION_REQUESTED_AT: "@guitar_lovers/mic_permission_requested_at",
   SCHEMA_VERSION: "@guitar_lovers/schema_version",
 } as const;
 
@@ -74,10 +78,41 @@ async function readRaw(key: string): Promise<string | null> {
   }
 }
 
+type ValidatedList = { json: string; items: unknown[] };
+
+/**
+ * キーごとに、最後に読み書きした生の文字列とその検証済みの要素を覚えておく。
+ * 書き込み時に覚える要素は、その文字列を読み直して検証した結果と一致する前提（要素のスキーマに変換を入れたら見直す）
+ */
+const validatedLists = new Map<string, ValidatedList>();
+
+/** JSONへの書き出しと読み直しを経たのと同じ値を、元と参照を共有せずに作る */
+function cloneAsJson(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(cloneAsJson);
+  if (isRecord(value)) {
+    const copy: Record<string, unknown> = {};
+    for (const k of Object.keys(value)) {
+      if (value[k] !== undefined) copy[k] = cloneAsJson(value[k]);
+    }
+    return copy;
+  }
+  return value;
+}
+
+function rememberValidatedList(key: string, json: string, items: unknown[]): void {
+  validatedLists.set(key, { json, items: cloneAsJson(items) as unknown[] });
+}
+
+function recallValidatedList<T>(key: string, json: string): T[] | null {
+  const cached = validatedLists.get(key);
+  return cached?.json === json ? (cloneAsJson(cached.items) as T[]) : null;
+}
+
 /**
  * 指定キーのリストをAsyncStorageから読み込み、要素ごとにスキーマ検証する
  * 壊れた要素は退避キーへ移してから残りを返す。JSON自体が破損している場合は
  * 元データを退避キーへ移してから空配列を返す（上書き消失防止）。
+ * 前回の読み書きと同じ文字列なら、解析と検証を省いて前回の結果の複製を返す。
  * 読み出し自体の失敗はStorageReadErrorでrejectする
  * @param key - AsyncStorageのキー
  * @param itemSchema - 要素1件分のZodスキーマ
@@ -88,6 +123,8 @@ async function readList<T>(
 ): Promise<T[]> {
   const json = await readRaw(key);
   if (!json) return [];
+  const recalled = recallValidatedList<T>(key, json);
+  if (recalled) return recalled;
 
   let raw: unknown;
   try {
@@ -122,7 +159,9 @@ async function readList<T>(
       JSON.stringify(dropped),
       JSON.stringify(result)
     );
+    return result;
   }
+  rememberValidatedList(key, json, result);
   return result;
 }
 
@@ -136,6 +175,7 @@ async function quarantine(
   backupJson: string,
   remainingJson: string | null
 ): Promise<void> {
+  validatedLists.delete(key);
   await AsyncStorage.setItem(backupKey, backupJson);
   if (remainingJson === null) {
     await AsyncStorage.removeItem(key);
@@ -189,7 +229,15 @@ function parseForWrite<T>(key: string, schema: z.ZodType<T>, value: unknown): T 
   return parsed.data;
 }
 
-async function writeList(key: string, list: unknown[]): Promise<void> {
+/** 検証済みの要素だけからなるリストを保存し、次の読み出しで検証を省けるよう覚えておく */
+async function writeList<T>(key: string, list: T[]): Promise<void> {
+  const json = JSON.stringify(list);
+  await AsyncStorage.setItem(key, json);
+  rememberValidatedList(key, json, list);
+}
+
+async function writeUnvalidatedList(key: string, list: unknown[]): Promise<void> {
+  validatedLists.delete(key);
   await AsyncStorage.setItem(key, JSON.stringify(list));
 }
 
@@ -284,7 +332,7 @@ async function rewriteRawList(
     return;
   }
   if (!Array.isArray(raw)) return;
-  await writeList(key, raw.map(mapItem));
+  await writeUnvalidatedList(key, raw.map(mapItem));
 }
 
 /** バージョン2への移行: 旧ビルドが検証せずに保存したBPMと区間を新スキーマに収まる値へ補正する */
@@ -525,6 +573,33 @@ export function saveTunerSettings(settings: TunerSettings): Promise<TunerSetting
   });
 }
 
+const micPermissionRequestedAtSchema = z.iso.datetime().nullable();
+
+/**
+ * チューナーでマイクの許可をOSへ依頼し、まだ許可を確認できていない場合にその日時を返す。それ以外はnull
+ */
+export function getMicPermissionRequestedAt(): Promise<string | null> {
+  return serialized(() =>
+    readObject(STORAGE_KEYS.MIC_PERMISSION_REQUESTED_AT, micPermissionRequestedAtSchema, null)
+  );
+}
+
+/**
+ * チューナーでマイクの許可をOSへ依頼したことを記録する
+ */
+export function markMicPermissionRequested(): Promise<void> {
+  return serialized(() =>
+    writeObject(STORAGE_KEYS.MIC_PERMISSION_REQUESTED_AT, new Date().toISOString())
+  );
+}
+
+/**
+ * マイクの許可を確認できたときに、依頼の記録を消す
+ */
+export function clearMicPermissionRequested(): Promise<void> {
+  return serialized(() => AsyncStorage.removeItem(STORAGE_KEYS.MIC_PERMISSION_REQUESTED_AT));
+}
+
 // ============================================================
 // 練習セッション
 // ============================================================
@@ -753,14 +828,6 @@ async function savePhraseAttemptUnlocked(attempt: PhraseAttempt): Promise<void> 
 }
 
 /**
- * フレーズ練習結果を保存する。同じIDが既にあれば置き換える（再送しても重複しない）
- * @param attempt - 保存する練習結果
- */
-export function savePhraseAttempt(attempt: PhraseAttempt): Promise<void> {
-  return serialized(() => savePhraseAttemptUnlocked(attempt));
-}
-
-/**
  * フレーズ練習の結果を記録し、弾けた場合はフレーズの到達BPMを引き上げる
  * 対象フレーズが無ければ例外にする（削除済みフレーズへの孤児記録を防ぐ）。
  * attemptのIDをキーにした置き換え保存なので、途中で失敗しても再実行できる。
@@ -784,5 +851,93 @@ export function recordPhraseResult(attempt: PhraseAttempt): Promise<void> {
         updatedAt: attempt.date,
       });
     }
+  });
+}
+
+/** 到達BPMを今の値へ上げた記録か。同じBPMで弾けただけの記録とは、更新日時が記録の日時と一致するかで見分ける */
+function didRaiseReachedBpm(attempt: PhraseAttempt, phrase: PracticePhrase): boolean {
+  if (attempt.result !== "ok") return false;
+  // 到達BPMを書く前に保存が止まった記録は、保存済みの到達BPMより速いまま残る
+  if (attempt.bpm > phrase.currentBpm) return true;
+  return attempt.bpm === phrase.currentBpm && attempt.date === phrase.updatedAt;
+}
+
+/**
+ * 記録したフレーズ練習の結果を1件取り消し、フレーズの到達BPMを残りの記録に合わせて戻す
+ * フレーズを先に書くため、途中で失敗しても記録が残っている間は読み出し側で取り消し前の値に補われ、再実行で完了できる
+ * @param attempt - 取り消す練習結果
+ */
+export function undoPhraseResult(
+  attempt: Pick<PhraseAttempt, "id" | "phraseId">
+): Promise<void> {
+  return serialized(async () => {
+    const attempts = await loadPhraseAttempts();
+    const undone = attempts.find((a) => a.id === attempt.id);
+    if (!undone) return;
+    const remaining = attempts.filter((a) => a.id !== undone.id);
+
+    const phrases = await loadPracticePhrases();
+    const phrase = phrases.find((p) => p.id === undone.phraseId);
+    // 過去の記録が欠けていると求め直した値は下がるため、到達BPMを上げていない記録の取り消しでは触らない
+    if (phrase && didRaiseReachedBpm(undone, phrase)) {
+      const rebuilt = rebuildReachedState(
+        phrase,
+        remaining.filter((a) => a.phraseId === phrase.id)
+      );
+      if (rebuilt !== phrase) {
+        await writeList(
+          STORAGE_KEYS.PRACTICE_PHRASES,
+          phrases.map((p) => (p.id === rebuilt.id ? rebuilt : p))
+        );
+      }
+    }
+
+    await writeList(STORAGE_KEYS.PHRASE_ATTEMPTS, remaining);
+  });
+}
+
+// ============================================================
+// 練習の続き
+// ============================================================
+
+function parsePracticeDraft(json: string): PracticeDraft | null {
+  try {
+    return practiceDraftSchema.safeParse(JSON.parse(json)).data ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * 端末に保存した練習の続きを取得する。未保存・内容が壊れている・版が違うときはnull
+ * 当日限りのデータなので、読めない内容は退避せずに消す
+ */
+export function getPracticeDraft(): Promise<PracticeDraft | null> {
+  return serialized(async () => {
+    const json = await readRaw(STORAGE_KEYS.PRACTICE_DRAFT);
+    if (json === null) return null;
+    const draft = parsePracticeDraft(json);
+    if (draft === null) {
+      console.error("[storage] 練習の続きを読めないため破棄します");
+      await AsyncStorage.removeItem(STORAGE_KEYS.PRACTICE_DRAFT);
+    }
+    return draft;
+  });
+}
+
+/**
+ * 練習の続きを保存する。nullを渡すと保存済みの内容を消す
+ * 保存できない内容のときも、古い内容を次の起動で戻さないよう消してからStorageValidationErrorにする
+ * @param draft - 保存する練習の続き
+ */
+export function savePracticeDraft(draft: PracticeDraft | null): Promise<void> {
+  return serialized(async () => {
+    const parsed = practiceDraftSchema.nullable().safeParse(draft);
+    if (parsed.success && parsed.data !== null) {
+      await writeObject(STORAGE_KEYS.PRACTICE_DRAFT, parsed.data);
+      return;
+    }
+    await AsyncStorage.removeItem(STORAGE_KEYS.PRACTICE_DRAFT);
+    if (!parsed.success) throw new StorageValidationError(STORAGE_KEYS.PRACTICE_DRAFT, parsed.error);
   });
 }

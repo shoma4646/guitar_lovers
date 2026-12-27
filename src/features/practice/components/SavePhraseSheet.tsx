@@ -19,7 +19,9 @@ import {
   type PhraseDraftField,
   type SavePhraseInput,
 } from "@/features/practice/lib/parsePhraseDraft";
-import { formatDuration, formatSpokenDuration, shouldShowHours } from "@/features/practice/lib/formatters";
+import { DUPLICATE_PHRASE_NAME_MESSAGE, findDuplicatePhraseName } from "@/features/practice/lib/phraseName";
+import type { PracticePhrase } from "@/shared/types/models";
+import { PhraseRangeLabel } from "./PhraseRangeLabel";
 
 export type { SavePhraseInput };
 
@@ -30,19 +32,23 @@ type Props = {
   defaultBpm: number;
   /** 保存する区間（秒）。A点・B点のどちらかが未設定ならnull */
   range: { pointA: number; pointB: number } | null;
+  /** 保存済みのフレーズ。同じ名前を付けようとしたときの注意に使う */
+  existingPhrases: readonly Pick<PracticePhrase, "name" | "archivedAt">[];
   /** 保存処理。失敗時はrejectする（失敗の通知は呼び出し側が行う） */
   onSave: (input: SavePhraseInput) => Promise<void>;
 };
 
 type FieldError = { field: PhraseDraftField; message: string };
 
-export function SavePhraseSheet({ visible, onClose, defaultBpm, range, onSave }: Props) {
+export function SavePhraseSheet({ visible, onClose, defaultBpm, range, existingPhrases, onSave }: Props) {
   const [isSaving, setIsSaving] = useState(false);
   // 再描画でボタンが無効化される前の連打も弾くため、stateとは別に同期的なフラグを持つ
   const isSavingRef = useRef(false);
   const [draft, setDraft] = useState<PhraseDraft>(() => defaultPhraseDraft(defaultBpm));
   const [fieldError, setFieldError] = useState<FieldError | null>(null);
+  const hasDuplicateName = findDuplicatePhraseName(draft.name, existingPhrases) !== undefined;
   useAnnounceOnChange(visible && fieldError !== null ? fieldError.message : null);
+  useAnnounceOnChange(visible && hasDuplicateName ? DUPLICATE_PHRASE_NAME_MESSAGE : null);
 
   useEffect(() => {
     if (visible) {
@@ -50,6 +56,11 @@ export function SavePhraseSheet({ visible, onClose, defaultBpm, range, onSave }:
       setFieldError(null);
     }
   }, [visible, defaultBpm]);
+
+  const initialDraft = defaultPhraseDraft(defaultBpm);
+  const hasUnsavedInput = (Object.keys(initialDraft) as PhraseDraftField[]).some(
+    (field) => draft[field] !== initialDraft[field],
+  );
 
   const changeField = (field: PhraseDraftField) => (text: string) => {
     setDraft((prev) => ({ ...prev, [field]: text }));
@@ -87,9 +98,9 @@ export function SavePhraseSheet({ visible, onClose, defaultBpm, range, onSave }:
     ) : null;
 
   return (
-    <BottomSheet visible={visible} onClose={onClose} title="フレーズとして保存">
+    <BottomSheet visible={visible} onClose={onClose} title="フレーズとして保存" hasUnsavedInput={hasUnsavedInput}>
       <View style={{ gap: 12, paddingTop: 8, paddingBottom: 8 }}>
-        {range !== null && <RangeLabel pointA={range.pointA} pointB={range.pointB} />}
+        {range !== null && <PhraseRangeLabel pointA={range.pointA} pointB={range.pointB} />}
 
         <View style={{ gap: 4 }}>
           <Text style={{ fontSize: 12, fontWeight: "600", color: colors.onSurfaceVariant }}>名前</Text>
@@ -98,8 +109,16 @@ export function SavePhraseSheet({ visible, onClose, defaultBpm, range, onSave }:
             onChangeText={changeField("name")}
             placeholder="例: 速弾きフレーズ1"
             accessibilityLabel="フレーズ名入力"
+            autoFocus
+            returnKeyType="done"
+            onSubmitEditing={() => void handleSave()}
           />
           {errorFor("name")}
+          {hasDuplicateName && (
+            <Text testID="save-phrase-duplicate-name" style={{ fontSize: 12, color: colors.onSurfaceVariant }}>
+              {DUPLICATE_PHRASE_NAME_MESSAGE}
+            </Text>
+          )}
         </View>
 
         <View style={{ flexDirection: "row", gap: 12 }}>
@@ -128,18 +147,5 @@ export function SavePhraseSheet({ visible, onClose, defaultBpm, range, onSave }:
         <Button label="保存する" onPress={() => void handleSave()} disabled={isSaving} fullWidth />
       </View>
     </BottomSheet>
-  );
-}
-
-function RangeLabel({ pointA, pointB }: { pointA: number; pointB: number }) {
-  const withHours = shouldShowHours(pointA, pointB);
-  return (
-    <Text
-      testID="save-phrase-range"
-      accessibilityLabel={`区間 ${formatSpokenDuration(pointA)}から${formatSpokenDuration(pointB)}`}
-      style={{ fontSize: 13, color: colors.onSurfaceVariant, fontVariant: ["tabular-nums"] }}
-    >
-      区間 {formatDuration(pointA, { withHours })}〜{formatDuration(pointB, { withHours })}
-    </Text>
   );
 }

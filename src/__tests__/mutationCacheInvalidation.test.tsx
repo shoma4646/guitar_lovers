@@ -5,13 +5,14 @@ import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react-native";
 import { createAppQueryClient } from "@/shared/lib/createAppQueryClient";
 import {
-  savePhraseAttempt,
+  recordPhraseResult,
   savePracticePhrase,
   savePracticeSession,
 } from "@/shared/services/storage";
 import { usePracticePhrases } from "@/features/practice/api/usePracticePhrases";
 import { usePhraseAttempts } from "@/features/practice/api/usePhraseAttempts";
 import { useRecordPhraseResult } from "@/features/practice/api/useRecordPhraseResult";
+import { useUndoPhraseResult } from "@/features/practice/api/useUndoPhraseResult";
 import { useArchivePracticePhrase } from "@/features/practice/api/useArchivePracticePhrase";
 import { useDeletePracticePhrase } from "@/features/practice/api/useDeletePracticePhrase";
 import { useUpdatePracticePhrase } from "@/features/practice/api/useUpdatePracticePhrase";
@@ -48,6 +49,7 @@ function useScreenData() {
     phrases: usePracticePhrases(),
     attempts: usePhraseAttempts(),
     recordResult: useRecordPhraseResult(),
+    undoResult: useUndoPhraseResult(),
     saveSession: useSavePracticeSession(),
     deleteSession: useDeletePracticeSession(),
     archivePhrase: useArchivePracticePhrase(),
@@ -85,6 +87,13 @@ const WRITE_CASES: WriteCase[] = [
     read: (h) => ({ attempts: attemptIds(h), currentBpm: phrase1(h)?.currentBpm }),
     before: { attempts: ["a2", "a1"], currentBpm: 80 },
     after: { attempts: ["a3", "a2", "a1"], currentBpm: 100 },
+  },
+  {
+    name: "結果の取り消し: 結果の一覧から消える",
+    write: (h) => h.undoResult.mutateAsync({ id: "a1", phraseId: "p1" }),
+    read: attemptIds,
+    before: ["a2", "a1"],
+    after: ["a2"],
   },
   {
     name: "練習記録の保存: 一覧に追加される",
@@ -130,14 +139,14 @@ describe("書き込み後に、アプリと同じQueryClientの上で同じ画�
     await AsyncStorage.clear();
     await savePracticePhrase(makePhrase("p1"));
     await savePracticePhrase(makePhrase("p2"));
-    await savePhraseAttempt({
+    await recordPhraseResult({
       id: "a1",
       phraseId: "p1",
       date: "2026-09-01T00:00:00.000Z",
       bpm: 80,
       result: "partial",
     });
-    await savePhraseAttempt({
+    await recordPhraseResult({
       id: "a2",
       phraseId: "p2",
       date: "2026-09-02T00:00:00.000Z",

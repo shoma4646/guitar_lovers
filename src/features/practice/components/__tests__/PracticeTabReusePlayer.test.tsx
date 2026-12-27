@@ -2,6 +2,7 @@ import { act, render } from "@testing-library/react-native";
 import { usePracticeStore } from "@/stores/practice";
 import type { PracticePhrase } from "@/shared/types/models";
 import { PracticeTab } from "../PracticeTab";
+import { todayGoalBpm } from "@/features/practice/testing/todayGoalBpm";
 
 const PHRASE: PracticePhrase = {
   id: "p1",
@@ -25,7 +26,7 @@ jest.mock("@react-native-async-storage/async-storage", () => ({
 jest.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
-jest.mock("expo-router", () => ({ useRouter: () => ({ push: jest.fn() }) }));
+jest.mock("expo-router", () => ({ useRouter: () => ({ push: jest.fn() }), useFocusEffect: () => {} }));
 jest.mock("expo-crypto", () => ({ randomUUID: () => "uuid" }));
 jest.mock("@/features/practice/api/useSavePracticePhrase", () => ({
   useSavePracticePhrase: () => ({ mutateAsync: jest.fn() }),
@@ -53,8 +54,8 @@ jest.mock("@/features/practice/hooks/useSaveTimerSession", () => ({
 }));
 jest.mock("@/features/practice/hooks/useCloseVideo", () => ({ useCloseVideo: () => jest.fn() }));
 jest.mock("@/features/practice/hooks/usePausePlayerOnBlur", () => ({ usePausePlayerOnBlur: () => () => false }));
-jest.mock("@/features/practice/hooks/useMetronomeEngine", () => ({
-  useMetronomeEngine: () => ({ bpm: 85, enabled: false, beatsPerBar: 4 }),
+jest.mock("@/features/practice/hooks/useMetronomeSettings", () => ({
+  useMetronomeSettings: () => ({ bpm: 85, enabled: false, beatsPerBar: 4 }),
 }));
 jest.mock("@/shared/hooks/useKeepAwakeWhileFocused", () => ({ useKeepAwakeWhileFocused: () => {} }));
 const mockPlayer = {
@@ -102,7 +103,7 @@ beforeEach(() => {
 
 function renderReadyPlayer(phrase: PracticePhrase) {
   act(() => {
-    usePracticeStore.getState().startPhrasePractice(phrase, 85);
+    usePracticeStore.getState().startPhrasePractice(phrase, todayGoalBpm(85));
   });
   render(<PracticeTab onOpenAddVideo={jest.fn()} />);
   act(() => {
@@ -123,7 +124,7 @@ describe("PracticeTab のプレイヤー再利用", () => {
     mockPlayer.posted = [];
 
     act(() => {
-      usePracticeStore.getState().startPhrasePractice(SAME_VIDEO_NEXT, 90);
+      usePracticeStore.getState().startPhrasePractice(SAME_VIDEO_NEXT, todayGoalBpm(90));
     });
 
     expect(usePracticeStore.getState().videoLoadNonce).toBe(nonce);
@@ -141,7 +142,7 @@ describe("PracticeTab のプレイヤー再利用", () => {
     renderReadyPlayer(PHRASE);
 
     act(() => {
-      usePracticeStore.getState().startPhrasePractice(OTHER_VIDEO, 90);
+      usePracticeStore.getState().startPhrasePractice(OTHER_VIDEO, todayGoalBpm(90));
     });
 
     expect(mockPlayer.mounts).toBe(2);
@@ -149,7 +150,7 @@ describe("PracticeTab のプレイヤー再利用", () => {
 
   it("練習画面ごと外れたら、プレイヤーは準備済みでなくなる", () => {
     act(() => {
-      usePracticeStore.getState().startPhrasePractice(PHRASE, 85);
+      usePracticeStore.getState().startPhrasePractice(PHRASE, todayGoalBpm(85));
     });
     const { unmount } = render(<PracticeTab onOpenAddVideo={jest.fn()} />);
     act(() => {

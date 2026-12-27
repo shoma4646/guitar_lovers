@@ -2,7 +2,7 @@
  * 全フレーズシート
  *
  * アーカイブ済みを除く全フレーズを一覧表示する。タップで練習を再開し、
- * 長押しでアーカイブ・削除できる（TodayPhraseRowsと同じ操作）。
+ * 長押しで編集・アーカイブ・削除できる（TodayPhraseRowsと同じ操作）。
  */
 
 import { ScrollView, View, Text, ActivityIndicator } from "react-native";
@@ -15,18 +15,23 @@ import { usePhraseAttempts } from "@/features/practice/api/usePhraseAttempts";
 import { usePhraseLongPressActions } from "@/features/practice/hooks/usePhraseLongPressActions";
 import { useTodayMenu } from "@/features/practice/hooks/useTodayMenu";
 import { PhraseMenuRow, needsLeadingIcon } from "./PhraseMenuRow";
-import type { PracticePhrase } from "@/shared/types/models";
+import type { PhraseEditRequest } from "@/features/practice/lib/phraseEdit";
+import type { PracticePhrase, TodayGoalBpm } from "@/shared/types/models";
 
 type Props = {
   visible: boolean;
   onClose: () => void;
-  onStartPhrase: (phrase: PracticePhrase, startBpm: number) => void;
+  onStartPhrase: (phrase: PracticePhrase, startBpm: TodayGoalBpm) => void;
+  /** 整理メニューで編集を選んだときに呼ぶ */
+  onEditPhrase: (request: PhraseEditRequest) => void;
+  /** シートが閉じ終わった後に呼ぶ */
+  onDismissed?: () => void;
 };
 
-export function AllPhrasesSheet({ visible, onClose, onStartPhrase }: Props) {
+export function AllPhrasesSheet({ visible, onClose, onStartPhrase, onEditPhrase, onDismissed }: Props) {
   const phrasesQuery = usePracticePhrases();
   const attemptsQuery = usePhraseAttempts();
-  const handleLongPress = usePhraseLongPressActions();
+  const handleLongPress = usePhraseLongPressActions(onEditPhrase);
   const status = readStatus(phrasesQuery, attemptsQuery);
 
   const menuItems = useTodayMenu();
@@ -36,6 +41,7 @@ export function AllPhrasesSheet({ visible, onClose, onStartPhrase }: Props) {
     <BottomSheet
       visible={visible}
       onClose={onClose}
+      onDismissed={onDismissed}
       scrollable={false}
       title={status === "ready" ? `すべてのフレーズ（${menuItems.length}本）` : "すべてのフレーズ"}
     >

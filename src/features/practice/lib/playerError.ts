@@ -1,3 +1,6 @@
+/** 読み込み失敗（通信エラー・時間切れ）を表すプレイヤーのエラーコード */
+export const PLAYER_LOAD_FAILED_CODE = -1;
+
 /**
  * YouTube IFrame APIのエラーコードから、ユーザー向けの案内文を返す
  * 練習画面の動画エラー表示とAddVideoSheetの両方から参照する
@@ -16,7 +19,7 @@ export function describePlayerError(code: number): string {
       return "動画IDが正しくありません。URLを確認してください";
     case 5:
       return "プレイヤーでエラーが発生しました。しばらくしてからやり直してください";
-    case -1:
+    case PLAYER_LOAD_FAILED_CODE:
       return "読み込みに失敗しました。通信状況を確認してください";
     default:
       return "動画を読み込めませんでした。URLと通信状況を確認してください";
@@ -32,7 +35,7 @@ export function describePlayerErrorTitle(code: number): string {
     case 101:
     case 150:
       return "この動画はアプリ内で再生できません";
-    case -1:
+    case PLAYER_LOAD_FAILED_CODE:
       return "動画を読み込めませんでした";
     default:
       return "この動画は再生できません";

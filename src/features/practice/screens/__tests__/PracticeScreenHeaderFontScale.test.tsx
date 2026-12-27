@@ -3,6 +3,7 @@ import { StyleSheet } from "react-native";
 import { usePracticeStore } from "@/stores/practice";
 import { PracticeScreen } from "../PracticeScreen";
 
+jest.mock("@/features/practice/components/MetronomeEngine", () => ({ MetronomeEngine: () => null }));
 jest.mock("@react-native-async-storage/async-storage", () => ({
   getItem: jest.fn(async () => null),
   setItem: jest.fn(async () => {}),

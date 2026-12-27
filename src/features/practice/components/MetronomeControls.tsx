@@ -1,7 +1,7 @@
 /**
  * メトロノームの表示とBPM操作
  *
- * 音出し自体はuseMetronomeEngine（PracticeTab側で保持）が持ち、ここは表示とBPM操作だけを担当する。
+ * 音出し自体はuseMetronomeEngine（PracticeScreen側で保持）が持ち、ここは表示とBPM操作だけを担当する。
  * 今鳴っている拍は親からpropsで受けず、拍ストアをここで直接購読する（拍ごとに親を描き直さないため）。
  * PracticeControlPanel（動画読み込み後）とPracticeMenuSheet（メトロノーム単体利用）の両方から
  * 同じ道具として使う。

@@ -1,8 +1,29 @@
+import { useState, type ComponentProps } from "react";
 import { Alert, StyleSheet } from "react-native";
 import { fireEvent, render, screen } from "@testing-library/react-native";
 import type { PracticeSession } from "@/shared/types/models";
+import { toLocalDay } from "@/shared/lib/localDay";
 import { colors, spacing } from "@/shared/theme";
-import { SessionRow } from "../SessionRow";
+import tailwindConfig from "../../../../../tailwind.config.js";
+import { SessionRow as ControlledSessionRow } from "../SessionRow";
+
+const tailwindFontSize: Record<string, readonly (string | { lineHeight: string })[]> =
+  tailwindConfig.theme.extend.fontSize;
+
+/** classNameに含まれる text-<サイズ名> から、行の高さ(pt)を求める */
+function lineHeightOf(className: string | undefined): number {
+  const sizeName = (className ?? "")
+    .split(/\s+/)
+    .map((name) => name.replace(/^text-/, ""))
+    .find((name) => name in tailwindFontSize);
+  if (sizeName === undefined) throw new Error(`文字サイズのクラスがありません: ${className}`);
+  const [fontSize, options] = tailwindFontSize[sizeName];
+  if (typeof fontSize !== "string" || typeof options !== "object") {
+    throw new Error(`${sizeName}の定義が[文字サイズ, { lineHeight }]の形ではありません`);
+  }
+  const { lineHeight } = options;
+  return lineHeight.endsWith("px") ? parseFloat(lineHeight) : parseFloat(lineHeight) * parseFloat(fontSize);
+}
 
 const NOW = new Date(2026, 9, 22, 8, 0, 0, 0);
 
@@ -13,6 +34,21 @@ function makeSession(overrides: Partial<PracticeSession> = {}): PracticeSession 
     duration: 900,
     ...overrides,
   };
+}
+
+/** 一覧の代わりに、今日の暦日とメモの開閉の状態を渡す */
+function SessionRow(
+  props: Omit<ComponentProps<typeof ControlledSessionRow>, "today" | "notesExpanded" | "onToggleNotes">,
+) {
+  const [notesExpanded, setNotesExpanded] = useState(false);
+  return (
+    <ControlledSessionRow
+      {...props}
+      today={toLocalDay(NOW)}
+      notesExpanded={notesExpanded}
+      onToggleNotes={() => setNotesExpanded((expanded) => !expanded)}
+    />
+  );
 }
 
 describe("SessionRow", () => {
@@ -73,7 +109,7 @@ describe("SessionRow", () => {
     fireEvent.press(screen.getByLabelText(/10月21日/));
 
     expect(alertSpy).not.toHaveBeenCalled();
-    expect(screen.getByText("練習").props.numberOfLines).toBeUndefined();
+    expect(screen.getByText("練習").props.numberOfLines).toBe(1);
   });
 
   describe("メモの全文表示", () => {
@@ -103,6 +139,18 @@ describe("SessionRow", () => {
       fireEvent.press(row());
       expect(screen.getByText(LONG_NOTES).props.numberOfLines).toBe(1);
       expect(row().props.accessibilityState).toEqual(expect.objectContaining({ expanded: false }));
+    });
+
+    it("全文表示では行の高さ18pt以上の文字スタイルで折り返し、1行表示では今と同じ13ptの1行ラベルに戻す", () => {
+      const row = renderWithNotes();
+      expect(screen.getByText(LONG_NOTES).props.className).toBe("text-label-sm");
+      expect(lineHeightOf(screen.getByText(LONG_NOTES).props.className)).toBe(13);
+
+      fireEvent.press(row());
+      expect(lineHeightOf(screen.getByText(LONG_NOTES).props.className)).toBeGreaterThanOrEqual(18);
+
+      fireEvent.press(row());
+      expect(screen.getByText(LONG_NOTES).props.className).toBe("text-label-sm");
     });
 
     it("全文表示で行が伸びるよう、行に固定の高さを付けない", () => {
@@ -219,6 +267,25 @@ describe("SessionRow", () => {
     it("全件同じ音符アイコンのタイルを出さない", () => {
       render(<SessionRow session={makeSession()} onDelete={jest.fn()} isFirst />);
       expect(screen.UNSAFE_queryAllByProps({ name: "music_note" })).toHaveLength(0);
+    });
+  });
+  describe("練習時間の縦位置", () => {
+    const TODAY = new Date(2026, 9, 22, 7, 0, 0, 0).toISOString();
+    const THREE_DAYS_AGO = new Date(2026, 9, 19, 21, 0, 0, 0).toISOString();
+    const cases = [
+      ["今日・メモなし", TODAY, undefined],
+      ["今日・メモあり", TODAY, "イントロのリフを重点的に練習した"],
+      ["3日前・メモなし", THREE_DAYS_AGO, undefined],
+      ["3日前・メモあり", THREE_DAYS_AGO, "イントロのリフを重点的に練習した"],
+    ] as const;
+
+    it.each(cases)("%sの行は上揃えで、練習時間の列を中央に寄せない", (_, date, notes) => {
+      render(<SessionRow session={makeSession({ date, notes })} onDelete={jest.fn()} isFirst />);
+
+      const rowStyle = StyleSheet.flatten(screen.getByLabelText(/練習15分/).props.style);
+      const rightColStyle = StyleSheet.flatten(screen.getByTestId("session-row-right-col").props.style);
+      expect(rowStyle.alignItems).toBe("flex-start");
+      expect(rightColStyle.alignSelf).not.toBe("center");
     });
   });
 });

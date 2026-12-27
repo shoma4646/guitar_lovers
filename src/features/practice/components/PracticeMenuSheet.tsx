@@ -3,7 +3,7 @@
  *
  * 動画読み込み前はPracticeScreenのヘッダーから、読み込み後はPracticeTabのヘッダーから、
  * どちらも同じシートを開く（開閉状態はusePracticeStoreのtoolsSheetOpenで一元管理）。
- * メトロノームはPracticeTab側のuseMetronomeEngineの状態をpropsで受け取るだけで、
+ * メトロノームはPracticeTab側のuseMetronomeSettingsの状態をpropsで受け取るだけで、
  * ここで音出しロジックは持たない。
  */
 
@@ -21,22 +21,25 @@ import { usePracticePhrases } from "@/features/practice/api/usePracticePhrases";
 import { usePhraseAttempts } from "@/features/practice/api/usePhraseAttempts";
 import { useTodayMenu } from "@/features/practice/hooks/useTodayMenu";
 import { usePhraseLongPressActions } from "@/features/practice/hooks/usePhraseLongPressActions";
-import { formatDuration, shouldShowHours } from "@/features/practice/lib/formatters";
+import { formatDuration, formatSpokenDuration, shouldShowHours } from "@/features/practice/lib/formatters";
 import { MetronomeControls } from "./MetronomeControls";
 import { PhraseMenuRow, needsLeadingIcon } from "./PhraseMenuRow";
-import type { Bookmark, PracticePhrase } from "@/shared/types/models";
+import { PracticeTimerText } from "./PracticeTimerText";
+import type { PhraseEditRequest } from "@/features/practice/lib/phraseEdit";
+import type { Bookmark, PracticePhrase, TodayGoalBpm } from "@/shared/types/models";
 
 type Props = {
   visible: boolean;
   onClose: () => void;
   activePhraseId: string | null;
-  onSelectPhrase: (phrase: PracticePhrase, startBpm: number) => void;
+  onSelectPhrase: (phrase: PracticePhrase, startBpm: TodayGoalBpm) => void;
+  /** 整理メニューで編集を選んだときに呼ぶ */
+  onEditPhrase: (request: PhraseEditRequest) => void;
   metronomeBpm: number;
   metronomeEnabled: boolean;
   metronomeBeatsPerBar: number;
   onStepMetronomeBpm: (delta: number) => void;
   onToggleMetronome: () => void;
-  displaySeconds: number;
   isTimerRunning: boolean;
   onToggleTimer: () => void;
   onSaveSession: () => void;
@@ -65,12 +68,12 @@ export function PracticeMenuSheet({
   onClose,
   activePhraseId,
   onSelectPhrase,
+  onEditPhrase,
   metronomeBpm,
   metronomeEnabled,
   metronomeBeatsPerBar,
   onStepMetronomeBpm,
   onToggleMetronome,
-  displaySeconds,
   isTimerRunning,
   onToggleTimer,
   onSaveSession,
@@ -89,10 +92,11 @@ export function PracticeMenuSheet({
 }: Props) {
   const phrasesQuery = usePracticePhrases();
   const attemptsQuery = usePhraseAttempts();
-  const handleLongPress = usePhraseLongPressActions();
+  const handleLongPress = usePhraseLongPressActions(onEditPhrase);
   const bookmarksWithHours = shouldShowHours(videoDuration, ...bookmarks.map((bm) => bm.time));
   const bookmarkTime = (time: number) => formatDuration(time, { withHours: bookmarksWithHours });
   const bookmarkName = (bm: Bookmark) => bm.label ?? bookmarkTime(bm.time);
+  const bookmarkSpokenName = (bm: Bookmark) => bm.label ?? formatSpokenDuration(bm.time);
   const status = readStatus(phrasesQuery, attemptsQuery);
 
   const menuItems = useTodayMenu({ enabled: visible });
@@ -132,11 +136,9 @@ export function PracticeMenuSheet({
               <Text accessibilityRole="header" style={{ fontSize: 12, fontWeight: "700", color: colors.onSurfaceVariant }}>
                 練習タイマー
               </Text>
-              <Text
+              <PracticeTimerText
                 style={{ fontSize: 28, fontWeight: "800", color: colors.onSurface, fontVariant: ["tabular-nums"] }}
-              >
-                {formatDuration(displaySeconds)}
-              </Text>
+              />
             </View>
             <View style={{ flexDirection: "row", gap: 8 }}>
               <IconButton
@@ -235,7 +237,7 @@ export function PracticeMenuSheet({
                           paddingHorizontal: 12,
                         }}
                         accessibilityRole="button"
-                        accessibilityLabel={`${bm.label ?? formatDuration(bm.time, { withHours: bookmarksWithHours })}、${formatDuration(bm.time, { withHours: bookmarksWithHours })}へ移動`}
+                        accessibilityLabel={`${bookmarkSpokenName(bm)}、${formatSpokenDuration(bm.time)}へ移動`}
                       >
                         <Icon name="bookmark" size={16} color={colors.primary} />
                         <Text style={{ flex: 1, fontSize: 14, color: colors.onSurface }} numberOfLines={1}>
@@ -248,7 +250,7 @@ export function PracticeMenuSheet({
                       <IconButton
                         name="close"
                         size={16}
-                        accessibilityLabel={`${bookmarkName(bm)}（${bookmarkTime(bm.time)}）を削除`}
+                        accessibilityLabel={`${bookmarkSpokenName(bm)}（${formatSpokenDuration(bm.time)}）を削除`}
                         onPress={() => onRemoveBookmark(bm.id)}
                       />
                     </View>

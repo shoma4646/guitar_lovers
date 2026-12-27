@@ -5,13 +5,18 @@
  * 画面本体のFABは廃止し、導線をここへ一本化した。
  */
 
-import { ScrollView, Text, StyleSheet } from "react-native";
+import { useCallback, useState } from "react";
+import { FlatList, Text, StyleSheet, type ListRenderItem } from "react-native";
 import { BottomSheet } from "@/shared/components/molecules/BottomSheet";
 import { Button } from "@/shared/components/atoms/Button";
 import { Card } from "@/shared/components/molecules/Card";
+import { useLocalDay } from "@/shared/hooks/useLocalDay";
 import { colors, spacing } from "@/shared/theme";
 import type { PracticeSession } from "@/shared/types/models";
 import { SessionRow } from "@/features/progress/components/SessionRow";
+
+/** 最初に描く行数。高さ56ptの行で、大きい端末でも開いた直後に一覧の見える範囲が埋まる数にする */
+const INITIAL_ROW_COUNT = 14;
 
 type Props = {
   visible: boolean;
@@ -52,20 +57,55 @@ export function RecentSessionsSheet({
         <>
           <Text style={styles.deleteHint}>長押しで削除</Text>
           <Card elevation="low" padding={spacing.md} style={styles.listCard}>
-            <ScrollView style={styles.scroll} showsVerticalScrollIndicator={false}>
-              {sessions.map((session, index) => (
-                <SessionRow
-                  key={session.id}
-                  session={session}
-                  onDelete={onDelete}
-                  isFirst={index === 0}
-                />
-              ))}
-            </ScrollView>
+            <SessionList sessions={sessions} onDelete={onDelete} />
           </Card>
         </>
       )}
     </BottomSheet>
+  );
+}
+
+function sessionKey(session: PracticeSession): string {
+  return session.id;
+}
+
+/** 記録の一覧。画面に入る分と前後の行だけを描く。シートを閉じると開いたメモは1行表示に戻る */
+function SessionList({ sessions, onDelete }: Pick<Props, "sessions" | "onDelete">) {
+  const today = useLocalDay();
+  // 画面外へ出た行は破棄されるため、行の中に持つと戻ったときにメモが閉じてしまう
+  const [expandedIds, setExpandedIds] = useState<ReadonlySet<string>>(() => new Set());
+
+  const toggleNotes = useCallback((id: string) => {
+    setExpandedIds((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+  }, []);
+
+  const renderItem = useCallback<ListRenderItem<PracticeSession>>(
+    ({ item, index }) => (
+      <SessionRow
+        session={item}
+        onDelete={onDelete}
+        isFirst={index === 0}
+        today={today}
+        notesExpanded={expandedIds.has(item.id)}
+        onToggleNotes={toggleNotes}
+      />
+    ),
+    [onDelete, today, expandedIds, toggleNotes],
+  );
+
+  return (
+    <FlatList
+      data={sessions}
+      renderItem={renderItem}
+      keyExtractor={sessionKey}
+      initialNumToRender={INITIAL_ROW_COUNT}
+      style={styles.scroll}
+      showsVerticalScrollIndicator={false}
+    />
   );
 }
 

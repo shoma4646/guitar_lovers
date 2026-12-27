@@ -1,6 +1,7 @@
 import type { TodayMenuEntry } from "@/features/practice/lib/progression";
 import type { PracticePhrase } from "@/shared/types/models";
 import { buildPhraseRowLabel } from "../phraseRowLabel";
+import { todayGoalBpm } from "@/features/practice/testing/todayGoalBpm";
 
 const phrase: PracticePhrase = {
   id: "p1",
@@ -26,7 +27,7 @@ function entry(
     resolvedCurrentBpm: phrase.currentBpm,
     priority: "stale",
     ...overrides,
-    today: { targetBeforeToday: 117, todayBestOkBpm: undefined, reached: false, ...overrides.today },
+    today: { targetBeforeToday: todayGoalBpm(117), todayBestOkBpm: undefined, reached: false, ...overrides.today },
   };
 }
 
@@ -43,6 +44,12 @@ describe("buildPhraseRowLabel", () => {
   it("目標に届かなかった当日の記録は「今日完了」にしない", () => {
     const label = buildPhraseRowLabel(entry({ today: { todayBestOkBpm: 110, reached: false } }), 112);
     expect(label).not.toContain("今日完了");
+  });
+
+  it("卒業済みで今日まだ弾いていない行は「今日の目標」を読まず、前回のBPMだけを読む", () => {
+    expect(buildPhraseRowLabel(entry({ priority: "graduated", today: { targetBeforeToday: todayGoalBpm(140) } }), 140)).toBe(
+      "卒業済み、イントロ、前回140BPM",
+    );
   });
 
   it("卒業済みの行は先頭に「卒業済み」が付く", () => {

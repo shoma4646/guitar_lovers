@@ -16,6 +16,7 @@ import { useReminderSettings } from "@/features/reminder/api/useReminderSettings
 import { useReminderPermission } from "@/features/reminder/api/useReminderPermission";
 import { useNextReminderPlan } from "@/features/reminder/api/useNextReminderPlan";
 import { useUpdateReminderSettings } from "@/features/reminder/api/useUpdateReminderSettings";
+import { useRetryReminderSync } from "@/features/reminder/api/useRetryReminderSync";
 import { ensureReminderPermission } from "@/features/reminder/services/reminderScheduler";
 import {
   formatReminderTime,
@@ -75,6 +76,7 @@ export function ReminderSettingsSection() {
   const { data: permission, refetch: refetchPermission } = useReminderPermission();
   const { data: nextPlan } = useNextReminderPlan();
   const { mutate: updateSettings } = useUpdateReminderSettings();
+  const { mutate: retrySync, isPending: isRetryingSync } = useRetryReminderSync();
 
   if (readStatus(settingsQuery) === "error") {
     return (
@@ -92,6 +94,7 @@ export function ReminderSettingsSection() {
   const isActive = settings.enabled;
   const isBlockedByOs = !permission.granted && !permission.canAskAgain;
   const canRequestPermission = isActive && !permission.granted && permission.canAskAgain;
+  const showSyncFailure = isActive && permission.granted && nextPlan?.syncFailed === true;
 
   const handleToggle = async (value: boolean) => {
     if (!value) {
@@ -238,14 +241,31 @@ export function ReminderSettingsSection() {
         <Text className="text-caption" style={{ color: colors.onSurfaceVariant }}>
           {isActive && !permission.granted
             ? "端末の設定で通知がオフのため、リマインドは届きません"
-            : isActive && nextPlan?.fireAt
-              ? `次回: ${formatFireAt(nextPlan.fireAt)}`
-              : isActive && nextPlan?.syncFailed
-                ? "予約に失敗しました。もう一度お試しください"
-                : isActive
-                  ? "フレーズを保存すると予約されます"
-                  : "リマインドはオフです"}
+            : showSyncFailure && nextPlan?.fireAt
+              ? `予約の更新に失敗しました（いまの予約: ${formatFireAt(nextPlan.fireAt)}）`
+              : showSyncFailure
+                ? "予約に失敗しました"
+                : isActive && nextPlan?.fireAt
+                  ? `次回: ${formatFireAt(nextPlan.fireAt)}`
+                  : isActive
+                    ? "フレーズを保存すると予約されます"
+                    : "リマインドはオフです"}
         </Text>
+        {showSyncFailure && (
+          <Pressable
+            onPress={() => retrySync()}
+            disabled={isRetryingSync}
+            className="active:opacity-70"
+            style={{ minHeight: 44, justifyContent: "center", opacity: isRetryingSync ? 0.4 : 1 }}
+            accessibilityRole="button"
+            accessibilityLabel="もう一度予約する"
+            accessibilityState={{ disabled: isRetryingSync, busy: isRetryingSync }}
+          >
+            <Text className="text-body-md" style={{ color: colors.primary }}>
+              もう一度予約する
+            </Text>
+          </Pressable>
+        )}
       </View>
     </View>
   );

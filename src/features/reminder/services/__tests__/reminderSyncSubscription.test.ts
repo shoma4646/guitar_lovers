@@ -7,12 +7,12 @@ import { useUpdatePracticePhrase } from "@/features/practice/api/useUpdatePracti
 import { useArchivePracticePhrase } from "@/features/practice/api/useArchivePracticePhrase";
 import { useDeletePracticePhrase } from "@/features/practice/api/useDeletePracticePhrase";
 import { useRecordPhraseResult } from "@/features/practice/api/useRecordPhraseResult";
-import { useSavePhraseAttempt } from "@/features/practice/api/useSavePhraseAttempt";
 import { useToggleFavoriteVideo } from "@/features/practice/api/useToggleFavoriteVideo";
 import { useAddRecentVideo } from "@/features/practice/api/useAddRecentVideo";
 import { useSavePracticeSession } from "@/features/progress/api/useSavePracticeSession";
 import { useDeletePracticeSession } from "@/features/progress/api/useDeletePracticeSession";
 import { useUpdateReminderSettings } from "@/features/reminder/api/useUpdateReminderSettings";
+import { useSaveTunerSettings } from "@/features/tuner/api/useSaveTunerSettings";
 import { subscribeReminderSync } from "../reminderSyncSubscription";
 
 jest.mock("@react-native-async-storage/async-storage", () =>
@@ -27,12 +27,12 @@ jest.mock("@/shared/services/storage", () => {
     archivePracticePhrase: resolved(),
     deletePracticePhrase: resolved(),
     recordPhraseResult: resolved(),
-    savePhraseAttempt: resolved(),
     addFavoriteVideo: resolved(),
     removeFavoriteVideo: resolved(),
     addRecentVideo: resolved(),
     savePracticeSession: resolved(),
     deletePracticeSession: resolved(),
+    saveTunerSettings: jest.fn().mockResolvedValue({ preset: "standard" }),
     updateReminderSettings: jest.fn().mockResolvedValue({
       enabled: true,
       timeOverride: null,
@@ -118,7 +118,6 @@ const AFFECTS_REMINDER: [string, AnyMutation, unknown][] = [
   ["フレーズのアーカイブ", useArchivePracticePhrase, "p1"],
   ["フレーズ削除", useDeletePracticePhrase, "p1"],
   ["結果記録", useRecordPhraseResult, ATTEMPT],
-  ["結果保存", useSavePhraseAttempt, ATTEMPT],
   ["セッション保存", useSavePracticeSession, { id: "s1", date: "2026-09-02T00:00:00.000Z", duration: 60 }],
   ["セッション削除", useDeletePracticeSession, "s1"],
   ["リマインド設定の変更", useUpdateReminderSettings, { enabled: true }],
@@ -128,6 +127,7 @@ const UNRELATED_TO_REMINDER: [string, AnyMutation, unknown][] = [
   ["お気に入りの追加", useToggleFavoriteVideo, { type: "add", video: VIDEO }],
   ["お気に入りの解除", useToggleFavoriteVideo, { type: "remove", videoId: "abc123def45" }],
   ["最近見た動画の追加", useAddRecentVideo, { videoId: "abc123def45", title: "テスト動画", lastWatchedAt: "2026-09-02T00:00:00.000Z" }],
+  ["チューナー設定の保存", useSaveTunerSettings, { preset: "standard" }],
 ];
 
 async function runHookMutation(useMutationHook: AnyMutation, variables: unknown) {

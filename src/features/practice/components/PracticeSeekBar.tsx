@@ -22,7 +22,7 @@ import Animated, {
 import { colors } from "@/shared/theme";
 import { semantic } from "@/shared/theme/semantic";
 import { formatSpokenDuration } from "@/features/practice/lib/formatters";
-import { markerRatios, ratioToTime, timeToRatio } from "@/features/practice/lib/seekBar";
+import { markerRatios, rangeRatio, ratioToTime, timeToRatio } from "@/features/practice/lib/seekBar";
 import type { ABLoop } from "@/shared/types/models";
 
 type Props = {
@@ -74,10 +74,7 @@ export function PracticeSeekBar({
   });
 
   const markers = useMemo(() => markerRatios(abLoop, duration), [abLoop, duration]);
-  const rangeRatio =
-    abLoop.pointA !== null && abLoop.pointB !== null
-      ? { start: timeToRatio(abLoop.pointA, duration), end: timeToRatio(abLoop.pointB, duration) }
-      : null;
+  const loopRange = rangeRatio(abLoop, duration);
 
   const handleLayout = (event: LayoutChangeEvent) => {
     width.value = event.nativeEvent.layout.width;
@@ -176,13 +173,14 @@ export function PracticeSeekBar({
         <Animated.View style={[{ height: TRACK_HEIGHT, backgroundColor: colors.primary }, fillStyle]} />
       </View>
 
-      {rangeRatio && (
+      {loopRange && (
         <View
+          testID="seekbar-loop-range"
           pointerEvents="none"
           style={{
             position: "absolute",
-            left: `${rangeRatio.start * 100}%`,
-            width: `${Math.max(0, rangeRatio.end - rangeRatio.start) * 100}%`,
+            left: `${loopRange.start * 100}%`,
+            width: `${Math.max(0, loopRange.end - loopRange.start) * 100}%`,
             height: TRACK_HEIGHT,
             borderRadius: TRACK_HEIGHT / 2,
             backgroundColor: semantic.progressGoal,
@@ -193,6 +191,7 @@ export function PracticeSeekBar({
       {markers.map((marker) => (
         <View
           key={marker.label}
+          testID={`seekbar-marker-${marker.label}`}
           pointerEvents="none"
           style={{
             position: "absolute",

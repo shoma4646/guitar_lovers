@@ -1,12 +1,18 @@
-import { ScrollView, StyleSheet } from "react-native";
-import { render, screen } from "@testing-library/react-native";
+import { Alert, Modal, ScrollView, StyleSheet } from "react-native";
+import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import type { PracticeSession } from "@/shared/types/models";
+import { formatRelativeDay } from "@/features/progress/lib/relativeDay";
 import { countNestedVerticalScrolls, isInsideVerticalScroll } from "@/shared/testing/sheetScroll";
 import { RecentSessionsSheet } from "../RecentSessionsSheet";
+import { SessionRow } from "../SessionRow";
 
 jest.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
+jest.mock("@/features/progress/lib/relativeDay", () => {
+  const actual = jest.requireActual("@/features/progress/lib/relativeDay");
+  return { ...actual, formatRelativeDay: jest.fn(actual.formatRelativeDay) };
+});
 
 function renderSheet(sessions: PracticeSession[]) {
   render(
@@ -68,3 +74,208 @@ describe("RecentSessionsSheet の一覧の高さ", () => {
     expect(borders).toEqual([0, 1, 1]);
   });
 });
+
+const VIEWPORT_HEIGHT = 600;
+const ROW_HEIGHT = 56;
+
+const ROW_LABEL = /月\d+日.*、練習/;
+
+function renderedRows() {
+  return screen
+    .UNSAFE_getAllByType(SessionRow)
+    .map((row) => ({ row, index: Number(row.props.session.id.slice(1)) }));
+}
+
+/** 描かれている行と一覧の大きさを通知し、続けて描かれる行が出るまで待つ。端末の配置計算の代わり */
+function layoutList() {
+  const scroll = screen.UNSAFE_getByType(ScrollView);
+  act(() => {
+    fireEvent(scroll, "layout", { nativeEvent: { layout: { x: 0, y: 0, width: 300, height: VIEWPORT_HEIGHT } } });
+    for (const { row, index } of renderedRows()) {
+      fireEvent(row, "layout", {
+        nativeEvent: { layout: { x: 0, y: index * ROW_HEIGHT, width: 300, height: ROW_HEIGHT } },
+      });
+    }
+    fireEvent(scroll, "contentSizeChange", 300, contentHeight());
+  });
+  act(() => {
+    jest.advanceTimersByTime(100);
+  });
+}
+
+function contentHeight(): number {
+  return (Math.max(...renderedRows().map(({ index }) => index)) + 1) * ROW_HEIGHT;
+}
+
+function scrollTo(offset: number) {
+  act(() => {
+    fireEvent.scroll(screen.UNSAFE_getByType(ScrollView), {
+      timeStamp: Date.now(),
+      nativeEvent: {
+        contentOffset: { x: 0, y: offset },
+        contentSize: { width: 300, height: contentHeight() },
+        layoutMeasurement: { width: 300, height: VIEWPORT_HEIGHT },
+      },
+    });
+  });
+  layoutList();
+}
+
+/** 描かれている範囲の下端までのスクロールを、行が増えなくなるまで繰り返す */
+function scrollToEnd() {
+  layoutList();
+  let previousHeight = 0;
+  while (contentHeight() > previousHeight) {
+    previousHeight = contentHeight();
+    scrollTo(previousHeight - VIEWPORT_HEIGHT);
+  }
+}
+
+/** 記録ごとに内容の違う一覧。新しい順に並び、末尾が最も古い */
+function makeNumberedSessions(count: number): PracticeSession[] {
+  return makeSessions(count).map((session, i) => ({ ...session, notes: `メモ${i}番` }));
+}
+
+/** 保存領域から読み直したときと同じく、内容は同じで参照の違う記録にする */
+function reread(sessions: PracticeSession[]): PracticeSession[] {
+  return sessions.map((session) => ({ ...session }));
+}
+
+describe("RecentSessionsSheet の大量の記録", () => {
+  beforeEach(() => {
+    jest.useFakeTimers({ now: new Date(2026, 9, 22, 8) });
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+    jest.restoreAllMocks();
+  });
+
+  function sheet(sessions: PracticeSession[], overrides: { visible?: boolean; onDelete?: (id: string) => void } = {}) {
+    return (
+      <RecentSessionsSheet
+        visible={overrides.visible ?? true}
+        onClose={noop}
+        sessions={sessions}
+        onDelete={overrides.onDelete ?? noop}
+        onAddPress={noop}
+      />
+    );
+  }
+
+  it("365件を渡しても、最初の描画で作る行は20件以下で、新しい記録から並ぶ", () => {
+    render(sheet(makeNumberedSessions(365)));
+
+    const rows = screen.getAllByLabelText(ROW_LABEL);
+    expect(rows.length).toBeLessThanOrEqual(20);
+    expect(rows.length * ROW_HEIGHT).toBeGreaterThanOrEqual(VIEWPORT_HEIGHT);
+    expect(rows[0].props.accessibilityLabel).toContain("メモ0番");
+    expect(screen.getByText("最近の記録（365件）")).toBeTruthy();
+  });
+
+  it("末尾までスクロールすると最も古い記録が出る", () => {
+    render(sheet(makeNumberedSessions(365)));
+    expect(screen.queryByText("メモ364番")).toBeNull();
+
+    scrollToEnd();
+
+    expect(screen.getByText("メモ364番")).toBeTruthy();
+  });
+
+  it("後から描かれた行でも、長押しと読み上げの操作メニューから削除できる", () => {
+    const alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+    const onDelete = jest.fn();
+    render(sheet(makeNumberedSessions(365), { onDelete }));
+    scrollToEnd();
+    const oldest = screen.getByLabelText(/メモ364番/);
+
+    fireEvent(oldest, "longPress");
+    fireEvent(oldest, "accessibilityAction", { nativeEvent: { actionName: "delete" } });
+
+    expect(alertSpy).toHaveBeenCalledTimes(2);
+    for (const [, , buttons] of alertSpy.mock.calls) {
+      buttons?.find((button) => button.text === "削除")?.onPress?.();
+    }
+    expect(onDelete.mock.calls).toEqual([["s364"], ["s364"]]);
+  });
+
+  it("1件削除しても、読み直しで参照が変わった他の行を描き直さない", () => {
+    const sessions = makeNumberedSessions(365);
+    const { rerender } = render(sheet(sessions));
+    jest.mocked(formatRelativeDay).mockClear();
+
+    rerender(sheet(reread(sessions.filter((session) => session.id !== "s5"))));
+
+    expect(screen.queryByText("メモ5番")).toBeNull();
+    expect(screen.getByText("メモ6番")).toBeTruthy();
+    const alreadyShown = new Set(sessions.slice(0, 14).map((session) => session.date));
+    const redrawn = jest.mocked(formatRelativeDay).mock.calls.filter(([date]) => alreadyShown.has(date));
+    expect(redrawn).toEqual([]);
+  });
+
+  it("先頭の記録を削除すると、繰り上がった先頭行の区切り線が消える", () => {
+    const sessions = makeNumberedSessions(5);
+    const { rerender } = render(sheet(sessions));
+
+    rerender(sheet(reread(sessions.slice(1))));
+
+    const borders = screen
+      .getAllByLabelText(ROW_LABEL)
+      .map((row) => StyleSheet.flatten(row.props.style).borderTopWidth ?? 0);
+    expect(borders).toEqual([0, 1, 1, 1]);
+  });
+
+  it("記録の内容が変わった行は描き直す", () => {
+    const sessions = makeNumberedSessions(3);
+    const { rerender } = render(sheet(sessions));
+
+    rerender(sheet(sessions.map((s) => (s.id === "s1" ? { ...s, notes: "書き直したメモ" } : s))));
+
+    expect(screen.getByText("書き直したメモ")).toBeTruthy();
+    expect(screen.queryByText("メモ1番")).toBeNull();
+  });
+
+  it("開いたメモは、画面外へスクロールして戻しても開いたまま", () => {
+    render(sheet(makeNumberedSessions(365)));
+    layoutList();
+    layoutList();
+    fireEvent.press(screen.getByLabelText(/メモ20番/));
+    expect(screen.getByText("メモ20番").props.numberOfLines).toBeUndefined();
+
+    scrollToEnd();
+    expect(screen.queryByText("メモ20番")).toBeNull();
+    scrollTo(0);
+    layoutList();
+
+    expect(screen.getByText("メモ20番").props.numberOfLines).toBeUndefined();
+    expect(screen.getByText("メモ21番").props.numberOfLines).toBe(1);
+  });
+
+  it("シートを閉じて開き直すと、開いたメモは1行表示に戻る", () => {
+    const sessions = makeNumberedSessions(3);
+    const { rerender } = render(sheet(sessions));
+    fireEvent.press(screen.getByLabelText(/メモ1番/));
+    expect(screen.getByText("メモ1番").props.numberOfLines).toBeUndefined();
+
+    rerender(sheet(sessions, { visible: false }));
+    for (const modal of screen.UNSAFE_getAllByType(Modal)) act(() => modal.props.onDismiss?.());
+    rerender(sheet(sessions));
+
+    expect(screen.getByText("メモ1番").props.numberOfLines).toBe(1);
+  });
+
+  it("シートを開いたまま日付が変わると、「今日」が「昨日」に変わる", () => {
+    jest.setSystemTime(new Date(2026, 9, 20, 23, 59));
+    render(sheet(makeSessions(1)));
+    expect(screen.getByText("今日")).toBeTruthy();
+
+    act(() => {
+      jest.advanceTimersByTime(2 * 60 * 1000);
+    });
+
+    expect(screen.queryByText("今日")).toBeNull();
+    expect(screen.getByText("昨日")).toBeTruthy();
+  });
+});
+
+function noop() {}

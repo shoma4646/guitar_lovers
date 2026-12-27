@@ -9,12 +9,15 @@ import {
   getRecentVideos,
   savePracticePhrase,
 } from "@/shared/services/storage";
+import * as storage from "@/shared/services/storage";
+import { Alert } from "react-native";
 import type { PracticePhrase } from "@/shared/types/models";
 import { usePracticeStore } from "@/stores/practice";
 import { startPhrasePracticeFromReminder } from "@/features/reminder/components/ReminderBridge";
 import { RecentVideoRecorder } from "../RecentVideoRecorder";
 import { FavoritesTab } from "../FavoritesTab";
 import { PresetsTab } from "../PresetsTab";
+import { todayGoalBpm } from "@/features/practice/testing/todayGoalBpm";
 
 jest.mock("@react-native-async-storage/async-storage", () =>
   jest.requireActual("@react-native-async-storage/async-storage/jest/async-storage-mock"),
@@ -116,7 +119,7 @@ describe("最近見た動画は、どの入口から開いても先頭に来て�
     const since = Date.now();
     renderWithRecorder();
 
-    usePracticeStore.getState().startPhrasePractice(phrase, 100);
+    usePracticeStore.getState().startPhrasePractice(phrase, todayGoalBpm(100));
 
     await expectRecentHead(TARGET, since);
   });
@@ -127,7 +130,7 @@ describe("最近見た動画は、どの入口から開いても先頭に来て�
     await expectRecentHead(OTHER, 0);
     const since = Date.now();
 
-    usePracticeStore.getState().startPracticeOnLoadedVideo(phrase, 100);
+    usePracticeStore.getState().startPracticeOnLoadedVideo(phrase, todayGoalBpm(100));
 
     await expectRecentHead(TARGET, since);
   });
@@ -151,7 +154,7 @@ describe("同じ動画のまま切り替えたとき", () => {
     await expectRecentHead(TARGET, 0);
     const before = await getRecentVideos();
 
-    usePracticeStore.getState().startPhrasePractice(phrase, 100);
+    usePracticeStore.getState().startPhrasePractice(phrase, todayGoalBpm(100));
     expect(usePracticeStore.getState().videoRetargetNonce).toBe(1);
     usePracticeStore.getState().reloadVideo();
     await new Promise((resolve) => setTimeout(resolve, 0));
@@ -171,6 +174,26 @@ describe("同じ動画のまま切り替えたとき", () => {
     usePracticeStore.getState().loadVideo(TARGET, "フレーズの動画");
 
     await expectRecentHead(TARGET, since);
+  });
+});
+
+describe("最近見た動画の保存に失敗したとき", () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it("利用者が操作した保存ではないので、ダイアログを出さずログに残すだけにする", async () => {
+    const failure = new Error("disk full");
+    const addSpy = jest.spyOn(storage, "addRecentVideo").mockRejectedValue(failure);
+    const alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+    const errorSpy = jest.spyOn(console, "error").mockImplementation(() => {});
+    renderWithRecorder();
+
+    usePracticeStore.getState().loadVideo(OTHER, "別の動画");
+
+    await waitFor(() => expect(errorSpy).toHaveBeenCalledWith(expect.any(String), failure));
+    expect(addSpy).toHaveBeenCalled();
+    expect(alertSpy).not.toHaveBeenCalled();
   });
 });
 

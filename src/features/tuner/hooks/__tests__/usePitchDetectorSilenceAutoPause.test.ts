@@ -65,9 +65,16 @@ class MockRecorder {
   }
 }
 
+jest.mock("@/shared/services/storage", () => ({
+  getMicPermissionRequestedAt: jest.fn(async () => null),
+  markMicPermissionRequested: jest.fn(async () => {}),
+  clearMicPermissionRequested: jest.fn(async () => {}),
+}));
+
 jest.mock("react-native-audio-api", () => ({
   AudioManager: {
     requestRecordingPermissions: jest.fn(async () => "Granted"),
+    checkRecordingPermissions: jest.fn(async () => "Granted"),
     setAudioSessionOptions: jest.fn(),
   },
   AudioRecorder: jest.fn().mockImplementation(() => new MockRecorder()),

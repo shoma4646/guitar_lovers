@@ -1,9 +1,9 @@
-import type { PracticePhrase } from "@/shared/types/models";
+import type { PracticePhrase, TodayGoalBpm } from "@/shared/types/models";
 import type { TodayMenuEntry } from "./progression";
 
 /** 結果を記録した後に行うこと。nextがあれば次の1本の候補 */
 export type AfterResultPlan = {
-  next?: { phrase: PracticePhrase; startBpm: number };
+  next?: { phrase: PracticePhrase; startBpm: TodayGoalBpm };
 };
 
 /**

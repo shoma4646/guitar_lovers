@@ -83,6 +83,7 @@ type BootOptions = {
    */
   ready?: boolean;
   initialRate?: number;
+  startsPaused?: boolean;
   /** 準備完了時点で getDuration が返す長さ（既定 120） */
   duration?: number;
 };
@@ -114,8 +115,13 @@ function createFakeNavigator(): Record<string, unknown> {
 }
 
 /** 生成HTMLの<script>を、YouTube IFrame APIとWebViewブリッジの偽物の上で実行する */
-function bootPlayerScript({ ready = true, initialRate = 1, duration = 120 }: BootOptions = {}) {
-  const html = buildYouTubeHtml("abc123def45", 0, initialRate);
+function bootPlayerScript({
+  ready = true,
+  initialRate = 1,
+  startsPaused = false,
+  duration = 120,
+}: BootOptions = {}) {
+  const html = buildYouTubeHtml("abc123def45", 0, initialRate, startsPaused);
   const source = /<script>([\s\S]*)<\/script>/.exec(html)?.[1] ?? "";
   const posted: Record<string, unknown>[] = [];
   const player: FakePlayer = {
@@ -484,6 +490,19 @@ describe("プレイヤーHTMLが準備完了前に受けた命令", () => {
     expect(player.playVideo).toHaveBeenCalledTimes(1);
   });
 
+  it("止めた状態で始める指定なら、準備完了時に再生せず、再生の命令を受けてから保留したシークを反映して再生する", () => {
+    const { script, player, becomeReady } = bootPlayerScript({ ready: false, startsPaused: true });
+
+    becomeReady();
+    send(script, { action: "seek", time: 14.6 });
+    expect(player.playVideo).not.toHaveBeenCalled();
+    expect(player.seekTo).not.toHaveBeenCalled();
+
+    send(script, { action: "play" });
+    expect(player.seekTo.mock.calls).toEqual([[14.6, true]]);
+    expect(player.playVideo).toHaveBeenCalledTimes(1);
+  });
+
   it("準備前に一時停止→再生と届いたら、最後の再生に従って準備完了時に再生する", () => {
     const { script, player, becomeReady } = bootPlayerScript({ ready: false });
     send(script, { action: "pause" });
@@ -592,6 +611,63 @@ describe("プレイヤーHTMLからアプリへの動画の長さの知らせ", 
     fire().onStateChange({ data: PLAYER_STATE.PLAYING });
 
     expect(durationMessages(posted)).toEqual([]);
+  });
+});
+
+describe("プレイヤーHTMLからアプリへの再生状態の知らせ", () => {
+  function stateMessages(posted: Record<string, unknown>[]) {
+    return posted.filter((m) => m.type === "state");
+  }
+
+  it("再生が始まったら再生中、一時停止・終了したら停止中をアプリへ送る", () => {
+    const { posted, fire } = bootPlayerScript();
+
+    fire().onStateChange({ data: PLAYER_STATE.PLAYING });
+    fire().onStateChange({ data: PLAYER_STATE.PAUSED });
+    fire().onStateChange({ data: PLAYER_STATE.PLAYING });
+    fire().onStateChange({ data: PLAYER_STATE.ENDED });
+
+    expect(stateMessages(posted)).toEqual([
+      { type: "state", playing: true },
+      { type: "state", playing: false },
+      { type: "state", playing: true },
+      { type: "state", playing: false },
+    ]);
+  });
+
+  it("読み込み待ち（BUFFERING）は再生中の途中でも挟まるため、再生状態を送らない", () => {
+    const { posted, fire } = bootPlayerScript();
+
+    fire().onStateChange({ data: PLAYER_STATE.PLAYING });
+    fire().onStateChange({ data: PLAYER_STATE.BUFFERING });
+
+    expect(stateMessages(posted)).toEqual([{ type: "state", playing: true }]);
+  });
+
+  it("ABループ中に動画末尾で終了したときは、A点から再生し直すため停止中を送らない", () => {
+    const { script, posted, fire } = bootPlayerScript();
+    script.handleMsg(JSON.stringify({ action: "setLoop", enabled: true, pointA: 10, pointB: 120 }));
+
+    fire().onStateChange({ data: PLAYER_STATE.ENDED });
+
+    expect(stateMessages(posted)).toEqual([]);
+  });
+
+  it("止めた状態で始めたプレイヤーは、準備完了しても再生中を送らない", () => {
+    const { posted, becomeReady } = bootPlayerScript({ ready: false, startsPaused: true });
+
+    becomeReady();
+
+    expect(stateMessages(posted)).toEqual([]);
+  });
+
+  it("別の枠から届いた再生の命令では、再生を始めず再生中も送らない", () => {
+    const { player, posted, windowListener } = bootPlayerScript({ startsPaused: true });
+
+    windowListener({ source: {}, origin: "https://www.youtube.com", data: JSON.stringify({ action: "play" }) });
+
+    expect(player.playVideo).not.toHaveBeenCalled();
+    expect(stateMessages(posted)).toEqual([]);
   });
 });
 

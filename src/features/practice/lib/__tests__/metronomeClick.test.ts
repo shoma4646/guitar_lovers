@@ -71,4 +71,16 @@ describe("scheduleClick", () => {
     expect(oscillator.connect).toHaveBeenCalledWith(gain);
     expect(gain.connect).toHaveBeenCalledWith(destination);
   });
+
+  it("鳴り終わる時刻を返し、取り消すと予約した時刻を待たずに止める", () => {
+    const { ctx, oscillator } = createFakeContext();
+
+    const click = scheduleClick(ctx, 12.5, false);
+    expect(click.endTime).toBeCloseTo(12.53, 10);
+
+    click.cancel();
+
+    expect(oscillator.stop).toHaveBeenCalledTimes(2);
+    expect(oscillator.stop).toHaveBeenLastCalledWith();
+  });
 });

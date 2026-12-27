@@ -7,7 +7,14 @@
  */
 
 import { useEffect, useState } from "react";
-import { Pressable, Text, View, type AccessibilityActionEvent, type LayoutChangeEvent } from "react-native";
+import {
+  AccessibilityInfo,
+  Pressable,
+  Text,
+  View,
+  type AccessibilityActionEvent,
+  type LayoutChangeEvent,
+} from "react-native";
 import { BottomSheet } from "@/shared/components/molecules/BottomSheet";
 import { Button } from "@/shared/components/atoms/Button";
 import { Icon } from "@/shared/components/atoms/Icon";
@@ -15,8 +22,8 @@ import { ProgressBar } from "@/shared/components/atoms/ProgressBar";
 import { colors, radius } from "@/shared/theme";
 import { semantic } from "@/shared/theme/semantic";
 import { NUMERIC_MAX_FONT_SIZE_MULTIPLIER } from "@/shared/constants/layout";
-import { formatDuration } from "@/features/practice/lib/formatters";
-import { computeTodayTargetBpm } from "@/features/practice/lib/progression";
+import { formatDuration, formatSpokenDuration } from "@/features/practice/lib/formatters";
+import { previewNextTargetBpm } from "@/features/practice/lib/progression";
 import type { PhraseAttempt, PracticePhrase } from "@/shared/types/models";
 import type { PhraseProgressSummary } from "@/features/progress/lib/phraseProgress";
 
@@ -36,10 +43,13 @@ type Props = {
   bpm: number;
   /** 開始BPM・前回到達BPM・目標BPMのサマリ（今回の記録を含まない既存データから算出） */
   progress: PhraseProgressSummary | null;
+  /** このフレーズの保存済みの練習結果（今回の記録を含まない） */
+  attempts: PhraseAttempt[];
   /** このフレーズの練習を開始してからの経過時間（秒） */
   phraseElapsedSeconds: number;
   completedReps: number;
-  onChangeCompletedReps: (delta: number) => void;
+  /** 回数を delta だけ増減し、変更後の回数を返す */
+  onChangeCompletedReps: (delta: number) => number;
   /** 「記録して次の1本へ」で進む先があるか。無ければ「記録して今日は終わる」だけを主ボタンで出す */
   hasNextPhrase: boolean;
   /** 記録の送信中は両ボタンを無効化し、二度押しでの重複記録を防ぐ */
@@ -53,6 +63,7 @@ export function PhraseResultSheet({
   phrase,
   bpm,
   progress,
+  attempts,
   phraseElapsedSeconds,
   completedReps,
   onChangeCompletedReps,
@@ -72,23 +83,20 @@ export function PhraseResultSheet({
 
   if (!phrase) return null;
 
-  /**
-   * 次回の目標BPMの自動プレビュー。保存はしない（保存対象にできる既存フィールドが無いため）。
-   * progression.tsのcomputeTodayTargetBpmを、いま選んでいる結果(○/△/×)とこのBPMをそのまま
-   * 「今回の記録」とみなして呼び出し、実際に記録した場合に決まる値をそのまま表示する
-   */
-  const nextTargetBpm = progress
-    ? computeTodayTargetBpm(
-        result === "ok" ? Math.max(progress.currentBpm, bpm) : progress.currentBpm,
-        { id: "", phraseId: phrase.id, date: "", bpm, result },
-        progress.targetBpm,
-      )
-    : bpm;
+  const nextTargetBpm = previewNextTargetBpm(phrase, attempts, { bpm, result }, new Date());
 
   const diffFromPrevious = progress ? bpm - progress.currentBpm : 0;
   const bpmToGraduate = progress ? Math.max(0, progress.targetBpm - bpm) : 0;
   const todayRatio = progress ? ratioOnBar(bpm, progress) : 0;
   const previousRatio = progress ? ratioOnBar(progress.currentBpm, progress) : 0;
+  const summaryLabel = [
+    `${bpm} BPMで${completedReps}回`,
+    `練習時間${formatSpokenDuration(phraseElapsedSeconds)}`,
+    ...(progress ? [spokenDiffFromPrevious(diffFromPrevious), `卒業まであと${bpmToGraduate} BPM`] : []),
+  ].join("、");
+  const changeRepsFromButton = (delta: number) => {
+    AccessibilityInfo.announceForAccessibility(`${onChangeCompletedReps(delta)}回`);
+  };
 
   return (
     <BottomSheet
@@ -117,12 +125,15 @@ export function PhraseResultSheet({
       }
     >
       <View style={{ gap: 14, paddingTop: 4, paddingBottom: 8 }}>
-        <View style={{ gap: 4 }}>
+        <View testID="phrase-result-summary" style={{ gap: 4 }} accessible accessibilityLabel={summaryLabel}>
           <Text style={{ fontSize: 20, fontWeight: "800", color: colors.onSurface, fontVariant: ["tabular-nums"] }}>
             {bpm} BPM × {completedReps}回
           </Text>
           <View style={{ flexDirection: "row", gap: 12 }}>
-            <Text style={{ fontSize: 13, color: colors.onSurfaceVariant }}>
+            <Text
+              style={{ fontSize: 13, color: colors.onSurfaceVariant }}
+              accessibilityLabel={`練習時間 ${formatSpokenDuration(phraseElapsedSeconds)}`}
+            >
               練習時間 {formatDuration(phraseElapsedSeconds)}
             </Text>
             {progress && (
@@ -146,7 +157,12 @@ export function PhraseResultSheet({
 
         {progress && (
           <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-            <Text style={{ fontSize: 10, color: colors.onSurfaceVariant }} numberOfLines={1}>
+            <Text
+              style={{ fontSize: 10, color: colors.onSurfaceVariant }}
+              numberOfLines={1}
+              importantForAccessibility="no-hide-descendants"
+              accessibilityElementsHidden
+            >
               開始 {progress.startBpm}
             </Text>
             <View
@@ -163,7 +179,10 @@ export function PhraseResultSheet({
                 color={colors.primary}
                 emphasized
               />
-              <ProgressBar ratio={todayRatio} accessibilityLabel={`${phrase.name}の進捗`} />
+              <ProgressBar
+                ratio={todayRatio}
+                accessibilityLabel={`開始${progress.startBpm}、前回${progress.currentBpm}、今日${bpm}、卒業${progress.targetBpm} BPM`}
+              />
               <BarMarker
                 testIDPrefix="phrase-result-previous"
                 label={`前回 ${progress.currentBpm}`}
@@ -173,7 +192,12 @@ export function PhraseResultSheet({
                 color={colors.onSurfaceVariant}
               />
             </View>
-            <Text style={{ fontSize: 10, color: colors.onSurfaceVariant }} numberOfLines={1}>
+            <Text
+              style={{ fontSize: 10, color: colors.onSurfaceVariant }}
+              numberOfLines={1}
+              importantForAccessibility="no-hide-descendants"
+              accessibilityElementsHidden
+            >
               卒業 {progress.targetBpm}
             </Text>
           </View>
@@ -221,14 +245,22 @@ export function PhraseResultSheet({
           spokenValue={`${completedReps}回`}
           onDecrement={() => onChangeCompletedReps(-1)}
           onIncrement={() => onChangeCompletedReps(1)}
+          onPressDecrement={() => changeRepsFromButton(-1)}
+          onPressIncrement={() => changeRepsFromButton(1)}
           decrementDisabled={completedReps === 0}
         />
 
-        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+        <View
+          testID="phrase-result-next-target-row"
+          style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}
+          accessible
+          accessibilityLabel={`次回の目標（自動）${nextTargetBpm} BPM`}
+        >
           <Text style={{ fontSize: 13, fontWeight: "600", color: colors.onSurfaceVariant }}>
             次回の目標（自動）
           </Text>
           <Text
+            testID="phrase-result-next-target"
             style={{ fontSize: 16, fontWeight: "800", color: colors.onSurface, fontVariant: ["tabular-nums"] }}
           >
             {nextTargetBpm} BPM
@@ -237,6 +269,11 @@ export function PhraseResultSheet({
       </View>
     </BottomSheet>
   );
+}
+
+function spokenDiffFromPrevious(diff: number): string {
+  if (diff === 0) return "前回と同じ";
+  return diff > 0 ? `前回より${diff} BPM上` : `前回より${-diff} BPM下`;
 }
 
 /** BPMを開始BPM〜卒業BPMのバー上の位置（0〜1）に変換する。開始と卒業が同じなら卒業以上で1、未満で0 */
@@ -283,7 +320,7 @@ function BarMarker({ testIDPrefix, label, ratio, trackWidth, placement, color, e
     ratio < 0.5 ? { alignSelf: "flex-start" as const, left: x } : { alignSelf: "flex-end" as const, right: trackWidth - x };
 
   return (
-    <View style={paddingStyle}>
+    <View style={paddingStyle} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
       <View
         testID={`${testIDPrefix}-tick`}
         style={{
@@ -315,10 +352,23 @@ type StepperProps = {
   suffix?: string;
   onDecrement: () => void;
   onIncrement: () => void;
+  /** −/＋ボタンを押したとき。読み上げの調整操作（onDecrement/onIncrement）と分けて、新しい値の告知に使う */
+  onPressDecrement: () => void;
+  onPressIncrement: () => void;
   decrementDisabled?: boolean;
 };
 
-function Stepper({ label, value, spokenValue, suffix, onDecrement, onIncrement, decrementDisabled }: StepperProps) {
+function Stepper({
+  label,
+  value,
+  spokenValue,
+  suffix,
+  onDecrement,
+  onIncrement,
+  onPressDecrement,
+  onPressIncrement,
+  decrementDisabled,
+}: StepperProps) {
   const handleAccessibilityAction = (event: AccessibilityActionEvent) => {
     if (event.nativeEvent.actionName === "increment") onIncrement();
     if (event.nativeEvent.actionName === "decrement" && !decrementDisabled) onDecrement();
@@ -326,10 +376,16 @@ function Stepper({ label, value, spokenValue, suffix, onDecrement, onIncrement, 
 
   return (
     <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-      <Text style={{ fontSize: 13, fontWeight: "600", color: colors.onSurfaceVariant }}>{label}</Text>
+      <Text
+        style={{ fontSize: 13, fontWeight: "600", color: colors.onSurfaceVariant }}
+        importantForAccessibility="no-hide-descendants"
+        accessibilityElementsHidden
+      >
+        {label}
+      </Text>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
         <Pressable
-          onPress={onDecrement}
+          onPress={onPressDecrement}
           disabled={decrementDisabled}
           style={{
             width: 44,
@@ -361,7 +417,7 @@ function Stepper({ label, value, spokenValue, suffix, onDecrement, onIncrement, 
           {suffix ? ` ${suffix}` : ""}
         </Text>
         <Pressable
-          onPress={onIncrement}
+          onPress={onPressIncrement}
           style={{
             width: 44,
             height: 44,

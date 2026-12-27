@@ -58,7 +58,7 @@ export function PresetsTab() {
     >
       {Array.from(grouped, ([category, items]) => (
         <View key={category} className="mb-lg">
-          <Text accessibilityRole="header" className="text-label-sm text-on-surface-variant mb-sm">
+          <Text accessibilityRole="header" className="text-label-sm text-on-surface-variant mb-sm" numberOfLines={1}>
             {CATEGORY_LABELS[category]}
           </Text>
           <View style={{ gap: 16 }}>

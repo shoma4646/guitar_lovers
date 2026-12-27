@@ -8,6 +8,7 @@
 import { useEffect, useRef } from "react";
 import {
   AccessibilityInfo,
+  Platform,
   Pressable,
   Text,
   View,
@@ -31,6 +32,8 @@ export function UndoToast({ message, onUndo, style }: Props) {
   const undoButtonRef = useRef<View>(null);
 
   useEffect(() => {
+    // Web版のfindNodeHandleは例外を投げ、画面ごと落ちる
+    if (Platform.OS === "web") return;
     const handle = findNodeHandle(undoButtonRef.current);
     if (handle !== null) AccessibilityInfo.setAccessibilityFocus(handle);
   }, [message]);

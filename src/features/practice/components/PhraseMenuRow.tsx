@@ -41,7 +41,8 @@ export function needsLeadingIcon(entry: TodayMenuEntry, active = false): boolean
  * 今日のフレーズ・全件シート・メニューシートで共通のフレーズ行
  *
  * 今日完了（`entry.today.reached`）なら緑のチェックと「今日完了」を、
- * 未完了なら「現在 → 今日の目標」を出す。卒業済みは名前の前に「卒業・」を付ける。
+ * 未完了なら「現在 → 今日の目標」を出す（卒業済みは目標が無いので到達BPMだけを卒業色で出す）。
+ * 卒業済みは名前の前に「卒業・」を付ける。
  */
 export function PhraseMenuRow({
   entry,
@@ -110,6 +111,14 @@ export function PhraseMenuRow({
         >
           {today.todayBestOkBpm}
           <Text style={{ fontSize: 12, fontWeight: "600" }}> 今日完了</Text>
+        </Text>
+      ) : graduated ? (
+        <Text
+          testID="phrase-menu-row-bpm"
+          maxFontSizeMultiplier={NUMERIC_MAX_FONT_SIZE_MULTIPLIER}
+          style={{ fontSize: 13, fontWeight: "700", fontVariant: ["tabular-nums"], color: semantic.graduated }}
+        >
+          {currentBpm} BPM
         </Text>
       ) : (
         <Text

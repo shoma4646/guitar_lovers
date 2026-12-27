@@ -3,6 +3,7 @@ import { Alert } from "react-native";
 import { usePracticeStore } from "@/stores/practice";
 import type { PracticePhrase } from "@/shared/types/models";
 import { PracticeTab } from "../PracticeTab";
+import { todayGoalBpm } from "@/features/practice/testing/todayGoalBpm";
 
 const PHRASE: PracticePhrase = {
   id: "p1",
@@ -27,13 +28,16 @@ jest.mock("@react-native-async-storage/async-storage", () => ({
 jest.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
-jest.mock("expo-router", () => ({ useRouter: () => ({ push: jest.fn() }) }));
+jest.mock("expo-router", () => ({ useRouter: () => ({ push: jest.fn() }), useFocusEffect: () => {} }));
 jest.mock("expo-crypto", () => ({ randomUUID: () => "uuid" }));
 jest.mock("@/features/practice/api/useSavePracticePhrase", () => ({
   useSavePracticePhrase: () => ({ mutateAsync: jest.fn() }),
 }));
 jest.mock("@/features/practice/api/useRecordPhraseResult", () => ({
   useRecordPhraseResult: () => ({ mutateAsync: jest.fn(async () => {}) }),
+}));
+jest.mock("@/features/practice/api/useUndoPhraseResult", () => ({
+  useUndoPhraseResult: () => ({ mutateAsync: jest.fn(async () => null) }),
 }));
 jest.mock("@/features/practice/api/usePhraseAttempts", () => ({
   usePhraseAttempts: () => ({ data: [] }),
@@ -56,10 +60,10 @@ jest.mock("@/features/practice/hooks/useSaveTimerSession", () => ({
 }));
 jest.mock("@/features/practice/hooks/useCloseVideo", () => ({ useCloseVideo: () => jest.fn() }));
 jest.mock("@/features/practice/hooks/usePausePlayerOnBlur", () => ({ usePausePlayerOnBlur: () => () => false }));
-jest.mock("@/features/practice/hooks/useMetronomeEngine", () => {
+jest.mock("@/features/practice/hooks/useMetronomeSettings", () => {
   const { usePracticeStore: store } = jest.requireActual<typeof import("@/stores/practice")>("@/stores/practice");
   return {
-    useMetronomeEngine: () => ({
+    useMetronomeSettings: () => ({
       bpm: store((s) => s.metronomeBpm),
       enabled: store((s) => s.metronomeEnabled),
      
@@ -76,18 +80,20 @@ jest.mock("@/shared/hooks/useKeepAwakeWhileFocused", () => ({
 const mockPlayer = {
   posted: [] as Record<string, unknown>[],
   onPlayerReady: null as ((duration: number) => void) | null,
+  onPlayingChange: null as ((playing: boolean) => void) | null,
 };
 jest.mock("../VideoPlayerCard", () => {
   const React = jest.requireActual<typeof import("react")>("react");
   return {
     VideoPlayerCard: React.forwardRef(function MockPlayer(
-      props: { onPlayerReady: (duration: number) => void },
+      props: { onPlayerReady: (duration: number) => void; onPlayingChange: (playing: boolean) => void },
       ref: React.Ref<unknown>,
     ) {
       React.useImperativeHandle(ref, () => ({
         postMessage: (data: string) => mockPlayer.posted.push(JSON.parse(data)),
       }));
       mockPlayer.onPlayerReady = props.onPlayerReady;
+      mockPlayer.onPlayingChange = props.onPlayingChange;
       return null;
     }),
   };
@@ -121,6 +127,7 @@ beforeEach(() => {
   mockPhrases = [PHRASE, SECOND];
   mockPlayer.posted = [];
   mockPlayer.onPlayerReady = null;
+  mockPlayer.onPlayingChange = null;
   mockSessionBar.onFinish = null;
   mockResultSheet.props = null;
   mockKeepAwake.active = null;
@@ -131,15 +138,25 @@ function resultSheet(): ResultSheetProps {
   return mockResultSheet.props;
 }
 
-/** フレーズ練習を始め、プレイヤーを準備済みにしてから「終了」を押す */
-function startPracticeAndFinish({ metronomeEnabled }: { metronomeEnabled: boolean }) {
+/**
+ * フレーズ練習を始め、プレイヤーを準備済みにしてから「終了」を押す
+ * @param playerStates - 「終了」を押す前にプレイヤーHTMLから届く再生状態の知らせ（既定は再生中になる1回）
+ */
+function startPracticeAndFinish({
+  metronomeEnabled,
+  playerStates = [true],
+}: {
+  metronomeEnabled: boolean;
+  playerStates?: boolean[];
+}) {
   act(() => {
-    usePracticeStore.getState().startPhrasePractice(PHRASE, 85);
+    usePracticeStore.getState().startPhrasePractice(PHRASE, todayGoalBpm(85));
     usePracticeStore.getState().setMetronomeEnabled(metronomeEnabled);
   });
   render(<PracticeTab onOpenAddVideo={jest.fn()} />);
   act(() => {
     mockPlayer.onPlayerReady?.(200);
+    playerStates.forEach((playing) => mockPlayer.onPlayingChange?.(playing));
   });
   mockPlayer.posted = [];
   act(() => {
@@ -157,7 +174,7 @@ describe("PracticeTab の練習終了時の再生・メトロノーム", () => {
   });
 
   it.each([true, false])(
-    "記録せずに結果シートを閉じると再生を再開し、メトロノームを押す前のON/OFF（%s）に戻す",
+    "再生中に「終了」して記録せずに結果シートを閉じると再生を再開し、メトロノームを押す前のON/OFF（%s）に戻す",
     (metronomeEnabled) => {
       startPracticeAndFinish({ metronomeEnabled });
       mockPlayer.posted = [];
@@ -172,6 +189,57 @@ describe("PracticeTab の練習終了時の再生・メトロノーム", () => {
       expect(usePracticeStore.getState().activePhrasePractice?.phrase.id).toBe("p1");
     },
   );
+
+  it.each([true, false])(
+    "一時停止中に「終了」して記録せずに結果シートを閉じても再生せず、メトロノームは押す前のON/OFF（%s）に戻す",
+    (metronomeEnabled) => {
+      startPracticeAndFinish({ metronomeEnabled, playerStates: [true, false] });
+      mockPlayer.posted = [];
+
+      act(() => {
+        resultSheet().onClose();
+      });
+
+      expect(resultSheet().visible).toBe(false);
+      expect(mockPlayer.posted).not.toContainEqual({ action: "play" });
+      expect(usePracticeStore.getState().metronomeEnabled).toBe(metronomeEnabled);
+    },
+  );
+
+  it("まだ一度も再生していない（復元直後の一時停止のまま）うちに「終了」して閉じても再生しない", () => {
+    act(() => {
+      usePracticeStore.getState().startPhrasePractice(PHRASE, todayGoalBpm(85));
+      usePracticeStore.setState({ videoStartsPaused: true });
+    });
+    render(<PracticeTab onOpenAddVideo={jest.fn()} />);
+    act(() => {
+      mockPlayer.onPlayerReady?.(200);
+    });
+    act(() => {
+      mockSessionBar.onFinish?.();
+    });
+    mockPlayer.posted = [];
+
+    act(() => {
+      resultSheet().onClose();
+    });
+
+    expect(mockPlayer.posted).not.toContainEqual({ action: "play" });
+  });
+
+  it("「終了」で一時停止した知らせが届いても、閉じたときは「終了」を押した時点の再生中に従って再開する", () => {
+    startPracticeAndFinish({ metronomeEnabled: false });
+    act(() => {
+      mockPlayer.onPlayingChange?.(false);
+    });
+    mockPlayer.posted = [];
+
+    act(() => {
+      resultSheet().onClose();
+    });
+
+    expect(mockPlayer.posted).toContainEqual({ action: "play" });
+  });
 
   it("「記録して今日は終わる」の後はメトロノームが止まったままで、画面ロックの抑止も解除される", async () => {
     startPracticeAndFinish({ metronomeEnabled: true });

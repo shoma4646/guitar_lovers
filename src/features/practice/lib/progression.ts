@@ -1,4 +1,4 @@
-import type { PhraseAttempt, PracticePhrase } from "@/shared/types/models";
+import type { PhraseAttempt, PracticePhrase, TodayGoalBpm } from "@/shared/types/models";
 import { BPM_MAX } from "@/shared/constants/bpm";
 import { isSameLocalDay } from "@/features/reminder/lib/reminderTime";
 
@@ -11,7 +11,7 @@ export type TodayMenuPriority = "retry" | "stale" | "fresh" | "graduated";
 /** フレーズの「今日の記録を除いた目標」と、その目標に対する当日の達成状況 */
 export type TodayProgress = {
   /** 今日始める前に提示されていた目標BPM（当日の記録を除いて計算するため1日を通して変わらない） */
-  targetBeforeToday: number;
+  targetBeforeToday: TodayGoalBpm;
   /** 当日のok記録のうち最大のBPM（無ければundefined） */
   todayBestOkBpm: number | undefined;
   /** todayBestOkBpmがtargetBeforeToday以上なら達成 */
@@ -112,7 +112,7 @@ export function resolveTodayProgress(
     resolveCurrentBpmBeforeToday(phrase, attemptsBeforeToday),
     getLatestAttempt(attemptsBeforeToday),
     phrase.targetBpm,
-  );
+  ) as TodayGoalBpm;
 
   const todayOkBpms = attempts
     .filter((a) => a.result === "ok" && isSameLocalDay(new Date(a.date), now))
@@ -124,6 +124,35 @@ export function resolveTodayProgress(
     todayBestOkBpm,
     reached: todayBestOkBpm !== undefined && todayBestOkBpm >= targetBeforeToday,
   };
+}
+
+/**
+ * 今回の結果を記録したと仮定したときの、翌日の目標BPMを返す
+ *
+ * initialBpmを持たない古いフレーズは到達BPMを起点にするため、実際の翌日の目標と異なることがある
+ * @param phrase - 対象フレーズ
+ * @param attempts - 対象フレーズの保存済みの練習結果一覧（順不同で可。今回の結果は含めない）
+ * @param current - これから記録するBPMと結果
+ * @param now - 記録する日時
+ */
+export function previewNextTargetBpm(
+  phrase: Pick<PracticePhrase, "id" | "currentBpm" | "targetBpm" | "initialBpm">,
+  attempts: PhraseAttempt[],
+  current: Pick<PhraseAttempt, "bpm" | "result">,
+  now: Date,
+): number {
+  const recorded: PhraseAttempt = {
+    id: "",
+    phraseId: phrase.id,
+    date: now.toISOString(),
+    bpm: current.bpm,
+    result: current.result,
+  };
+  const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 12);
+  // initialBpmが無いまま渡すと、到達BPMより遅いok記録だけのときに表示が到達BPMを下回る
+  const initialBpm = phrase.initialBpm ?? phrase.currentBpm;
+  return resolveTodayProgress({ ...phrase, initialBpm }, [recorded, ...attempts], tomorrow)
+    .targetBeforeToday;
 }
 
 function resolveCurrentBpmBeforeToday(
