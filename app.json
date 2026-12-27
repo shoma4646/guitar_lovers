@@ -45,7 +45,7 @@
       "package": "jp.shoma.guitarlovers",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#f5f8f4"
+        "backgroundColor": "#2e6b3f"
       },
       "blockedPermissions": [
         "android.permission.SYSTEM_ALERT_WINDOW",

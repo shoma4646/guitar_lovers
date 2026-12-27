@@ -1,6 +1,8 @@
 # guitar_lovers デザインガイド
 
 > **注意（2026-09）**: このドキュメントは旧構成（ダーク配色・4タブ）時点の内容で、現行実装とは一致しない。現行のデザイントークンは `src/shared/theme/`（Modern Guitarist Light / Material 3風）を正本とし、タブ構成は `docs/product-definition.md` に従う。ここに残しているのは生成プロンプトの手順とロゴ素材の参照用。
+>
+> **ロゴの正本（2026-12-27更新）**: `logo/icon.svg` を現行の緑テーマで作り直した（横向きのピックを再生ボタンに見立てた形）。Android用の前景は `logo/icon-adaptive.svg`、起動画面用は `logo/icon-splash.svg`。それぞれ1024pxのPNGにして `assets/icon.png`（透過なし）・`assets/adaptive-icon.png`・`assets/splash-icon.png` に置く。下の「生成プロンプト」のロゴの配色は旧テーマのもので、使わない。
 
 このドキュメントはClaude Codeが画面実装時に参照するためのデザイン仕様書。Stitch / Gemini / Recraft等で生成したアセットを `screens/` `logo/` に配置し、ここに仕様を記述する。
 
@@ -10,9 +12,9 @@
 docs/design/
 ├── README.md         # このファイル（仕様書）
 ├── logo/             # ロゴ・アプリアイコン
-│   ├── icon.svg
-│   ├── icon-1024.png
-│   └── wordmark.svg
+│   ├── icon.svg           # 正本
+│   ├── icon-adaptive.svg  # Androidの前景
+│   └── icon-splash.svg    # 起動画面
 └── screens/          # 画面モック（PNG）
     ├── tuner.png
     ├── practice.png
