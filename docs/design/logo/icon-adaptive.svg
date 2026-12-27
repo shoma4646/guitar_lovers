@@ -1,0 +1,10 @@
+<!-- Android用の前景。背景色は含まない -->
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <g transform="translate(512 512) scale(0.72) translate(-512 -512)">
+    <path d="M-220 392H1244M-220 512H1244M-220 632H1244" stroke="#7cc08a" stroke-width="26" stroke-linecap="round"/>
+    <g transform="translate(504 512) rotate(-90) scale(0.92)">
+      <path d="M0 -290C150 -290 270 -262 292 -205C322 -125 190 130 95 245C45 305 -45 305 -95 245C-190 130 -322 -125 -292 -205C-270 -262 -150 -290 0 -290Z" fill="#2e6b3f" stroke="#2e6b3f" stroke-width="52"/>
+      <path d="M0 -290C150 -290 270 -262 292 -205C322 -125 190 130 95 245C45 305 -45 305 -95 245C-190 130 -322 -125 -292 -205C-270 -262 -150 -290 0 -290Z" fill="#ffffff"/>
+    </g>
+  </g>
+</svg>
