@@ -39,7 +39,7 @@ Guitar Lovers（以下「本アプリ」）は、YouTubeの動画を使ったギ
 
 本ポリシーに関するご質問は、以下までご連絡ください。
 
-- メール: REPLACE_WITH_CONTACT_EMAIL
+- メール: [shomalavie46@gmail.com](mailto:shomalavie46@gmail.com)
 
 ## 改定履歴
 
