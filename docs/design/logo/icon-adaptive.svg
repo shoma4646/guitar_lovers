@@ -1,4 +1,4 @@
-<!-- Android用の前景。背景色はapp.jsonのadaptiveIcon.backgroundColorで敷く -->
+<!-- Android用の前景。背景色は含まない -->
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
   <g transform="translate(512 512) scale(0.72) translate(-512 -512)">
     <path d="M-220 392H1244M-220 512H1244M-220 632H1244" stroke="#7cc08a" stroke-width="26" stroke-linecap="round"/>

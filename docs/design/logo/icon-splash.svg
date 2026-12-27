@@ -1,4 +1,4 @@
-<!-- 起動画面用。背景色はapp.jsonのsplash.backgroundColorで敷く -->
+<!-- 起動画面用。背景色は含まない -->
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
   <g transform="translate(512 512) scale(0.6) translate(-512 -512)">
     <path d="M150 392H874M150 512H874M150 632H874" stroke="#7cc08a" stroke-width="26" stroke-linecap="round"/>

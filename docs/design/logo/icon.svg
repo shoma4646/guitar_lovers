@@ -1,4 +1,4 @@
-<!-- ロゴの正本。assets/icon.pngの元データ -->
+<!-- ロゴの正本 -->
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
   <rect width="1024" height="1024" fill="#2e6b3f"/>
   <g transform="translate(512 512) scale(1) translate(-512 -512)">
