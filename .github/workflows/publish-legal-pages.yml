@@ -1,0 +1,61 @@
+name: Publish legal pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - docs/privacy-policy.md
+      - docs/support.md
+      - scripts/build-legal-pages.js
+      - .github/workflows/publish-legal-pages.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-legal-pages
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      # 別ブランチからの手動実行や過去の実行のやり直しで、main と違う文面を公開しないため main に固定する
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+
+      - uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+          path: site
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Build HTML from docs
+        run: node scripts/build-legal-pages.js site
+
+      - name: Commit and push to gh-pages
+        working-directory: site
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- privacy.html support.html
+          if git diff --cached --quiet; then
+            echo "変更なし"
+            exit 0
+          fi
+          git commit -m "docs: プライバシーポリシーとサポートページを $(git -C "$GITHUB_WORKSPACE" rev-parse HEAD) から更新"
+          # checkout で認証情報を残さないため、push のときだけトークンを渡す
+          AUTH=$(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)
+          git -c http.https://github.com/.extraheader="AUTHORIZATION: basic $AUTH" push origin HEAD:gh-pages
