@@ -24,8 +24,10 @@ jobs:
     permissions:
       contents: write
     steps:
+      # 別ブランチからの手動実行や過去の実行のやり直しで、main と違う文面を公開しないため main に固定する
       - uses: actions/checkout@v4
         with:
+          ref: main
           persist-credentials: false
 
       - uses: actions/checkout@v4
@@ -53,7 +55,7 @@ jobs:
             echo "変更なし"
             exit 0
           fi
-          git commit -m "docs: プライバシーポリシーとサポートページを ${GITHUB_SHA} から更新"
+          git commit -m "docs: プライバシーポリシーとサポートページを $(git -C "$GITHUB_WORKSPACE" rev-parse HEAD) から更新"
           # checkout で認証情報を残さないため、push のときだけトークンを渡す
           AUTH=$(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)
           git -c http.https://github.com/.extraheader="AUTHORIZATION: basic $AUTH" push origin HEAD:gh-pages

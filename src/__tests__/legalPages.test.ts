@@ -74,6 +74,13 @@ describe("公開ページの workflow", () => {
     expect(push.paths).toEqual(expect.arrayContaining(LEGAL_PAGES.map((p) => p.source)));
   });
 
+  it("どこから実行しても main の文面を変換元にする", () => {
+    const checkouts = Object.values(readWorkflow().jobs).flatMap(({ steps = [] }) =>
+      steps.filter((s) => s.uses?.startsWith("actions/checkout@")),
+    );
+    expect(checkouts.find((s) => s.with?.path === undefined)?.with?.ref).toBe("main");
+  });
+
   it("書き込み権限はジョブの contents: write だけに絞る", () => {
     const workflow = readWorkflow();
     expect(workflow.permissions).toEqual({ contents: "read" });
