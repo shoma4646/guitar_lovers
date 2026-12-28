@@ -327,7 +327,7 @@ export function ProgressScreen() {
             ) : phraseKind === "active" ? (
               <PhraseProgressList
                 items={inProgress}
-                emptyReason={graduated.length > 0 ? "allGraduated" : "noPhrases"}
+                emptyReason="allGraduated"
                 maxItems={listCap}
                 onRowLayout={setRowHeight}
               />

@@ -42,7 +42,7 @@ function phrase(index: number, graduated: boolean): PracticePhrase {
   };
 }
 
-const FIRST_TIME_GUIDE = /^フレーズを保存すると/;
+const FIRST_TIME_GUIDE = /フレーズを保存すると/;
 const ALL_GRADUATED = "上達中のフレーズはありません。すべて卒業しました";
 
 let client: QueryClient | undefined;

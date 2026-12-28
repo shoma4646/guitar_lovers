@@ -19,6 +19,7 @@ export function SectionLabel({ children, style }: Props) {
 
 const styles = StyleSheet.create({
   label: {
+    flexShrink: 1,
     fontSize: textStyles.labelSm.fontSize,
     fontWeight: textStyles.labelSm.fontWeight,
     lineHeight: textStyles.labelSm.lineHeight,

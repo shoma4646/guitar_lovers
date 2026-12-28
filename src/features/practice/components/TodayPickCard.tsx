@@ -134,7 +134,7 @@ export function TodayPickCard({ onStartPhrase, onTryPreset, onOpenAddVideo, onEd
             <Text style={{ fontSize: fontSize.bodyXs, color: colors.onSurfaceVariant }} numberOfLines={2}>
               {reason}
             </Text>
-            <Text style={{ fontSize: 12, fontWeight: "700", color: colors.onSurface }}>
+            <Text style={{ fontSize: fontSize.bodyXs, fontWeight: "700", color: colors.onSurface }}>
               目標まであと{bpmToGoal}BPM
             </Text>
           </View>

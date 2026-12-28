@@ -56,6 +56,8 @@ export default function TabLayout() {
         tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: colors.outline,
         tabBarIconStyle: TAB_BAR_ICON_STYLE,
+        // 幅の広い端末でも高さの計算と同じ縦並びにする。既定では幅768以上で横並びに変わる
+        tabBarLabelPosition: "below-icon",
         tabBarLabelStyle: TAB_LABEL_STYLE,
         // iOSで関数を渡すと、ライブラリが付ける「練習, tab, 1 of 3」の読み上げが無くなる
         ...(scalesTabLabel() ? { tabBarLabel: ScalableTabLabel } : {}),

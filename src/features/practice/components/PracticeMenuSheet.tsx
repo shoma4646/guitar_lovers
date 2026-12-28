@@ -21,6 +21,8 @@ import { Divider } from "@/shared/components/atoms/Divider";
 import { colors, radius } from "@/shared/theme";
 import { usePracticePhrases } from "@/features/practice/api/usePracticePhrases";
 import { usePhraseAttempts } from "@/features/practice/api/usePhraseAttempts";
+import { countsInTodayMenu } from "@/features/practice/lib/afterResult";
+import type { TodayMenuEntry } from "@/features/practice/lib/progression";
 import { useTodayMenu } from "@/features/practice/hooks/useTodayMenu";
 import { usePracticeTimerSeconds } from "@/features/practice/hooks/usePracticeTimerSeconds";
 import { usePhraseLongPressActions } from "@/features/practice/hooks/usePhraseLongPressActions";
@@ -105,6 +107,25 @@ export function PracticeMenuSheet({
   const menuItems = useTodayMenu({ enabled: visible });
   const hasLeadingIcon = menuItems.some((entry) => needsLeadingIcon(entry, entry.phrase.id === activePhraseId));
 
+  const todayItems = menuItems.filter(countsInTodayMenu);
+  const graduatedItems = menuItems.filter((entry) => !countsInTodayMenu(entry));
+  const renderRow = (entry: TodayMenuEntry, index: number) => (
+    <PhraseMenuRow
+      key={entry.phrase.id}
+      entry={entry}
+      currentBpm={entry.resolvedCurrentBpm}
+      isFirst={index === 0}
+      active={entry.phrase.id === activePhraseId}
+      reserveLeadingSlot={hasLeadingIcon}
+      onPress={() => {
+        onSelectPhrase(entry.phrase, entry.today.targetBeforeToday);
+        onClose();
+      }}
+      onLongPress={() => handleLongPress(entry.phrase)}
+      onOrganize={(action) => handleLongPress(entry.phrase, action)}
+    />
+  );
+
   return (
     <BottomSheet
       visible={visible}
@@ -174,22 +195,15 @@ export function PracticeMenuSheet({
                 保存したフレーズはまだありません
               </Text>
             ) : (
-              menuItems.map((entry, index) => (
-                <PhraseMenuRow
-                  key={entry.phrase.id}
-                  entry={entry}
-                  currentBpm={entry.resolvedCurrentBpm}
-                  isFirst={index === 0}
-                  active={entry.phrase.id === activePhraseId}
-                  reserveLeadingSlot={hasLeadingIcon}
-                  onPress={() => {
-                    onSelectPhrase(entry.phrase, entry.today.targetBeforeToday);
-                    onClose();
-                  }}
-                  onLongPress={() => handleLongPress(entry.phrase)}
-                  onOrganize={(action) => handleLongPress(entry.phrase, action)}
-                />
-              ))
+              <>
+                {todayItems.map(renderRow)}
+                {graduatedItems.length > 0 && (
+                  <>
+                    <SectionLabel style={{ marginTop: 12, marginBottom: 4 }}>卒業済み</SectionLabel>
+                    {graduatedItems.map(renderRow)}
+                  </>
+                )}
+              </>
             )}
           </View>
 

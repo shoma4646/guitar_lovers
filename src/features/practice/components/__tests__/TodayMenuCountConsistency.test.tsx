@@ -77,6 +77,17 @@ beforeEach(() => {
   usePracticeStore.setState(initialState, true);
 });
 
+/** メニューシートの行数を、「今日のメニュー」と「卒業済み」に分けて数える */
+function menuRowCounts(): { today: number; graduated: number } {
+  const texts = within(screen.getByTestId("practice-menu-scroll"))
+    .getAllByText(/^(フレーズ|卒業・フレーズ|卒業済み$)/)
+    .map((node) => [node.props.children].flat(3).filter((child) => typeof child === "string").join(""));
+  const divider = texts.indexOf("卒業済み");
+  return divider < 0
+    ? { today: texts.length, graduated: 0 }
+    : { today: divider, graduated: texts.length - divider - 1 };
+}
+
 /** 同じデータから3か所を描き、それぞれが示す本数を読む */
 function readCounts(active: PracticePhrase) {
   const rows = render(<TodayPhraseRows onEditPhrase={jest.fn()} onStartPhrase={jest.fn()} onOpenAllPhrases={jest.fn()} />);
@@ -94,7 +105,7 @@ function readCounts(active: PracticePhrase) {
     total,
     completed,
     remaining: Number(subtitle.match(/残り(\d+)本/)?.[1]),
-    menuRows: screen.getAllByTestId("phrase-menu-row-name").length,
+    menuRows: menuRowCounts(),
   };
 }
 
@@ -105,14 +116,38 @@ describe("今日のメニューの本数は、一覧の見出し・練習中の�
     mockPhrases = phrases;
     mockAttempts = [];
 
-    expect(readCounts(phrases[0])).toEqual({ total: 3, completed: 0, remaining: 3, menuRows: 3 });
+    expect(readCounts(phrases[0])).toEqual({ total: 3, completed: 0, remaining: 3, menuRows: { today: 3, graduated: 0 } });
   });
 
   it("1本完了した後", () => {
     mockPhrases = phrases;
     mockAttempts = [{ id: "a1", phraseId: "1", date: new Date().toISOString(), bpm: 80, result: "ok" }];
 
-    expect(readCounts(phrases[1])).toEqual({ total: 3, completed: 1, remaining: 2, menuRows: 3 });
+    expect(readCounts(phrases[1])).toEqual({ total: 3, completed: 1, remaining: 2, menuRows: { today: 3, graduated: 0 } });
+  });
+
+  it("前に卒業したフレーズが混ざっても、今日の本数には入れず別の見出しに分ける", () => {
+    mockPhrases = [...phrases, phraseOf("4", { currentBpm: 120, initialBpm: 120 })];
+    mockAttempts = [];
+
+    expect(readCounts(phrases[0])).toEqual({
+      total: 3,
+      completed: 0,
+      remaining: 3,
+      menuRows: { today: 3, graduated: 1 },
+    });
+  });
+
+  it("今日の練習で卒業したフレーズは、完了として今日の本数に残る", () => {
+    mockPhrases = phrases;
+    mockAttempts = [{ id: "a1", phraseId: "1", date: new Date().toISOString(), bpm: 120, result: "ok" }];
+
+    expect(readCounts(phrases[1])).toEqual({
+      total: 3,
+      completed: 1,
+      remaining: 2,
+      menuRows: { today: 3, graduated: 0 },
+    });
   });
 });
 

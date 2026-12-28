@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import { StyleSheet } from "react-native";
-import { colors } from "@/shared/theme";
+import { colors, textStyles } from "@/shared/theme";
 import { usePracticeStore } from "@/stores/practice";
 import type { Bookmark } from "@/shared/types/models";
 import { countNestedVerticalScrolls, isInsideVerticalScroll } from "@/shared/testing/sheetScroll";
@@ -196,6 +196,10 @@ describe("PracticeMenuSheet の見出し", () => {
     expect(screen.getByRole("header", { name: "今日のメニュー" })).toBeTruthy();
     expect(screen.getByRole("header", { name: /^ブックマーク/ })).toBeTruthy();
     expect(screen.getAllByRole("header")).toHaveLength(5);
+    const { fontSize, fontWeight, letterSpacing } = textStyles.labelSm;
+    for (const label of screen.getAllByRole("header").filter((h) => h.props.children !== "メニューと道具")) {
+      expect(label).toHaveStyle({ fontSize, fontWeight, letterSpacing });
+    }
   });
 });
 

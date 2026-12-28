@@ -12,6 +12,7 @@ type MockTabOptions = {
 
 type MockTabsOptions = {
   tabBarStyle: { height: number };
+  tabBarLabelPosition?: string;
   tabBarLabel?: (props: { children: string; color: string }) => ReactElement;
 };
 
@@ -78,6 +79,7 @@ describe("下部タブのラベルの文字サイズ拡大", () => {
       adjustsFontSizeToFit: true,
       maxFontSizeMultiplier: 1.3,
     });
+    expect(mockTabsOptions.tabBarLabelPosition).toBe("below-icon");
     expect(mockTabsOptions.tabBarStyle.height).toBeCloseTo(59.9 + 34, 5);
   });
 

@@ -14,7 +14,16 @@ export function filterOpenMenuEntries(todayMenu: TodayMenuEntry[]): TodayMenuEnt
   return todayMenu.filter((entry) => entry.priority !== "graduated" && !entry.today.reached);
 }
 
-/** 今日のメニューの本数。今日の1本も含め、卒業済みは数えない */
+/**
+ * 今日のメニューの1本として数えるかを返す
+ *
+ * 卒業済みは数えない。ただし今日の目標に届いた分は、今日の練習で卒業しても完了として数え続ける
+ */
+export function countsInTodayMenu(entry: TodayMenuEntry): boolean {
+  return entry.priority !== "graduated" || entry.today.reached;
+}
+
+/** 今日のメニューの本数。今日の1本も含む */
 export type TodayMenuCounts = {
   total: number;
   /** 当日の目標へ到達した本数 */
@@ -24,11 +33,11 @@ export type TodayMenuCounts = {
 };
 
 /**
- * 今日のメニューの本数を数える。本数を出す画面はどこでもここを使う
+ * 今日のメニューの本数を数える。今日の本数を出す画面はどこでもここを使う
  * @param todayMenu - buildTodayMenuの戻り値
  */
 export function todayMenuCounts(todayMenu: TodayMenuEntry[]): TodayMenuCounts {
-  const total = todayMenu.filter((entry) => entry.priority !== "graduated").length;
+  const total = todayMenu.filter(countsInTodayMenu).length;
   const remaining = filterOpenMenuEntries(todayMenu).length;
   return { total, completed: total - remaining, remaining };
 }

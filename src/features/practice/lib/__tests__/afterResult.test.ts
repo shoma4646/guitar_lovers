@@ -225,6 +225,15 @@ describe("todayMenuCounts: 今日のメニューの本数", () => {
     expect(todayMenuCounts(buildTodayMenu(phrases, attempts, NOW))).toEqual({ total: 2, completed: 1, remaining: 1 });
   });
 
+  it("今日の練習で卒業しても総数は減らず、完了に数える", () => {
+    const phrases = [makePhrase({ id: "a", targetBpm: 95 }), makePhrase({ id: "b" })];
+    const attempts = [makeAttempt({ phraseId: "a", bpm: 95 })];
+    const menu = buildTodayMenu(phrases, attempts, NOW);
+
+    expect(menu.find((entry) => entry.phrase.id === "a")?.priority).toBe("graduated");
+    expect(todayMenuCounts(menu)).toEqual({ total: 2, completed: 1, remaining: 1 });
+  });
+
   it("メニューが空なら0本", () => {
     expect(todayMenuCounts([])).toEqual({ total: 0, completed: 0, remaining: 0 });
   });
