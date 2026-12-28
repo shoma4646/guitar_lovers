@@ -95,8 +95,17 @@ export function PracticeControlPanel({
   const showClearLoop = !isAtActivePhraseRange && (abLoop.pointA !== null || abLoop.pointB !== null);
 
   return (
-    <Card padding={compact ? 8 : 12} style={{ gap: compact ? 4 : 8 }}>
-      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+    <Card padding={compact ? 8 : 12} style={compact ? { gap: 4, paddingTop: 4 } : { gap: 8 }}>
+      <View
+        testID="ab-loop-header"
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "space-between",
+          // スイッチの下側のタップ領域に、シークバーが重ならない間隔を残す
+          marginBottom: compact ? 4 : 0,
+        }}
+      >
         <Text accessibilityRole="header" style={{ fontSize: 13, fontWeight: "700", color: colors.onSurface }}>
           ABループ
         </Text>

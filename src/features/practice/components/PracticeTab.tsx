@@ -896,17 +896,22 @@ function ScrollWhenOverflow({ enabled, children }: { enabled: boolean; children:
   const scrollRef = useRef<ScrollView>(null);
   const wasEnabledRef = useRef(enabled);
   const hasFlashedRef = useRef(false);
+  const frameHeightRef = useRef(0);
+  const contentHeightRef = useRef(0);
   useEffect(() => {
     // 新アーキテクチャのiOS ScrollViewは中身が縮んでも位置を補正しないため、無効化時に先頭へ戻さないとヘッダーが切れたまま戻せなくなる
     if (wasEnabledRef.current && !enabled) {
       scrollRef.current?.scrollTo({ y: 0, animated: false });
     }
     wasEnabledRef.current = enabled;
+    if (!enabled) hasFlashedRef.current = false;
   }, [enabled]);
 
   // iOSのスクロールバーは動かすまで出ないため、続きがあることを一度だけ見せる
-  const handleContentSizeChange = () => {
-    if (!enabled || hasFlashedRef.current) return;
+  const flashWhenOverflowing = () => {
+    const isMeasured = frameHeightRef.current > 0;
+    if (!enabled || hasFlashedRef.current || !isMeasured) return;
+    if (contentHeightRef.current <= frameHeightRef.current) return;
     hasFlashedRef.current = true;
     scrollRef.current?.flashScrollIndicators();
   };
@@ -922,7 +927,14 @@ function ScrollWhenOverflow({ enabled, children }: { enabled: boolean; children:
       contentContainerStyle={{ paddingHorizontal: SCREEN_HORIZONTAL_PADDING }}
       showsVerticalScrollIndicator={enabled}
       persistentScrollbar={enabled}
-      onContentSizeChange={handleContentSizeChange}
+      onLayout={(event) => {
+        frameHeightRef.current = event.nativeEvent.layout.height;
+        flashWhenOverflowing();
+      }}
+      onContentSizeChange={(_width, height) => {
+        contentHeightRef.current = height;
+        flashWhenOverflowing();
+      }}
     >
       {children}
     </ScrollView>

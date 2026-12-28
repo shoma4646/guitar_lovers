@@ -18,11 +18,13 @@ function renderPanel({
   onToggleLoop = jest.fn(),
   duration = 120,
   isPlayerReady = true,
+  compact,
 }: {
   abLoop: ABLoop;
   hasNoPhrases: boolean;
   duration?: number;
   isPlayerReady?: boolean;
+  compact?: boolean;
   isAtActivePhraseRange?: boolean;
   onToggleLoop?: () => void;
 }) {
@@ -32,6 +34,7 @@ function renderPanel({
   render(
     <PracticeControlPanel
       abLoop={abLoop}
+      compact={compact}
       isPlayerReady={isPlayerReady}
       currentTimeShared={{ value: 0 } as never}
       duration={duration}
@@ -179,6 +182,17 @@ describe("PracticeControlPanel のA/Bボタンの時刻表示", () => {
   it("動画の長さが未取得（0）でも、点が1時間以上なら時の桁付きで揃える", () => {
     renderPanel({ abLoop: { pointA: 485, pointB: 4210, enabled: true }, hasNoPhrases: false, duration: 0 });
     expect(screen.getByText("A 0:08:05")).toBeTruthy();
+  });
+});
+
+describe("PracticeControlPanel の詰めた表示", () => {
+  it("行の間隔は詰めても、スイッチの下はシークバーまで今までと同じ8pt空ける", () => {
+    renderPanel({ abLoop: VALID_LOOP, hasNoPhrases: false, compact: true });
+    const header = screen.getByTestId("ab-loop-header");
+    const card = StyleSheet.flatten(header.parent?.parent?.props.style);
+
+    expect(card).toMatchObject({ gap: 4 });
+    expect(StyleSheet.flatten(header.props.style).marginBottom).toBe(4);
   });
 });
 

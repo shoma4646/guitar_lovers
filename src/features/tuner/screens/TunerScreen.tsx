@@ -355,14 +355,21 @@ export function TunerScreen() {
                 ) : (
                   <Animated.Text
                     testID="tuner-note"
-                    maxFontSizeMultiplier={NUMERIC_MAX_FONT_SIZE_MULTIPLIER}
+                    maxFontSizeMultiplier={compact ? 1 : NUMERIC_MAX_FONT_SIZE_MULTIPLIER}
                     style={[styles.noteText, compact && styles.noteTextCompact, noteAnimatedStyle, { color: noteColor }]}
                   >
                     {displayNote}
                   </Animated.Text>
                 )}
               </View>
-              <Text style={styles.stringCentsText}>{stringCentsText}</Text>
+              <Text
+                testID="tuner-cents"
+                numberOfLines={compact ? 1 : undefined}
+                adjustsFontSizeToFit={compact}
+                style={[styles.stringCentsText, compact && styles.stringCentsTextCompact]}
+              >
+                {stringCentsText}
+              </Text>
             </View>
 
             <View style={[styles.badge, { backgroundColor: badgeStyle.bg }]}>
@@ -511,13 +518,14 @@ const styles = StyleSheet.create({
   },
   noteAreaCompact: {
     flexDirection: "row",
-    flexWrap: "wrap",
     alignItems: "center",
-    justifyContent: "center",
     gap: 12,
   },
   noteBoxCompact: {
+    // 音名とセント値の幅の割合を固定し、桁数が変わっても音名が左右に動かないようにする
+    flex: 2,
     height: COMPACT_NOTE_LINE_HEIGHT,
+    alignItems: "flex-end",
     justifyContent: "center",
   },
   noteTextCompact: {
@@ -546,6 +554,10 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     color: colors.onSurfaceVariant,
     fontVariant: ["tabular-nums"],
+  },
+  stringCentsTextCompact: {
+    flex: 3,
+    marginTop: 0,
   },
   badge: {
     alignSelf: "center",

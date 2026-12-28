@@ -55,6 +55,15 @@ describe("TunerScreen の低い画面での詰めた表示", () => {
     expect(renderAt(width, height)).toEqual({ meterHeight: 100, noteSize: 56, noteDirection: "row" });
   });
 
+  it("小さくするときは音名とセント値の幅の割合を固定し、セント値を1行に収める", () => {
+    renderAt(360, 568, 2);
+
+    const cents = screen.getByTestId("tuner-cents");
+    expect(cents.props).toMatchObject({ numberOfLines: 1, adjustsFontSizeToFit: true });
+    expect(StyleSheet.flatten(cents.props.style)).toMatchObject({ flex: 3, marginTop: 0 });
+    expect(styleOf("tuner-note-area").flexWrap).toBeUndefined();
+  });
+
   it("幅393・高さ852では今までの大きさのまま", () => {
     expect(renderAt(393, 852)).toEqual({ meterHeight: 140, noteSize: 88, noteDirection: undefined });
   });

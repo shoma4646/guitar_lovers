@@ -135,7 +135,7 @@ describe("VideoPlayerCard の大きさ", () => {
     expect(frameSize()).toEqual({ width: 430, height: 234 });
   });
 
-  it("縦に余裕が無くても、YouTube 埋め込みプレイヤーの最小の高さ200は下回らない", () => {
+  it("縦に余裕が無くても、YouTubeの埋め込みプレイヤーの最小の高さ200は下回らない", () => {
     mockWindow.width = 375;
     mockWindow.height = 600;
     renderCard({ compact: true });
@@ -143,7 +143,7 @@ describe("VideoPlayerCard の大きさ", () => {
     expect(frameSize().height).toBe(200);
   });
 
-  it("幅320の端末でも、YouTube 埋め込みプレイヤーの最小サイズ（200×200）を下回らない", () => {
+  it("幅320の端末でも、YouTubeの埋め込みプレイヤーの最小サイズ（200×200）を下回らない", () => {
     mockWindow.width = 320;
     renderCard();
 
