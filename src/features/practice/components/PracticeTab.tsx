@@ -57,6 +57,7 @@ import { useKeepAwakeWhileFocused } from "@/shared/hooks/useKeepAwakeWhileFocuse
 import { useHardwareBackWhileFocused } from "@/shared/hooks/useHardwareBackWhileFocused";
 import { useInactivityTimeout } from "@/shared/hooks/useInactivityTimeout";
 import { useFitsOneScreen } from "@/shared/hooks/useFitsOneScreen";
+import { useIsShortScreen } from "@/shared/hooks/useIsShortScreen";
 import {
   MIN_ONE_SCREEN_BUDGET,
   MIN_ONE_SCREEN_BUDGET_WHILE_PRACTICING,
@@ -447,6 +448,9 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
   const fitsOneScreen = useFitsOneScreen(
     activePractice ? MIN_ONE_SCREEN_BUDGET_WHILE_PRACTICING : MIN_ONE_SCREEN_BUDGET,
   );
+  // 練習中バーに押し出されてメトロノームの操作が隠れるほど低い画面だけ、動画と間隔を詰める
+  const hasShortScreen = useIsShortScreen();
+  const compact = activePractice !== null && hasShortScreen;
   const todayMenu = useTodayMenu();
 
   const handleSubmitResult = useCallback(
@@ -744,8 +748,8 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
   return (
     <View style={{ flex: 1, justifyContent: "space-between" }} onTouchStart={markActivity}>
       <ScrollWhenOverflow enabled={!fitsOneScreen || isResultUndoable || shownNotice !== null}>
-        <View style={{ gap: 10 }}>
-          <View testID="practice-video-header" style={styles.header}>
+        <View style={{ gap: compact ? 4 : 10 }}>
+          <View testID="practice-video-header" style={[styles.header, compact && styles.headerCompact]}>
             <IconButton name="arrow_back" accessibilityLabel="今日の練習へ戻る" onPress={handleCloseVideo} />
             <IconButton name="menu" accessibilityLabel="メニューを開く" onPress={() => setShowMenu(true)} />
             <View style={{ flex: 1 }}>
@@ -780,6 +784,7 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
                 key={videoLoadNonce}
                 ref={webViewRef}
                 videoId={loadedVideoId}
+                compact={compact}
                 startSeconds={videoStartSeconds}
                 initialRate={videoInitialRate}
                 startsPaused={videoStartsPaused}
@@ -802,6 +807,7 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
               />
 
               <PracticeControlPanel
+                compact={compact}
                 abLoop={abLoop}
                 isPlayerReady={isPlayerReady}
                 currentTimeShared={currentTimeShared}
@@ -889,6 +895,7 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
 function ScrollWhenOverflow({ enabled, children }: { enabled: boolean; children: ReactNode }) {
   const scrollRef = useRef<ScrollView>(null);
   const wasEnabledRef = useRef(enabled);
+  const hasFlashedRef = useRef(false);
   useEffect(() => {
     // 新アーキテクチャのiOS ScrollViewは中身が縮んでも位置を補正しないため、無効化時に先頭へ戻さないとヘッダーが切れたまま戻せなくなる
     if (wasEnabledRef.current && !enabled) {
@@ -896,6 +903,13 @@ function ScrollWhenOverflow({ enabled, children }: { enabled: boolean; children:
     }
     wasEnabledRef.current = enabled;
   }, [enabled]);
+
+  // iOSのスクロールバーは動かすまで出ないため、続きがあることを一度だけ見せる
+  const handleContentSizeChange = () => {
+    if (!enabled || hasFlashedRef.current) return;
+    hasFlashedRef.current = true;
+    scrollRef.current?.flashScrollIndicators();
+  };
 
   return (
     // 切り替えでScrollViewの有無を変えると動画プレイヤーが再マウントされるため、常に描画してscrollEnabledだけ切り替える。
@@ -906,7 +920,9 @@ function ScrollWhenOverflow({ enabled, children }: { enabled: boolean; children:
       scrollEnabled={enabled}
       style={{ flex: 1, marginHorizontal: -SCREEN_HORIZONTAL_PADDING }}
       contentContainerStyle={{ paddingHorizontal: SCREEN_HORIZONTAL_PADDING }}
-      showsVerticalScrollIndicator={false}
+      showsVerticalScrollIndicator={enabled}
+      persistentScrollbar={enabled}
+      onContentSizeChange={handleContentSizeChange}
     >
       {children}
     </ScrollView>
@@ -935,6 +951,9 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: "700",
     color: colors.onPrimaryContainer,
+  },
+  headerCompact: {
+    minHeight: 44,
   },
   header: {
     minHeight: 48,

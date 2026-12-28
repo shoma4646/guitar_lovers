@@ -31,6 +31,7 @@ import { useTunerSettings } from "@/features/tuner/api/useTunerSettings";
 import { useSaveTunerSettings } from "@/features/tuner/api/useSaveTunerSettings";
 import { ErrorBoundary } from "@/shared/components/molecules/ErrorBoundary";
 import { useReducedMotion } from "@/shared/hooks/useReducedMotion";
+import { useIsShortScreen } from "@/shared/hooks/useIsShortScreen";
 import { useAnnounceOnChange } from "@/shared/hooks/useAnnounceOnChange";
 import { useKeepAwakeWhileFocused } from "@/shared/hooks/useKeepAwakeWhileFocused";
 import {
@@ -53,6 +54,10 @@ const STRING_NUMBERS = [6, 5, 4, 3, 2, 1];
 
 /** 音名の行の高さ。未検出時も同じ高さを確保して、音を拾った瞬間にレイアウトが動かないようにする */
 const NOTE_LINE_HEIGHT = 96;
+
+/** 縦に余裕が無い画面での音名の行の高さと、針のメーターの直径。弦のマスがタブバーに隠れない大きさ */
+const COMPACT_NOTE_LINE_HEIGHT = 64;
+const COMPACT_METER_DIAMETER = 176;
 
 /** セント値を `+12 cents` 形式に整形。針の可動範囲（±50）を超える場合はその旨を示す */
 function formatCents(cents: number): string {
@@ -176,6 +181,7 @@ export function TunerScreen() {
   const hz = isPresetLoading ? null : detectedHz;
   useKeepAwakeWhileFocused(shouldKeepAwakeWhileTuning(status), TUNER_KEEP_AWAKE_TAG);
 
+  const compact = useIsShortScreen();
   const reducedMotion = useReducedMotion();
   const noteOpacity = useSharedValue(1);
   const lastNoteRef = useRef<string | null>(null);
@@ -320,8 +326,8 @@ export function TunerScreen() {
           accessibilityLabel="チューニングプリセット"
         />
 
-        <Card elevation="low" padding={20}>
-          <View style={{ gap: 12 }}>
+        <Card elevation="low" padding={compact ? 12 : 20}>
+          <View style={{ gap: compact ? 8 : 12 }}>
             <View style={styles.hzRow}>
               <Text style={styles.hzText}>{`${hzDisplayDigits(hz) ?? "--"} Hz`}</Text>
               <Text style={styles.levelText}>
@@ -329,10 +335,15 @@ export function TunerScreen() {
               </Text>
             </View>
 
-            <NeedleMeter cents={cents} hasSignal={hasSignal} state={currentState} />
+            <NeedleMeter
+              cents={cents}
+              hasSignal={hasSignal}
+              state={currentState}
+              maxDiameter={compact ? COMPACT_METER_DIAMETER : undefined}
+            />
 
-            <View style={{ alignItems: "center" }}>
-              <View style={styles.noteBox}>
+            <View testID="tuner-note-area" style={compact ? styles.noteAreaCompact : styles.noteArea}>
+              <View style={compact ? styles.noteBoxCompact : styles.noteBox}>
                 {displayNote === null ? (
                   <Text
                     testID="tuner-note"
@@ -345,7 +356,7 @@ export function TunerScreen() {
                   <Animated.Text
                     testID="tuner-note"
                     maxFontSizeMultiplier={NUMERIC_MAX_FONT_SIZE_MULTIPLIER}
-                    style={[styles.noteText, noteAnimatedStyle, { color: noteColor }]}
+                    style={[styles.noteText, compact && styles.noteTextCompact, noteAnimatedStyle, { color: noteColor }]}
                   >
                     {displayNote}
                   </Animated.Text>
@@ -494,6 +505,25 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     color: colors.onSurfaceVariant,
     fontVariant: ["tabular-nums"],
+  },
+  noteArea: {
+    alignItems: "center",
+  },
+  noteAreaCompact: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 12,
+  },
+  noteBoxCompact: {
+    height: COMPACT_NOTE_LINE_HEIGHT,
+    justifyContent: "center",
+  },
+  noteTextCompact: {
+    fontSize: 56,
+    lineHeight: COMPACT_NOTE_LINE_HEIGHT,
+    letterSpacing: -3.36, // -0.06em × 56
   },
   noteBox: {
     height: NOTE_LINE_HEIGHT,

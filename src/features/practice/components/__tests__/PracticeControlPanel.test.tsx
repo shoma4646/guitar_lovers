@@ -182,6 +182,27 @@ describe("PracticeControlPanel のA/Bボタンの時刻表示", () => {
   });
 });
 
+describe("PracticeControlPanel のA/Bの操作の案内", () => {
+  const GUIDE = /タップでその位置へ移動（未設定なら/;
+
+  it("A点・B点が決まっていれば画面の案内文は出さず、読み上げのヒントで同じ操作を伝える", () => {
+    renderPanel({ abLoop: VALID_LOOP, hasNoPhrases: false });
+
+    expect(screen.queryByText(GUIDE)).toBeNull();
+    for (const name of ["A点、10秒へ移動", "B点、20秒へ移動"]) {
+      expect(screen.getByRole("button", { name }).props.accessibilityHint).toBe(
+        "タップでその位置へ移動。長押しで現在位置に設定し直す",
+      );
+    }
+  });
+
+  it("どちらかが未設定なら案内文を出す", () => {
+    renderPanel({ abLoop: { pointA: 10, pointB: null, enabled: false }, hasNoPhrases: false });
+
+    expect(screen.getByText(GUIDE)).toBeTruthy();
+  });
+});
+
 describe("PracticeControlPanel のプレイヤー準備前", () => {
   it("A点・B点・ブックマーク・保存のボタンを無効にし、押しても何も呼ばない", () => {
     const { onOpenSavePhrase, onSetPoint, onAddBookmark } = renderPanel({

@@ -30,6 +30,8 @@ type Props = {
   /** 検出中の音があるか。falseの間は針を中央のアイドル色で止める */
   hasSignal: boolean;
   state: TuningState;
+  /** 円の直径の上限。縦に余裕が無い画面で小さくする */
+  maxDiameter?: number;
 };
 
 const MAX_ANGLE_DEG = 60;
@@ -57,11 +59,12 @@ type MeterGeometry = {
 };
 
 /**
- * 表示枠の幅に収まる円の直径（最大256）と、それに比例させた各部の寸法を返す
+ * 表示枠の幅に収まる円の直径（上限あり）と、それに比例させた各部の寸法を返す
  * @param frameWidth - 表示枠の幅。未計測ならundefined
+ * @param maxDiameter - 円の直径の上限
  */
-function meterGeometry(frameWidth: number | undefined): MeterGeometry {
-  const diameter = Math.min(MAX_RING_DIAMETER, frameWidth ?? MAX_RING_DIAMETER);
+function meterGeometry(frameWidth: number | undefined, maxDiameter: number): MeterGeometry {
+  const diameter = Math.min(maxDiameter, frameWidth ?? maxDiameter);
   const radius = diameter / 2;
   return {
     diameter,
@@ -78,7 +81,7 @@ function centsToAngleDeg(cents: number): number {
   return (centsToMeterRatio(cents) - 0.5) * (MAX_ANGLE_DEG * 2);
 }
 
-export function NeedleMeter({ cents, hasSignal, state }: Props) {
+export function NeedleMeter({ cents, hasSignal, state, maxDiameter = MAX_RING_DIAMETER }: Props) {
   const reduced = useReducedMotion();
   const angle = useSharedValue(0);
 
@@ -90,7 +93,7 @@ export function NeedleMeter({ cents, hasSignal, state }: Props) {
   }, [angle, cents, hasSignal, reduced]);
 
   const [frameWidth, setFrameWidth] = useState<number | undefined>(undefined);
-  const geometry = meterGeometry(frameWidth);
+  const geometry = meterGeometry(frameWidth, maxDiameter);
   const handleLayout = (event: LayoutChangeEvent) => {
     setFrameWidth(event.nativeEvent.layout.width);
   };

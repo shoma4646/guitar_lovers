@@ -65,10 +65,12 @@ jest.mock("@/features/practice/hooks/useMetronomeSettings", () => ({
 }));
 jest.mock("@/shared/hooks/useKeepAwakeWhileFocused", () => ({ useKeepAwakeWhileFocused: () => {} }));
 let mockPlayerMountCount = 0;
+let mockPlayerCompact: boolean | null = null;
 jest.mock("../VideoPlayerCard", () => {
   const { useEffect } = jest.requireActual<typeof import("react")>("react");
   return {
-    VideoPlayerCard: () => {
+    VideoPlayerCard: ({ compact }: { compact: boolean }) => {
+      mockPlayerCompact = compact;
       useEffect(() => {
         mockPlayerMountCount += 1;
       }, []);
@@ -144,6 +146,39 @@ describe("PracticeTab の練習中の高さ予算（標準の文字サイズ）"
       usePracticeStore.getState().setActivePhrasePractice(null);
     });
     expect(mockPlayerMountCount).toBe(1);
+  });
+});
+
+describe("PracticeTab の低い画面での詰めた表示", () => {
+  // 上下inset 59/34とタブバー56を引いた作業領域が680を下回る高さ
+  const SHORT_HEIGHT = 800;
+
+  it.each([
+    ["低い画面の練習中", SHORT_HEIGHT, true, true],
+    ["低い画面でも、練習中でなく動画を開いているだけ", SHORT_HEIGHT, false, false],
+    ["高さ852の練習中", 852, true, false],
+  ])("%s（高さ%s）では、動画を抑えるかが期待どおりになる", (_name, height, practicing, expected) => {
+    mockWindow.height = height;
+    if (practicing) startPractice();
+    else act(() => usePracticeStore.getState().loadVideo(PHRASE.videoId, PHRASE.videoTitle));
+    render(<PracticeTab onOpenAddVideo={jest.fn()} />);
+
+    expect(mockPlayerCompact).toBe(expected);
+  });
+
+  it("続きがあるときだけスクロールバーを出し、中身の大きさが決まったら一度だけ見せる", () => {
+    const flash = jest.spyOn(ScrollView.prototype, "flashScrollIndicators").mockImplementation(() => {});
+    startPractice();
+    render(<PracticeTab onOpenAddVideo={jest.fn()} />);
+
+    const scroll = screen.getByTestId("practice-overflow-scroll");
+    expect(scroll.props).toMatchObject({ showsVerticalScrollIndicator: true, persistentScrollbar: true });
+    act(() => {
+      scroll.props.onContentSizeChange(393, 900);
+      scroll.props.onContentSizeChange(393, 880);
+    });
+    expect(flash).toHaveBeenCalledTimes(1);
+    flash.mockRestore();
   });
 });
 

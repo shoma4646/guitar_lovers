@@ -40,7 +40,7 @@ jest.mock("react-native/Libraries/Utilities/useWindowDimensions", () => ({
   default: () => mockWindow,
 }));
 
-function renderCard({ isLoading = false }: { isLoading?: boolean } = {}) {
+function renderCard({ isLoading = false, compact }: { isLoading?: boolean; compact?: boolean } = {}) {
   const onTimeUpdate = jest.fn();
   const onPlayerReady = jest.fn();
   const onDurationKnown = jest.fn();
@@ -54,6 +54,7 @@ function renderCard({ isLoading = false }: { isLoading?: boolean } = {}) {
       ref={ref}
       videoId="abc123def45"
       isLoading={isLoading}
+      compact={compact}
       onTimeUpdate={onTimeUpdate}
       onPlayerReady={onPlayerReady}
       onDurationKnown={onDurationKnown}
@@ -88,6 +89,7 @@ function receiveMessage(payload: object, url: string = `${YOUTUBE_EMBED_ORIGIN}/
 
 beforeEach(() => {
   mockWindow.width = 393;
+  mockWindow.height = 852;
   mockWebView.props = null;
   mockWebView.stopLoading.mockClear();
 });
@@ -121,6 +123,25 @@ describe("VideoPlayerCard の大きさ", () => {
     const { width, height } = StyleSheet.flatten(screen.getByTestId("video-player-frame").props.style);
     return { width, height };
   }
+
+  it("縦に余裕が無い画面では、高さを画面の3割までに抑える。通常は幅に対して16:9のまま", () => {
+    mockWindow.width = 430;
+    mockWindow.height = 780;
+    renderCard();
+    expect(frameSize().height).toBe(242);
+    screen.unmount();
+
+    renderCard({ compact: true });
+    expect(frameSize()).toEqual({ width: 430, height: 234 });
+  });
+
+  it("縦に余裕が無くても、YouTube 埋め込みプレイヤーの最小の高さ200は下回らない", () => {
+    mockWindow.width = 375;
+    mockWindow.height = 600;
+    renderCard({ compact: true });
+
+    expect(frameSize().height).toBe(200);
+  });
 
   it("幅320の端末でも、YouTube 埋め込みプレイヤーの最小サイズ（200×200）を下回らない", () => {
     mockWindow.width = 320;

@@ -10,6 +10,11 @@ import { createTestQueryClient } from "@/shared/testing/createTestQueryClient";
 import { createAppQueryClient } from "@/shared/lib/createAppQueryClient";
 import { TunerScreen } from "../TunerScreen";
 
+jest.mock(
+  "react-native-safe-area-context",
+  () =>
+    jest.requireActual<{ default: object }>("react-native-safe-area-context/jest/mock").default,
+);
 jest.mock("@react-native-async-storage/async-storage", () =>
   jest.requireActual("@react-native-async-storage/async-storage/jest/async-storage-mock"),
 );
