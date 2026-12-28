@@ -39,6 +39,9 @@ export function tabBarContentHeight(labelScale: number): number {
 /** 1画面に収めるために最低限必要な作業領域の高さ。これを下回る端末ではスクロールへ切り替える */
 export const MIN_ONE_SCREEN_BUDGET = 680;
 
+/** 作業領域の高さがこれを下回る端末では、主な操作が隠れないように動画・メーター・間隔を詰める */
+export const COMPACT_LAYOUT_BUDGET = 660;
+
 /** 練習中（練習中バーと「前回・卒業まで」の行が増える）に1画面へ収めるために必要な作業領域の高さ */
 export const MIN_ONE_SCREEN_BUDGET_WHILE_PRACTICING = 740;
 

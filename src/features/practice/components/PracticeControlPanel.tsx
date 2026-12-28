@@ -24,6 +24,8 @@ import type { ABLoop } from "@/shared/types/models";
 export type PointTimeSource = "pressIn" | "now";
 
 type Props = {
+  /** 縦に余裕が無い画面で、行の間隔を詰めるか */
+  compact?: boolean;
   abLoop: ABLoop;
   /** プレイヤーの準備ができたか。準備前は再生位置を使う操作（シーク・A/B点・ブックマーク・保存）を無効にする */
   isPlayerReady: boolean;
@@ -61,6 +63,7 @@ type Props = {
 };
 
 export function PracticeControlPanel({
+  compact = false,
   abLoop,
   isPlayerReady,
   currentTimeShared,
@@ -92,8 +95,17 @@ export function PracticeControlPanel({
   const showClearLoop = !isAtActivePhraseRange && (abLoop.pointA !== null || abLoop.pointB !== null);
 
   return (
-    <Card padding={12} style={{ gap: 8 }}>
-      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+    <Card padding={compact ? 8 : 12} style={compact ? { gap: 4, paddingTop: 4 } : { gap: 8 }}>
+      <View
+        testID="ab-loop-header"
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "space-between",
+          // スイッチの下側のタップ領域に、シークバーが重ならない間隔を残す
+          marginBottom: compact ? 4 : 0,
+        }}
+      >
         <Text accessibilityRole="header" style={{ fontSize: 13, fontWeight: "700", color: colors.onSurface }}>
           ABループ
         </Text>
@@ -205,7 +217,7 @@ export function PracticeControlPanel({
             フレーズとして保存
           </Text>
         </Pressable>
-      ) : (
+      ) : isValidLoopRange(abLoop) ? null : (
         <Text style={{ fontSize: 11, color: colors.onSurfaceVariant }}>
           タップでその位置へ移動（未設定ならその位置を設定）・長押しで地点を設定し直す
         </Text>
@@ -263,7 +275,7 @@ function PointButton({ label, time, withHours, onTap, onPressIn, onSetPoint, dis
       accessibilityRole="button"
       accessibilityState={{ disabled }}
       accessibilityLabel={`${label}点${set ? `、${formatSpokenDuration(time)}へ移動` : "、未設定"}`}
-      accessibilityHint={set ? "長押しで現在位置に設定し直す" : "タップでこの位置を設定"}
+      accessibilityHint={set ? "タップでその位置へ移動。長押しで現在位置に設定し直す" : "タップでこの位置を設定"}
       accessibilityActions={[{ name: "longpress", label: `${label}点を設定` }]}
       onAccessibilityAction={handleAccessibilityAction}
     >

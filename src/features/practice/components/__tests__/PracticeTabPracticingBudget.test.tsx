@@ -1,5 +1,5 @@
 import { act, render, screen, within } from "@testing-library/react-native";
-import { ScrollView } from "react-native";
+import { ScrollView, StyleSheet } from "react-native";
 import { usePracticeStore } from "@/stores/practice";
 import type { PracticePhrase } from "@/shared/types/models";
 import { PracticeTab } from "../PracticeTab";
@@ -65,10 +65,12 @@ jest.mock("@/features/practice/hooks/useMetronomeSettings", () => ({
 }));
 jest.mock("@/shared/hooks/useKeepAwakeWhileFocused", () => ({ useKeepAwakeWhileFocused: () => {} }));
 let mockPlayerMountCount = 0;
+let mockPlayerCompact: boolean | null = null;
 jest.mock("../VideoPlayerCard", () => {
   const { useEffect } = jest.requireActual<typeof import("react")>("react");
   return {
-    VideoPlayerCard: () => {
+    VideoPlayerCard: ({ compact }: { compact: boolean }) => {
+      mockPlayerCompact = compact;
       useEffect(() => {
         mockPlayerMountCount += 1;
       }, []);
@@ -76,7 +78,13 @@ jest.mock("../VideoPlayerCard", () => {
     },
   };
 });
-jest.mock("../PracticeControlPanel", () => ({ PracticeControlPanel: () => null }));
+let mockPanelCompact: boolean | null = null;
+jest.mock("../PracticeControlPanel", () => ({
+  PracticeControlPanel: ({ compact }: { compact: boolean }) => {
+    mockPanelCompact = compact;
+    return null;
+  },
+}));
 jest.mock("../PracticeSessionBar", () => {
   const { View } = jest.requireActual<typeof import("react-native")>("react-native");
   return { PracticeSessionBar: () => <View testID="practice-session-bar" /> };
@@ -144,6 +152,73 @@ describe("PracticeTab の練習中の高さ予算（標準の文字サイズ）"
       usePracticeStore.getState().setActivePhrasePractice(null);
     });
     expect(mockPlayerMountCount).toBe(1);
+  });
+});
+
+describe("PracticeTab の低い画面での詰めた表示", () => {
+  // 上下inset 59/34とタブバー56を引いた作業領域が660を下回る高さ
+  const SHORT_HEIGHT = 808;
+
+  it.each([
+    ["低い画面の練習中", SHORT_HEIGHT, true, true],
+    ["低い画面でも、練習中でなく動画を開いているだけ", SHORT_HEIGHT, false, false],
+    ["高さ852の練習中", 852, true, false],
+  ])("%s（高さ%s）では、動画・操作パネル・見出しをそろって詰めるかが期待どおりになる", (_name, height, practicing, expected) => {
+    mockWindow.height = height;
+    if (practicing) startPractice();
+    else act(() => usePracticeStore.getState().loadVideo(PHRASE.videoId, PHRASE.videoTitle));
+    render(<PracticeTab onOpenAddVideo={jest.fn()} />);
+
+    expect(mockPlayerCompact).toBe(expected);
+    expect(mockPanelCompact).toBe(expected);
+    expect(StyleSheet.flatten(screen.getByTestId("practice-video-header").props.style).minHeight).toBe(
+      expected ? 44 : 48,
+    );
+  });
+
+  it("詰めるのは作業領域が660を下回ったときから", () => {
+    mockWindow.height = 809;
+    startPractice();
+    render(<PracticeTab onOpenAddVideo={jest.fn()} />);
+
+    expect(mockPlayerCompact).toBe(false);
+  });
+
+  function layoutScroll(frameHeight: number, ...contentHeights: number[]) {
+    const { props } = screen.getByTestId("practice-overflow-scroll");
+    act(() => {
+      props.onLayout({ nativeEvent: { layout: { x: 0, y: 0, width: 393, height: frameHeight } } });
+      contentHeights.forEach((height) => props.onContentSizeChange(393, height));
+    });
+  }
+
+  it("1画面に収まる高さ932の練習中は、スクロールバーを出さない", () => {
+    const flash = jest.spyOn(ScrollView.prototype, "flashScrollIndicators").mockImplementation(() => {});
+    mockWindow.height = 932;
+    startPractice();
+    render(<PracticeTab onOpenAddVideo={jest.fn()} />);
+
+    expect(screen.getByTestId("practice-overflow-scroll").props).toMatchObject({
+      showsVerticalScrollIndicator: false,
+      persistentScrollbar: false,
+    });
+    layoutScroll(600, 900);
+    expect(flash).not.toHaveBeenCalled();
+    flash.mockRestore();
+  });
+
+  it("スクロールバーを出し、中身が表示領域を超えたときに一度だけ見せる", () => {
+    const flash = jest.spyOn(ScrollView.prototype, "flashScrollIndicators").mockImplementation(() => {});
+    startPractice();
+    render(<PracticeTab onOpenAddVideo={jest.fn()} />);
+
+    const scroll = screen.getByTestId("practice-overflow-scroll");
+    expect(scroll.props).toMatchObject({ showsVerticalScrollIndicator: true, persistentScrollbar: true });
+    layoutScroll(600, 600);
+    expect(flash).not.toHaveBeenCalled();
+    layoutScroll(600, 900, 880);
+    expect(flash).toHaveBeenCalledTimes(1);
+    flash.mockRestore();
   });
 });
 

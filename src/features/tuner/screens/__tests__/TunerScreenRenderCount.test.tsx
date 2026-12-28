@@ -2,6 +2,11 @@ import { Profiler } from "react";
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import { TunerScreen } from "../TunerScreen";
 
+jest.mock(
+  "react-native-safe-area-context",
+  () =>
+    jest.requireActual<{ default: object }>("react-native-safe-area-context/jest/mock").default,
+);
 jest.mock("@/shared/components/molecules/ScreenFrame", () => ({
   ScreenFrame: ({ children }: { children: React.ReactNode }) => children,
 }));

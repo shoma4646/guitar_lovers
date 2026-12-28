@@ -3,6 +3,11 @@ import { AccessibilityInfo, AppState, type AppStateStatus } from "react-native";
 import type { PitchDetectorState } from "@/features/tuner/hooks/usePitchDetector";
 import { TunerScreen } from "../TunerScreen";
 
+jest.mock(
+  "react-native-safe-area-context",
+  () =>
+    jest.requireActual<{ default: object }>("react-native-safe-area-context/jest/mock").default,
+);
 jest.mock("@/shared/components/molecules/ScreenFrame", () => ({
   ScreenFrame: ({ children }: { children: React.ReactNode }) => children,
 }));
