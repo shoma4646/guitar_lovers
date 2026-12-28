@@ -55,7 +55,10 @@ export function UndoToast({ message, onUndo, style }: Props) {
         style,
       ]}
     >
-      <Text style={{ flex: 1, paddingVertical: 12, fontSize: 14, color: colors.inverseOnSurface }}>
+      <Text
+        maxFontSizeMultiplier={1.3}
+        style={{ flex: 1, paddingVertical: 12, fontSize: 14, color: colors.inverseOnSurface }}
+      >
         {message}
       </Text>
       <Pressable
@@ -66,7 +69,9 @@ export function UndoToast({ message, onUndo, style }: Props) {
         className="active:opacity-70"
         style={{ minHeight: 44, paddingHorizontal: 12, justifyContent: "center" }}
       >
-        <Text style={{ fontSize: 14, fontWeight: "700", color: colors.inversePrimary }}>元に戻す</Text>
+        <Text maxFontSizeMultiplier={1.3} style={{ fontSize: 14, fontWeight: "700", color: colors.inversePrimary }}>
+          元に戻す
+        </Text>
       </Pressable>
     </View>
   );

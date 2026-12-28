@@ -22,7 +22,7 @@ const NO_PHRASES: PracticePhrase[] = [];
 
 /** 切り替え操作の性質 */
 export type PhraseSwitchOptions = {
-  /** 切り替え後も読み込み中の動画の区間・ブックマークを残す操作ならtrue（練習の記録だけを確認の対象にする） */
+  /** 切り替え後も読み込み中の動画の区間・ブックマークを残す操作ならtrue（弾いた回数だけを確認の対象にする） */
   keepsLoopAndBookmarks?: boolean;
   /** 確認のあとに行う操作。動画を閉じる操作なら close（破壊的ボタンが「閉じる」になる）。既定は switch */
   action?: SwitchAction;
@@ -45,13 +45,16 @@ export function useConfirmPhraseSwitch(): (
 
   return useCallback(
     (proceed: () => void, onCancel?: () => void, options?: PhraseSwitchOptions) => {
-      const { activePhrasePractice, abLoop, bookmarks, loadedVideoId } = usePracticeStore.getState();
+      const { activePhrasePractice, abLoop, bookmarks, loadedVideoId, playerError } = usePracticeStore.getState();
+      const ignoresElapsed = options?.keepsLoopAndBookmarks === true || playerError !== null;
       const confirmation = buildSwitchConfirmation({
         practiceRecord: activePhrasePractice
           ? {
               phraseName: activePhrasePractice.phrase.name,
               completedReps: activePhrasePractice.completedReps,
-              elapsedSeconds: Math.floor((Date.now() - activePhrasePractice.startedAt) / 1000),
+              elapsedSeconds: ignoresElapsed
+                ? 0
+                : Math.floor((Date.now() - activePhrasePractice.startedAt) / 1000),
             }
           : null,
         unsaved: options?.keepsLoopAndBookmarks

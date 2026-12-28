@@ -23,6 +23,7 @@ import { useRecordPhraseResult } from "@/features/practice/api/useRecordPhraseRe
 import { usePhraseAttempts } from "@/features/practice/api/usePhraseAttempts";
 import { usePracticePhrases } from "@/features/practice/api/usePracticePhrases";
 import { PhraseNotFoundError } from "@/shared/services/storage";
+import { truncatePhraseName } from "@/shared/lib/truncatePhraseName";
 import { useRunAfterDismiss } from "@/shared/hooks/useRunAfterDismiss";
 import { useVideoPresets } from "@/features/practice/api/useVideoPresets";
 import { useReminderPermissionPrompt } from "@/features/reminder/hooks/useReminderPermissionPrompt";
@@ -89,7 +90,7 @@ const NOTICE_VISIBLE_MS = 4000;
 
 /** 「記録して次の1本へ」で、記録できたことと次に始まるフレーズ・BPMを伝える文 */
 function nextPhraseNotice(phraseName: string, startBpm: number): string {
-  return `${FINISH_NOTICE}。次は「${phraseName}」、${startBpm} BPM`;
+  return `${FINISH_NOTICE}。次は「${truncatePhraseName(phraseName)}」、${startBpm} BPM`;
 }
 
 /** 記録の知らせと、出したときの練習状態。練習状態が変わったら取り消しの受け付けを終える */
@@ -171,6 +172,7 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
   const [editRequest, setEditRequest] = useState<PhraseEditRequest | null>(null);
   const { schedule: runAfterAllPhrasesDismissed, flush: handleAllPhrasesDismissed } = useRunAfterDismiss();
   const { schedule: runAfterMenuDismissed, flush: handleMenuDismissed } = useRunAfterDismiss();
+  const { schedule: runAfterSaveDismissed, flush: handleSaveDismissed } = useRunAfterDismiss();
   const notifySheetDismissed = usePracticeStore((s) => s.notifySheetDismissed);
 
   const sendToPlayer = useCallback<SendToPlayer>((cmd) => {
@@ -331,19 +333,18 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
         now: new Date().toISOString(),
       });
       await savePhraseAsync(phrase);
-      setShowSavePhrase(false);
-      const announceSaved = () => {
-        showNotice(`保存しました。「${input.name}」を今日の練習メニューに追加しました`);
-        void promptReminderPermission();
-      };
-      confirmSwitch(
-        () => {
-          startPracticeOnLoadedVideo(phrase, resolveTodayProgress(phrase, [], new Date()).targetBeforeToday);
-          announceSaved();
-        },
-        announceSaved,
-        { keepsLoopAndBookmarks: true },
+      runAfterSaveDismissed(() =>
+        confirmSwitch(
+          () => {
+            startPracticeOnLoadedVideo(phrase, resolveTodayProgress(phrase, [], new Date()).targetBeforeToday);
+            void promptReminderPermission();
+          },
+          () => void promptReminderPermission(),
+          { keepsLoopAndBookmarks: true },
+        ),
       );
+      setShowSavePhrase(false);
+      showNotice(`保存しました。「${truncatePhraseName(input.name)}」を今日の練習メニューに追加しました`);
     },
     [
       loadedVideoId,
@@ -355,6 +356,7 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
       confirmSwitch,
       startPracticeOnLoadedVideo,
       showNotice,
+      runAfterSaveDismissed,
     ],
   );
 
@@ -401,8 +403,8 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
       setShownResult((current) => (current?.recorded === undone ? null : current));
       showNotice(
         undone.unrestorableBpm === undefined
-          ? `「${undone.phraseName}」の記録を取り消しました`
-          : `「${undone.phraseName}」の記録を取り消しました。到達BPMは${undone.unrestorableBpm}のままです`,
+          ? `「${truncatePhraseName(undone.phraseName)}」の記録を取り消しました`
+          : `「${truncatePhraseName(undone.phraseName)}」の記録を取り消しました。到達BPMは${undone.unrestorableBpm}のままです`,
       );
     },
     [showNotice],
@@ -640,7 +642,7 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
 
   const noticeBanner = shownNotice !== null && (
     <View testID="practice-notice" style={styles.notice}>
-      <Text style={styles.noticeText}>{shownNotice}</Text>
+      <Text style={styles.noticeText} maxFontSizeMultiplier={1.3}>{shownNotice}</Text>
     </View>
   );
 
@@ -651,14 +653,6 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
       onExpire={clearShownResult}
       onUndone={handleResultUndone}
     />
-  );
-
-  // 上に置くと消えた瞬間に動画と操作ボタンが動いて押し間違え、重ねると「元に戻す」を誤って押すため、下端に場所を取って置く
-  const noticeArea = (recordedToast || noticeBanner) && (
-    <View testID="practice-notice-area" style={styles.noticeArea}>
-      {recordedToast}
-      {noticeBanner}
-    </View>
   );
 
   const menuSheet = (
@@ -715,6 +709,8 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
           showsVerticalScrollIndicator={false}
         >
           <View style={{ gap: 12 }}>
+            {recordedToast}
+            {noticeBanner}
             <TodayPickCard
               onStartPhrase={handleStartPhrase}
               onTryPreset={handleTryPreset}
@@ -728,7 +724,6 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
             />
           </View>
         </ScrollView>
-        {noticeArea}
 
         <AllPhrasesSheet
           visible={showAllPhrases}
@@ -841,7 +836,13 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
           )}
         </View>
       </ScrollWhenOverflow>
-      {noticeArea}
+      {/* 上に置くと消えた瞬間に動画と操作ボタンが動いて押し間違え、重ねると「元に戻す」を誤って押すため、下端に場所を取って置く */}
+      {(recordedToast || noticeBanner) && (
+        <View style={styles.noticeArea}>
+          {recordedToast}
+          {noticeBanner}
+        </View>
+      )}
 
       {activePractice && (
         <PracticeSessionBar
@@ -874,6 +875,7 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
       <SavePhraseSheet
         visible={showSavePhrase}
         onClose={() => setShowSavePhrase(false)}
+        onDismissed={handleSaveDismissed}
         defaultBpm={metronomeBpm}
         range={
           abLoop.pointA !== null && abLoop.pointB !== null

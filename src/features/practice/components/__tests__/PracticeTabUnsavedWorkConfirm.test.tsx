@@ -69,10 +69,12 @@ jest.mock("../PracticeControlPanel", () => ({
 }));
 jest.mock("../PracticeSessionBar", () => ({ PracticeSessionBar: () => null }));
 jest.mock("../PhraseResultSheet", () => ({ PhraseResultSheet: () => null }));
+let mockOnDismissed: (() => void) | null = null;
 let mockOnSave: ((input: SavePhraseInput) => Promise<void>) | null = null;
 jest.mock("../SavePhraseSheet", () => ({
-  SavePhraseSheet: ({ onSave }: { onSave: (input: SavePhraseInput) => Promise<void> }) => {
-    mockOnSave = onSave;
+  SavePhraseSheet: (props: { onSave: (input: SavePhraseInput) => Promise<void>; onDismissed: () => void }) => {
+    mockOnSave = props.onSave;
+    mockOnDismissed = props.onDismissed;
     return null;
   },
 }));
@@ -190,6 +192,22 @@ describe("PracticeTab: 保存していない区間・ブックマークがある
     expect(usePracticeStore.getState().activePhrasePractice?.phrase.id).toBe(PHRASE.id);
   });
 
+  it("動画が再生できず練習できなかったときは、時間がたっていても確認なしで閉じる", () => {
+    act(() => {
+      const store = usePracticeStore.getState();
+      store.startPhrasePractice(PHRASE, todayGoalBpm(85));
+      const active = usePracticeStore.getState().activePhrasePractice;
+      if (active) store.setActivePhrasePractice({ ...active, startedAt: Date.now() - 120_000 });
+      store.setPlayerError(150);
+    });
+    render(<PracticeTab onOpenAddVideo={jest.fn()} />);
+
+    fireEvent.press(screen.getByRole("button", { name: "今日の練習へ戻る" }));
+
+    expect(alertSpy).not.toHaveBeenCalled();
+    expect(usePracticeStore.getState().loadedVideoId).toBeNull();
+  });
+
   it("フレーズとして保存した直後は、保存の流れで切り替えの確認を出さない", async () => {
     act(() => {
       const store = usePracticeStore.getState();
@@ -204,6 +222,8 @@ describe("PracticeTab: 保存していない区間・ブックマークがある
     await act(async () => {
       await onSave({ name: "サビ", currentBpm: 90, targetBpm: 130 });
     });
+
+    act(() => mockOnDismissed?.());
 
     expect(alertSpy).not.toHaveBeenCalled();
     expect(usePracticeStore.getState().activePhrasePractice?.phrase.name).toBe("サビ");

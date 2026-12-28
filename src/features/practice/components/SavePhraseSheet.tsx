@@ -28,6 +28,8 @@ export type { SavePhraseInput };
 type Props = {
   visible: boolean;
   onClose: () => void;
+  /** シートが閉じ終わった後に呼ぶ */
+  onDismissed?: () => void;
   /** シートを開いた時点のBPM初期値（メトロノームの現在BPM） */
   defaultBpm: number;
   /** 保存する区間（秒）。A点・B点のどちらかが未設定ならnull */
@@ -40,7 +42,15 @@ type Props = {
 
 type FieldError = { field: PhraseDraftField; message: string };
 
-export function SavePhraseSheet({ visible, onClose, defaultBpm, range, existingPhrases, onSave }: Props) {
+export function SavePhraseSheet({
+  visible,
+  onClose,
+  onDismissed,
+  defaultBpm,
+  range,
+  existingPhrases,
+  onSave,
+}: Props) {
   const [isSaving, setIsSaving] = useState(false);
   // 再描画でボタンが無効化される前の連打も弾くため、stateとは別に同期的なフラグを持つ
   const isSavingRef = useRef(false);
@@ -98,7 +108,13 @@ export function SavePhraseSheet({ visible, onClose, defaultBpm, range, existingP
     ) : null;
 
   return (
-    <BottomSheet visible={visible} onClose={onClose} title="フレーズとして保存" hasUnsavedInput={hasUnsavedInput}>
+    <BottomSheet
+      visible={visible}
+      onClose={onClose}
+      onDismissed={onDismissed}
+      title="フレーズとして保存"
+      hasUnsavedInput={hasUnsavedInput}
+    >
       <View style={{ gap: 12, paddingTop: 8, paddingBottom: 8 }}>
         {range !== null && <PhraseRangeLabel pointA={range.pointA} pointB={range.pointB} />}
 

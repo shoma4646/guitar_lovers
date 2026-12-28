@@ -286,7 +286,14 @@ export function TunerScreen() {
     <ErrorBoundary>
       <ScreenFrame>
         <View style={styles.headerRow}>
-          <Text accessibilityRole="header" style={styles.headerTitle} numberOfLines={1} maxFontSizeMultiplier={1.3}>
+          <Text
+            accessibilityRole="header"
+            style={styles.headerTitle}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.6}
+            maxFontSizeMultiplier={1.3}
+          >
             チューナー
           </Text>
           <MicStatusChip {...micChipConfig} />
