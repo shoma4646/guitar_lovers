@@ -15,7 +15,7 @@ import { useRouter } from "expo-router";
 import { randomUUID } from "expo-crypto";
 import * as Haptics from "expo-haptics";
 import { usePracticeStore, type PlaybackRate } from "@/stores/practice";
-import { colors, radius } from "@/shared/theme";
+import { colors, radius, textStyles } from "@/shared/theme";
 import { IconButton } from "@/shared/components/atoms/IconButton";
 import type { PracticePhrase, TodayGoalBpm } from "@/shared/types/models";
 import { useSavePracticePhrase } from "@/features/practice/api/useSavePracticePhrase";
@@ -979,7 +979,7 @@ const styles = StyleSheet.create({
     color: colors.onSurface,
   },
   headerSubtitle: {
-    fontSize: 11,
+    ...textStyles.labelXs,
     color: colors.onSurfaceVariant,
   },
   headerTimer: {

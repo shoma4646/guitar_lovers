@@ -2,11 +2,12 @@
 /**
  * NativeWind v4 のテーマ拡張。
  *
- * 色の正本は `src/shared/theme/tokens.js`。ここでは kebab-case へ変換して展開するだけで、
- * HEX を直接書かない。spacing と radius は Tailwind 側だけの命名体系なのでここに置く。
- * tokens.js を変更したら Metro のキャッシュを落とす（`npx expo start -c`）。
+ * 色の正本は `src/shared/theme/tokens.js`。文字サイズの正本は `src/shared/theme/typographyTokens.js`。
+ * ここでは kebab-case へ変換して展開するだけで、値を直接書かない。spacing と radius は Tailwind 側だけの命名体系なのでここに置く。
+ * どちらかを変更したら Metro のキャッシュを落とす（`npx expo start -c`）。
  */
 const { colors, toKebabColors } = require("./src/shared/theme/tokens");
+const { textStyles, toTailwindFontSizes } = require("./src/shared/theme/typographyTokens");
 
 module.exports = {
   content: ["./src/**/*.{js,jsx,ts,tsx}"],
@@ -48,36 +49,7 @@ module.exports = {
         "label-sm": ["Inter"],
       },
 
-      fontSize: {
-        "display-numeric": [
-          "64px",
-          {
-            lineHeight: "1",
-            letterSpacing: "-0.04em",
-            fontWeight: "800",
-          },
-        ],
-        "headline-xl": [
-          "32px",
-          {
-            lineHeight: "1.2",
-            letterSpacing: "-0.02em",
-            fontWeight: "700",
-          },
-        ],
-        "headline-lg": ["24px", { lineHeight: "1.3", fontWeight: "700" }],
-        "body-lg": ["18px", { lineHeight: "1.5", fontWeight: "400" }],
-        "body-md": ["16px", { lineHeight: "1.5", fontWeight: "400" }],
-        "label-sm": [
-          "13px",
-          {
-            lineHeight: "1",
-            letterSpacing: "0.02em",
-            fontWeight: "600",
-          },
-        ],
-        caption: ["13px", { lineHeight: "18px", fontWeight: "400" }],
-      },
+      fontSize: toTailwindFontSizes(textStyles),
 
       boxShadow: {
         // Level 1 — カード

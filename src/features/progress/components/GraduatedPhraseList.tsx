@@ -6,7 +6,7 @@
  */
 
 import { View, Text, StyleSheet, type LayoutChangeEvent } from "react-native";
-import { colors } from "@/shared/theme";
+import { colors, textStyles } from "@/shared/theme";
 import { semantic } from "@/shared/theme/semantic";
 import { Button } from "@/shared/components/atoms/Button";
 import { Icon } from "@/shared/components/atoms/Icon";
@@ -144,7 +144,7 @@ const styles = StyleSheet.create({
     backgroundColor: semantic.graduatedContainer,
   },
   badgeText: {
-    fontSize: 10,
+    ...textStyles.labelXs,
     fontWeight: "800",
     color: semantic.graduated,
   },
@@ -164,7 +164,7 @@ const styles = StyleSheet.create({
   },
   start: {
     flexShrink: 0,
-    fontSize: 11,
+    ...textStyles.labelXs,
     color: colors.onSurfaceVariant,
     fontVariant: ["tabular-nums"],
   },

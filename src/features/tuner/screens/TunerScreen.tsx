@@ -22,7 +22,7 @@ import { SegmentedControl } from "@/shared/components/atoms/SegmentedControl";
 import { TextButton } from "@/shared/components/atoms/TextButton";
 import { Card } from "@/shared/components/molecules/Card";
 import { ScreenFrame } from "@/shared/components/molecules/ScreenFrame";
-import { colors, radius } from "@/shared/theme";
+import { colors, radius, textStyles } from "@/shared/theme";
 import { semantic } from "@/shared/theme/semantic";
 import { NUMERIC_MAX_FONT_SIZE_MULTIPLIER } from "@/shared/constants/layout";
 import { tuningPresets, TuningPresetKey } from "@/shared/constants/tuning";
@@ -597,7 +597,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfaceContainerLowest,
   },
   stringNumberText: {
-    fontSize: 11,
+    ...textStyles.labelXs,
     fontWeight: "700",
   },
   stringTunedCheck: {

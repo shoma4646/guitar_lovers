@@ -17,7 +17,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { Icon } from "@/shared/components/atoms/Icon";
 import { RoundToggleButton } from "@/shared/components/atoms/RoundToggleButton";
-import { colors } from "@/shared/theme";
+import { colors, textStyles } from "@/shared/theme";
 import { BPM_MAX, BPM_MIN } from "@/shared/constants/bpm";
 import { NUMERIC_MAX_FONT_SIZE_MULTIPLIER } from "@/shared/constants/layout";
 import { useHoldRepeat } from "@/shared/hooks/useHoldRepeat";
@@ -151,7 +151,7 @@ export function MetronomeControls({
             adjustsFontSizeToFit
             minimumFontScale={0.7}
             style={{
-              fontSize: 11,
+              ...textStyles.labelXs,
               color: colors.onSurfaceVariant,
               marginTop: 2,
               alignSelf: "stretch",

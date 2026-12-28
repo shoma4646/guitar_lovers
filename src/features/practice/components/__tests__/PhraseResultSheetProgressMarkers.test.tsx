@@ -1,5 +1,6 @@
 import { StyleSheet } from "react-native";
 import { fireEvent, render, screen } from "@testing-library/react-native";
+import { textStyles } from "@/shared/theme";
 import type { PracticePhrase } from "@/shared/types/models";
 import type { PhraseProgressSummary } from "@/features/progress/lib/phraseProgress";
 import { PhraseResultSheet } from "../PhraseResultSheet";
@@ -73,6 +74,16 @@ describe("PhraseResultSheet の進捗バーの目盛り", () => {
     expect(screen.getByText("卒業 180", VISUAL)).toBeTruthy();
     expect(screen.getByTestId("phrase-result-today-marker", VISUAL)).toHaveTextContent("今日 112");
     expect(screen.getByTestId("phrase-result-previous-marker", VISUAL)).toHaveTextContent("前回 115");
+  });
+
+  it("開始・卒業・今日・前回のラベルは補助ラベルの文字サイズで、今日だけ太くする", () => {
+    renderSheet(112);
+    layoutTrack();
+
+    for (const label of ["開始 80", "卒業 180", "前回 115"]) {
+      expect(StyleSheet.flatten(screen.getByText(label, VISUAL).props.style)).toMatchObject(textStyles.labelXs);
+    }
+    expect(markerStyle("phrase-result-today-marker")).toMatchObject({ ...textStyles.labelXs, fontWeight: "700" });
   });
 
   it("今日のマーカーは塗りの終端（幅×0.32）に、前回より低い日は前回のマーカーが今日より右に出る", () => {

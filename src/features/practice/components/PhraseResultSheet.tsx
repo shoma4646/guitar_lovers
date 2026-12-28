@@ -19,7 +19,7 @@ import { BottomSheet } from "@/shared/components/molecules/BottomSheet";
 import { Button } from "@/shared/components/atoms/Button";
 import { Icon } from "@/shared/components/atoms/Icon";
 import { ProgressBar } from "@/shared/components/atoms/ProgressBar";
-import { colors, radius } from "@/shared/theme";
+import { colors, radius, textStyles } from "@/shared/theme";
 import { semantic } from "@/shared/theme/semantic";
 import { NUMERIC_MAX_FONT_SIZE_MULTIPLIER } from "@/shared/constants/layout";
 import { formatDuration, formatSpokenDuration } from "@/features/practice/lib/formatters";
@@ -163,7 +163,7 @@ export function PhraseResultSheet({
         {progress && (
           <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
             <Text
-              style={{ fontSize: 10, color: colors.onSurfaceVariant }}
+              style={{ ...textStyles.labelXs, color: colors.onSurfaceVariant }}
               numberOfLines={1}
               importantForAccessibility="no-hide-descendants"
               accessibilityElementsHidden
@@ -198,7 +198,7 @@ export function PhraseResultSheet({
               />
             </View>
             <Text
-              style={{ fontSize: 10, color: colors.onSurfaceVariant }}
+              style={{ ...textStyles.labelXs, color: colors.onSurfaceVariant }}
               numberOfLines={1}
               importantForAccessibility="no-hide-descendants"
               accessibilityElementsHidden
@@ -310,7 +310,7 @@ type BarMarkerProps = {
 function BarMarker({ testIDPrefix, label, ratio, trackWidth, placement, color, emphasized = false }: BarMarkerProps) {
   const paddingStyle =
     placement === "above" ? { paddingBottom: MARKER_TICK_HEIGHT } : { paddingTop: MARKER_TICK_HEIGHT };
-  const textStyle = { fontSize: 10, fontWeight: emphasized ? ("700" as const) : ("400" as const), color };
+  const textStyle = { ...textStyles.labelXs, ...(emphasized && { fontWeight: "700" as const }), color };
 
   // 幅が分かる前も同じ高さを確保し、測り終えた瞬間にシートの中身が下にずれないようにする
   if (trackWidth <= 0) {

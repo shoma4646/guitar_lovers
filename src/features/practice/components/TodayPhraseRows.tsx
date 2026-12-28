@@ -8,7 +8,7 @@
 import { View, Text, ActivityIndicator } from "react-native";
 import { Card } from "@/shared/components/molecules/Card";
 import { Button } from "@/shared/components/atoms/Button";
-import { colors } from "@/shared/theme";
+import { colors, textStyles } from "@/shared/theme";
 import { usePracticePhrases } from "@/features/practice/api/usePracticePhrases";
 import { usePhraseAttempts } from "@/features/practice/api/usePhraseAttempts";
 import { todayMenuCounts } from "@/features/practice/lib/afterResult";
@@ -111,7 +111,7 @@ export function TodayPhraseRows({ onStartPhrase, onOpenAllPhrases, onEditPhrase 
             {counts.total}本中{counts.completed}本完了
           </Text>
         </View>
-        <Text style={{ flexShrink: 0, fontSize: 11, color: colors.onSurfaceVariant }}>長押しで整理</Text>
+        <Text style={{ flexShrink: 0, ...textStyles.labelXs, color: colors.onSurfaceVariant }}>長押しで整理</Text>
       </View>
 
       <View>
