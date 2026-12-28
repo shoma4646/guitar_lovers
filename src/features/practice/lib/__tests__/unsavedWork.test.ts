@@ -111,8 +111,25 @@ describe("buildSwitchConfirmation", () => {
   it("弾いた回数も未保存のものも無ければ確認しない", () => {
     expect(buildSwitchConfirmation({ practiceRecord: null, unsaved: NOTHING })).toBeNull();
     expect(
-      buildSwitchConfirmation({ practiceRecord: { phraseName: "イントロ", completedReps: 0 }, unsaved: NOTHING }),
+      buildSwitchConfirmation({ practiceRecord: { phraseName: "イントロ", completedReps: 0, elapsedSeconds: 0 }, unsaved: NOTHING }),
     ).toBeNull();
+  });
+
+  it("0回でも60秒以上練習していれば確認し、「記録する」を出す", () => {
+    const confirm = (elapsedSeconds: number) =>
+      buildSwitchConfirmation({
+        practiceRecord: { phraseName: "イントロ", completedReps: 0, elapsedSeconds },
+        unsaved: NOTHING,
+        action: "close",
+      });
+
+    expect(confirm(59)).toBeNull();
+    expect(confirm(60)).toEqual({
+      title: "練習中のフレーズを記録していません",
+      message: "「イントロ」の練習はまだ保存されていません。閉じると失われます。",
+      proceedLabel: "閉じる",
+      offersRecord: true,
+    });
   });
 
   it("区間とブックマークが未保存なら、その内容を確認文に出す", () => {
@@ -131,7 +148,7 @@ describe("buildSwitchConfirmation", () => {
 
   it("弾いた回数だけなら従来どおりの確認文", () => {
     expect(
-      buildSwitchConfirmation({ practiceRecord: { phraseName: "イントロ", completedReps: 3 }, unsaved: NOTHING }),
+      buildSwitchConfirmation({ practiceRecord: { phraseName: "イントロ", completedReps: 3, elapsedSeconds: 0 }, unsaved: NOTHING }),
     ).toEqual({
       title: "練習中の記録が消えます",
       message: "「イントロ」を3回弾いた記録はまだ保存されていません。切り替えると失われます。",
@@ -143,7 +160,7 @@ describe("buildSwitchConfirmation", () => {
   it("弾いた回数と未保存の区間・ブックマークが両方あれば、まとめて1つの確認文にする", () => {
     expect(
       buildSwitchConfirmation({
-        practiceRecord: { phraseName: "イントロ", completedReps: 1 },
+        practiceRecord: { phraseName: "イントロ", completedReps: 1, elapsedSeconds: 0 },
         unsaved: { unsavedRange: { startSec: 5, endSec: 9.5 }, bookmarkCount: 1 },
       }),
     ).toEqual({
@@ -158,7 +175,7 @@ describe("buildSwitchConfirmation", () => {
   it("動画を閉じる操作では、破壊的ボタンの文言と本文を「閉じる」にする", () => {
     expect(
       buildSwitchConfirmation({
-        practiceRecord: { phraseName: "イントロ", completedReps: 3 },
+        practiceRecord: { phraseName: "イントロ", completedReps: 3, elapsedSeconds: 0 },
         unsaved: NOTHING,
         action: "close",
       }),
@@ -170,24 +187,26 @@ describe("buildSwitchConfirmation", () => {
     });
   });
 
-  it("「記録する」は弾いた回数が1以上のときだけ出す（区間・ブックマークだけなら出さない）", () => {
+  it("「記録する」は弾いた回数が1以上か60秒以上練習したときだけ出す（区間・ブックマークだけなら出さない）", () => {
     const arbitraryUnsaved = fc.record({
       unsavedRange: fc.option(fc.constant({ startSec: 5, endSec: 9 }), { nil: null }),
       bookmarkCount: fc.nat({ max: 5 }),
     });
     fc.assert(
       fc.property(
-        fc.nat({ max: 10 }),
+        fc.nat({ max: 2 }),
+        fc.integer({ min: 55, max: 65 }),
         arbitraryUnsaved,
         fc.constantFrom<SwitchAction>("switch", "close"),
-        (completedReps, unsaved, action) => {
+        (completedReps, elapsedSeconds, unsaved, action) => {
           const confirmation = buildSwitchConfirmation({
-            practiceRecord: { phraseName: "イントロ", completedReps },
+            practiceRecord: { phraseName: "イントロ", completedReps, elapsedSeconds },
             unsaved,
             action,
           });
-          if (confirmation === null) return completedReps === 0;
-          return confirmation.offersRecord === completedReps > 0;
+          const isUnrecorded = completedReps > 0 || elapsedSeconds >= 60;
+          if (confirmation === null) return !isUnrecorded;
+          return confirmation.offersRecord === isUnrecorded;
         },
       ),
     );

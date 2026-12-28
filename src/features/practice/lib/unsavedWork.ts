@@ -41,23 +41,34 @@ function joinItems(items: string[]): string {
 /** 確認のあとに行う、失うものがある操作。switch は別のフレーズ・動画を開く、close は動画を閉じる */
 export type SwitchAction = "switch" | "close";
 
+/** 回数を数えていなくても、記録し忘れとみなして確認を出す練習時間（秒） */
+export const UNRECORDED_PRACTICE_SECONDS = 60;
+
 const ACTION_LABELS: Record<SwitchAction, string> = { switch: "切り替える", close: "閉じる" };
 
 /**
  * 別のフレーズ・動画へ切り替える（または動画を閉じる）前に出す確認の見出し・本文・破壊的ボタンの文言と、
- * 「記録する」を出すか（未記録の回数があるときだけ）を返す。失うものが無ければnull
- * @param input.practiceRecord - 練習中フレーズの名前と弾き終えた回数。練習中でなければnull
+ * 「記録する」を出すか（未記録の回数があるか、一定時間以上練習しているときだけ）を返す。失うものが無ければnull
+ * @param input.practiceRecord - 練習中フレーズの名前・弾き終えた回数・始めてからの経過秒。練習中でなければnull
  * @param input.unsaved - 切り替えで失われる区間・ブックマーク
  * @param input.action - 確認のあとに行う操作（既定は switch）
  */
 export function buildSwitchConfirmation(input: {
-  practiceRecord: { phraseName: string; completedReps: number } | null;
+  practiceRecord: { phraseName: string; completedReps: number; elapsedSeconds: number } | null;
   unsaved: UnsavedWork;
   action?: SwitchAction;
 }): { title: string; message: string; proceedLabel: string; offersRecord: boolean } | null {
   const { practiceRecord, unsaved, action = "switch" } = input;
   const hasReps = practiceRecord !== null && practiceRecord.completedReps > 0;
-  const recordItem = hasReps ? [`「${practiceRecord.phraseName}」を${practiceRecord.completedReps}回弾いた記録`] : [];
+  const offersRecord =
+    practiceRecord !== null && (hasReps || practiceRecord.elapsedSeconds >= UNRECORDED_PRACTICE_SECONDS);
+  const recordItem = offersRecord
+    ? [
+        hasReps
+          ? `「${practiceRecord.phraseName}」を${practiceRecord.completedReps}回弾いた記録`
+          : `「${practiceRecord.phraseName}」の練習`,
+      ]
+    : [];
   const workItems = [
     ...(unsaved.unsavedRange ? [formatUnsavedRange(unsaved.unsavedRange)] : []),
     ...(unsaved.bookmarkCount > 0 ? [`ブックマーク${unsaved.bookmarkCount}件`] : []),
@@ -66,10 +77,14 @@ export function buildSwitchConfirmation(input: {
   const listed = [...recordItem, ...(workItems.length > 0 ? [joinItems(workItems)] : [])].join("、");
   const proceedLabel = ACTION_LABELS[action];
   return {
-    title: hasReps ? "練習中の記録が消えます" : "保存していない内容が消えます",
+    title: hasReps
+      ? "練習中の記録が消えます"
+      : offersRecord
+        ? "練習中のフレーズを記録していません"
+        : "保存していない内容が消えます",
     message: `${listed}はまだ保存されていません。${proceedLabel}と失われます。`,
     proceedLabel,
-    offersRecord: hasReps,
+    offersRecord,
   };
 }
 

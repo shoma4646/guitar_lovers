@@ -1,5 +1,5 @@
-import { act, render, screen } from "@testing-library/react-native";
-import { Alert, type AlertButton } from "react-native";
+import { act, render, screen, within } from "@testing-library/react-native";
+import { AccessibilityInfo, Alert, type AlertButton } from "react-native";
 import type { SavePhraseInput } from "../SavePhraseSheet";
 import { usePracticeStore } from "@/stores/practice";
 import type { PracticePhrase } from "@/shared/types/models";
@@ -66,16 +66,19 @@ jest.mock("../VideoPlayerCard", () => ({ VideoPlayerCard: () => null }));
 jest.mock("../PracticeControlPanel", () => ({ PracticeControlPanel: () => null }));
 
 jest.mock("../PhraseResultSheet", () => ({ PhraseResultSheet: () => null }));
+let mockOnDismissed: (() => void) | null = null;
 let mockOnSave: ((input: SavePhraseInput) => Promise<void>) | null = null;
 jest.mock("../SavePhraseSheet", () => ({
-  SavePhraseSheet: ({ onSave }: { onSave: (input: SavePhraseInput) => Promise<void> }) => {
-    mockOnSave = onSave;
+  SavePhraseSheet: (props: { onSave: (input: SavePhraseInput) => Promise<void>; onDismissed: () => void }) => {
+    mockOnSave = props.onSave;
+    mockOnDismissed = props.onDismissed;
     return null;
   },
 }));
 
 const initialState = usePracticeStore.getState();
 const INPUT: SavePhraseInput = { name: "サビ", currentBpm: 90, targetBpm: 130 };
+const SAVED_NOTICE = "保存しました。「サビ」を今日の練習メニューに追加しました";
 
 beforeEach(() => {
   usePracticeStore.setState(initialState, true);
@@ -95,7 +98,13 @@ function prepareLoopOnLoadedVideo() {
   });
 }
 
+/** 保存し、iOSと同じく保存の後でシートが閉じ終わるまで進める */
 async function save(input: SavePhraseInput = INPUT) {
+  await saveWithoutDismissing(input);
+  await act(async () => mockOnDismissed?.());
+}
+
+async function saveWithoutDismissing(input: SavePhraseInput = INPUT) {
   if (!mockOnSave) throw new Error("SavePhraseSheet が描画されていません");
   const onSave = mockOnSave;
   await act(async () => {
@@ -186,17 +195,47 @@ describe("PracticeTab で区間をフレーズとして保存した直後", () =
     expect(after.abLoop).toEqual(before.abLoop);
   });
 
-  it("保存しましたのOKでリマインドの確認へ進む", async () => {
-    jest.spyOn(Alert, "alert").mockImplementation(() => {});
+  it("ダイアログを挟まず、帯と読み上げで保存を知らせてリマインドの確認へ進む", async () => {
+    const alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+    const announceSpy = jest.spyOn(AccessibilityInfo, "announceForAccessibility").mockImplementation(() => {});
     prepareLoopOnLoadedVideo();
     render(<PracticeTab onOpenAddVideo={jest.fn()} />);
 
     await save();
-    act(() => {
-      alertButtons("保存しました").find((b) => b.text === "OK")?.onPress?.();
-    });
 
+    expect(alertSpy).not.toHaveBeenCalled();
+    expect(within(screen.getByTestId("practice-notice")).getByText(SAVED_NOTICE)).toBeOnTheScreen();
+    expect(announceSpy).toHaveBeenCalledWith(SAVED_NOTICE);
     expect(mockPromptReminder).toHaveBeenCalledTimes(1);
+  });
+
+  it("シートが閉じ終わるまで、リマインドの確認を出さない", async () => {
+    prepareLoopOnLoadedVideo();
+    render(<PracticeTab onOpenAddVideo={jest.fn()} />);
+
+    await saveWithoutDismissing();
+    expect(screen.getByText(SAVED_NOTICE)).toBeOnTheScreen();
+    expect(mockPromptReminder).not.toHaveBeenCalled();
+
+    act(() => mockOnDismissed?.());
+    expect(mockPromptReminder).toHaveBeenCalledTimes(1);
+  });
+
+  it("練習中のフレーズの回数が0なら、2分たっていても確認せずに切り替える", async () => {
+    const alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+    act(() => {
+      const store = usePracticeStore.getState();
+      store.startPhrasePractice(PHRASE, todayGoalBpm(85));
+      const active = usePracticeStore.getState().activePhrasePractice;
+      if (active) store.setActivePhrasePractice({ ...active, startedAt: Date.now() - 120_000 });
+      store.setABLoop({ pointA: 30, pointB: 40, enabled: true });
+    });
+    render(<PracticeTab onOpenAddVideo={jest.fn()} />);
+
+    await save();
+
+    expect(alertSpy).not.toHaveBeenCalled();
+    expect(usePracticeStore.getState().activePhrasePractice?.phrase.name).toBe("サビ");
   });
 
   describe("別のフレーズを1回以上弾いている練習中に保存したとき", () => {
@@ -226,7 +265,7 @@ describe("PracticeTab で区間をフレーズとして保存した直後", () =
       const { activePhrasePractice } = usePracticeStore.getState();
       expect(activePhrasePractice?.phrase.name).toBe("サビ");
       expect(activePhrasePractice?.completedReps).toBe(0);
-      expect(alertButtons("保存しました")).toBeTruthy();
+      expect(screen.getByText(SAVED_NOTICE)).toBeOnTheScreen();
     });
 
     it("「キャンセル」なら前のフレーズの回数を残し、保存できたことは知らせる", async () => {
@@ -242,7 +281,7 @@ describe("PracticeTab で区間をフレーズとして保存した直後", () =
       const { activePhrasePractice } = usePracticeStore.getState();
       expect(activePhrasePractice?.phrase.id).toBe(PHRASE.id);
       expect(activePhrasePractice?.completedReps).toBe(1);
-      expect(alertButtons("保存しました")).toBeTruthy();
+      expect(screen.getByText(SAVED_NOTICE)).toBeOnTheScreen();
     });
   });
 });

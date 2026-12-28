@@ -139,6 +139,8 @@ interface PracticeState {
     options?: {
       abLoop?: ABLoop;
       playbackRate?: PlaybackRate;
+      /** 再生を始める位置（秒）。abLoopのA点があればそちらを優先する */
+      startSeconds?: number;
       /**
        * 読み込み対象のフレーズID
        * 現在練習中のフレーズと同じIDならpendingAttemptId・練習中状態を維持する
@@ -219,7 +221,7 @@ interface PracticeState {
 
 // RNのURLクラスは正規表現による簡易実装でJest(Node)と解析結果が異なるため、new URL()を使わず自前で分解する
 const YOUTUBE_URL_PATTERN =
-  /^(?:https?:\/\/)?((?:[a-z0-9-]+\.)*(?:youtube\.com|youtu\.be))(?::\d+)?(\/[^?#]*)?(?:\?([^#]*))?(?:#.*)?$/i;
+  /^(?:https?:\/\/)?((?:[a-z0-9-]+\.)*(?:youtube\.com|youtu\.be))(?::\d+)?(\/[^?#]*)?(?:\?([^#]*))?(?:#(.*))?$/i;
 
 const PATH_ID_PREFIXES = ["embed", "shorts", "live"];
 
@@ -247,6 +249,33 @@ function extractVideoId(input: string): string | null {
   const [, host, path = "", query = ""] = match;
   const candidate = videoIdCandidate(host, path, query);
   return candidate !== undefined && isYouTubeVideoId(candidate) ? candidate : null;
+}
+
+const START_TIME_PATTERN = /^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?$/;
+
+function parseStartTime(value: string): number | null {
+  const match = value.match(START_TIME_PATTERN);
+  if (!match || value === "") return null;
+  const [hours, minutes, seconds] = match.slice(1).map((part) => Number(part ?? 0));
+  const total = hours * 3600 + minutes * 60 + seconds;
+  return Number.isSafeInteger(total) ? total : null;
+}
+
+/**
+ * YouTubeのURLに付いた再生開始位置（`t=83`・`t=1m23s`・`start=83`・`#t=83`など）を秒で取り出す
+ * YouTubeのURLでない・指定が無い・秒数として読めない場合はnullを返す
+ */
+export function extractStartSeconds(input: string): number | null {
+  const match = input.match(YOUTUBE_URL_PATTERN);
+  if (!match) return null;
+  const [, , , query = "", fragment = ""] = match;
+  for (const param of [...query.split("&"), ...fragment.split("&")]) {
+    const [name, value = ""] = param.split("=");
+    if (name !== "t" && name !== "start") continue;
+    const seconds = parseStartTime(value);
+    if (seconds !== null) return seconds;
+  }
+  return null;
 }
 
 /** フレーズの区間・再生速度でそのフレーズの動画を読み込むときのオプション */
@@ -352,7 +381,7 @@ export const usePracticeStore = create<PracticeState>((set, get) => ({
         videoTitle: title,
         playerReady: reusePlayer,
         duration: reusePlayer ? state.duration : null,
-        videoStartSeconds: options?.abLoop?.pointA ?? 0,
+        videoStartSeconds: options?.abLoop?.pointA ?? options?.startSeconds ?? 0,
         videoInitialRate: nextPlaybackRate,
         playbackRate: nextPlaybackRate,
         videoLoadNonce: reusePlayer ? state.videoLoadNonce : state.videoLoadNonce + 1,

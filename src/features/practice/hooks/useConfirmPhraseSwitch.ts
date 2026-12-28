@@ -1,5 +1,5 @@
 /**
- * 練習中に未記録の回数や未保存の区間・ブックマークがあるまま別フレーズ・別動画へ切り替える前の確認
+ * 練習中に未記録の練習や未保存の区間・ブックマークがあるまま別フレーズ・別動画へ切り替える前の確認
  *
  * 「今日の練習メニュー」「プリセット」「お気に入り」「動画追加」「動画を閉じる」いずれの切り替え導線からも
  * 使う共通ガード。無警告で練習中状態や作りかけの区間が消えるのを防ぐ。
@@ -22,7 +22,7 @@ const NO_PHRASES: PracticePhrase[] = [];
 
 /** 切り替え操作の性質 */
 export type PhraseSwitchOptions = {
-  /** 切り替え後も読み込み中の動画の区間・ブックマークを残す操作ならtrue（回数だけを確認の対象にする） */
+  /** 切り替え後も読み込み中の動画の区間・ブックマークを残す操作ならtrue（弾いた回数だけを確認の対象にする） */
   keepsLoopAndBookmarks?: boolean;
   /** 確認のあとに行う操作。動画を閉じる操作なら close（破壊的ボタンが「閉じる」になる）。既定は switch */
   action?: SwitchAction;
@@ -33,7 +33,7 @@ export type PhraseSwitchOptions = {
 /**
  * 失うものがあれば確認してから切り替える関数を返す
  * 返す関数の proceed は切り替えるとき、onCancel は確認で「キャンセル」を選んだときに呼ぶ。
- * 未記録の回数があれば「記録する」も出し、選ぶと切り替えをやめて練習タブに記録シートを開く（proceed・onCancelは呼ばない）
+ * 未記録の回数があるか、一定時間以上練習していれば「記録する」も出し、選ぶと切り替えをやめて練習タブに記録シートを開く（proceed・onCancelは呼ばない）
  */
 export function useConfirmPhraseSwitch(): (
   proceed: () => void,
@@ -45,10 +45,17 @@ export function useConfirmPhraseSwitch(): (
 
   return useCallback(
     (proceed: () => void, onCancel?: () => void, options?: PhraseSwitchOptions) => {
-      const { activePhrasePractice, abLoop, bookmarks, loadedVideoId } = usePracticeStore.getState();
+      const { activePhrasePractice, abLoop, bookmarks, loadedVideoId, playerError } = usePracticeStore.getState();
+      const ignoresElapsed = options?.keepsLoopAndBookmarks === true || playerError !== null;
       const confirmation = buildSwitchConfirmation({
         practiceRecord: activePhrasePractice
-          ? { phraseName: activePhrasePractice.phrase.name, completedReps: activePhrasePractice.completedReps }
+          ? {
+              phraseName: activePhrasePractice.phrase.name,
+              completedReps: activePhrasePractice.completedReps,
+              elapsedSeconds: ignoresElapsed
+                ? 0
+                : Math.floor((Date.now() - activePhrasePractice.startedAt) / 1000),
+            }
           : null,
         unsaved: options?.keepsLoopAndBookmarks
           ? { unsavedRange: null, bookmarkCount: 0 }

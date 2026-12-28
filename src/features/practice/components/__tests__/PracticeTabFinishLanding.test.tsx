@@ -130,6 +130,18 @@ function startAndRender() {
 }
 
 describe("PracticeTab の「記録して今日は終わる」の着地", () => {
+  it("低い画面でもスクロールせずに「元に戻す」が見えるよう、知らせを今日の1本より先に出す", async () => {
+    mockPhrases = [PHRASE, SECOND];
+    const props = startAndRender();
+    await act(async () => {
+      await props.onSubmit({ result: "ok" }, "finish");
+    });
+
+    const tree = JSON.stringify(screen.toJSON());
+    expect(tree).toContain('"testID":"undo-toast"');
+    expect(tree.indexOf('"testID":"undo-toast"')).toBeLessThan(tree.indexOf("今日の1本"));
+  });
+
   it.each([
     { label: "次の1本がある", phrases: [PHRASE, SECOND] },
     { label: "次の1本が無い", phrases: [PHRASE] },

@@ -2,6 +2,10 @@ import { Image, StyleSheet } from "react-native";
 import { render, screen, within } from "@testing-library/react-native";
 import { FavoritesTab } from "../FavoritesTab";
 import { PresetsTab } from "../PresetsTab";
+import { SCREEN_HORIZONTAL_PADDING } from "@/shared/constants/layout";
+
+/** カードの右端にある再生・お気に入りの丸の幅 */
+const BUTTON_WIDTH = 40;
 
 const mockWindow = { width: 375, height: 812, scale: 3, fontScale: 1 };
 jest.mock("react-native/Libraries/Utilities/useWindowDimensions", () => ({
@@ -69,14 +73,28 @@ describe.each([
   ["メニュー集", () => render(<PresetsTab />), ["初心者向けコード練習 - G, C, D chord"]],
   ["お気に入り", () => render(<FavoritesTab />), ["最近の動画", "お気に入りの動画"]],
 ] as const)("%sの動画カードの寸法", (_tab, renderTab, titles) => {
-  it.each(titles)("幅320では「%s」のタイトル欄を広げるため、サムネ・余白・文字を小さくする", (title) => {
-    mockWindow.width = 320;
+  it.each([344, 359, 360, 375, 390, 393])("幅%iではタイトル欄を広げるため、サムネ・余白・文字を小さくする", (width) => {
+    mockWindow.width = width;
     renderTab();
 
-    expect(cardMetrics(title)).toEqual(NARROW);
+    for (const title of titles) {
+      expect(cardMetrics(title)).toEqual(NARROW);
+    }
   });
 
-  it.each([360, 375, 390])("幅%iでは通常の寸法", (width) => {
+  it.each([320, 343, 344, 359, 360, 375, 390, 393, 394, 402, 430])("幅%iで、タイトル欄は1行に全角9文字以上入る", (width) => {
+    mockWindow.width = width;
+    renderTab();
+
+    for (const title of titles) {
+      const { padding, gap, thumb, fontSize } = cardMetrics(title);
+      const titleWidth =
+        width - 2 * SCREEN_HORIZONTAL_PADDING - 2 * Number(padding) - 2 * Number(gap) - Number(thumb) - BUTTON_WIDTH;
+      expect(titleWidth / Number(fontSize)).toBeGreaterThanOrEqual(9);
+    }
+  });
+
+  it.each([394, 402, 430])("幅%iでは通常の寸法", (width) => {
     mockWindow.width = width;
     renderTab();
 

@@ -151,6 +151,16 @@ describe("AddVideoSheet のクリップボードからの読み込み", () => {
       expect(onClose).not.toHaveBeenCalled();
     });
 
+    it("再生位置付きの共有URLなら、その位置から読み込む", async () => {
+      mockClipboardText = "https://youtu.be/dQw4w9WgXcQ?si=abc&t=83";
+      render(<AddVideoSheet visible onClose={onClose} />);
+
+      fireEvent.press(screen.getByRole("button", { name: PASTE_BUTTON_LABEL }));
+
+      await waitFor(() => expect(usePracticeStore.getState().videoStartSeconds).toBe(83));
+      expect(usePracticeStore.getState().loadedVideoId).toBe("dQw4w9WgXcQ");
+    });
+
     it("貼り付けた文字列を入力欄に入れ、手入力と同じく前後の空白を除いて判定する", async () => {
       mockClipboardText = "  https://www.youtube.com/watch?v=dQw4w9WgXcQ\n";
       render(<AddVideoSheet visible onClose={onClose} />);

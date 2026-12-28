@@ -103,6 +103,14 @@ describe("TunerScreen の見出し", () => {
 });
 
 describe("TunerScreen の文字サイズ拡大", () => {
+  it.each(["チューナー", "マイク入力中"])("ヘッダーの「%s」は1行に収め、拡大に上限を付ける", (label) => {
+    mockDetector = detector(null);
+    render(<TunerScreen />);
+
+    const { numberOfLines, maxFontSizeMultiplier } = screen.getByText(label).props;
+    expect({ numberOfLines, maxFontSizeMultiplier }).toEqual({ numberOfLines: 1, maxFontSizeMultiplier: 1.3 });
+  });
+
   it("検出した音名は文字サイズの拡大に上限を付ける", () => {
     mockDetector = detector(110);
     render(<TunerScreen />);

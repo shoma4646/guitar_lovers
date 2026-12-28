@@ -1,3 +1,4 @@
+import { truncatePhraseName } from "@/shared/lib/truncatePhraseName";
 import type { PhraseAttempt, PracticePhrase } from "@/shared/types/models";
 import {
   buildTodayMenu,
@@ -8,8 +9,6 @@ import {
   resolveTodayProgress,
 } from "@/features/practice/lib/progression";
 import { isSameLocalDay } from "./reminderTime";
-
-const MAX_NAME_LENGTH = 20;
 
 /** リマインド通知のタイトル */
 export const REMINDER_TITLE = "今日の練習";
@@ -34,13 +33,6 @@ export function pickReminderPhrase(
   return active.reduce((a, b) =>
     Date.parse(b.createdAt) > Date.parse(a.createdAt) ? b : a,
   );
-}
-
-function truncateName(name: string): string {
-  const chars = [...name];
-  return chars.length > MAX_NAME_LENGTH
-    ? `${chars.slice(0, MAX_NAME_LENGTH).join("")}…`
-    : name;
 }
 
 function isDayBefore(date: Date, base: Date): boolean {
@@ -71,7 +63,7 @@ export function buildReminderMessage({
   phraseAttempts: PhraseAttempt[];
   fireAt: Date;
 }): { title: string; body: string } {
-  const name = truncateName(phrase.name);
+  const name = truncatePhraseName(phrase.name);
   const latest = getLatestAttempt(phraseAttempts);
   const currentBpm = resolveCurrentBpm(phrase.currentBpm, phraseAttempts);
   const { targetBeforeToday } = resolveTodayProgress(phrase, phraseAttempts, fireAt);

@@ -116,7 +116,9 @@ function MicStatusChip({
       style={[styles.micChip, { opacity: onPress ? 1 : 0.7 }]}
     >
       <View style={[styles.micChipDot, { backgroundColor: MIC_CHIP_DOT_COLOR[tone] }]} />
-      <Text style={styles.micChipLabel}>{label}</Text>
+      <Text style={styles.micChipLabel} numberOfLines={1} maxFontSizeMultiplier={1.3}>
+        {label}
+      </Text>
     </Pressable>
   );
 }
@@ -284,12 +286,20 @@ export function TunerScreen() {
     <ErrorBoundary>
       <ScreenFrame>
         <View style={styles.headerRow}>
-          <Text accessibilityRole="header" style={styles.headerTitle}>チューナー</Text>
+          <Text
+            accessibilityRole="header"
+            style={styles.headerTitle}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.6}
+            maxFontSizeMultiplier={1.3}
+          >
+            チューナー
+          </Text>
           <MicStatusChip {...micChipConfig} />
           <IconButton
             name="settings"
             accessibilityLabel="設定を開く"
-            color={colors.primary}
             onPress={() => router.push("/settings")}
           />
         </View>
@@ -444,7 +454,7 @@ const styles = StyleSheet.create({
   headerTitle: {
     flex: 1,
     fontSize: 22,
-    fontWeight: "700",
+    fontWeight: "800",
     color: colors.onSurface,
   },
   micChip: {

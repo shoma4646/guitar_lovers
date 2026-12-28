@@ -1,5 +1,5 @@
 import * as fc from "fast-check";
-import { DEFAULT_TARGET_REPS, extractVideoId, practiceTimerSeconds, usePracticeStore } from "../practice";
+import { DEFAULT_TARGET_REPS, extractStartSeconds, extractVideoId, practiceTimerSeconds, usePracticeStore } from "../practice";
 import type { PracticePhrase } from "@/shared/types/models";
 import { todayGoalBpm } from "@/features/practice/testing/todayGoalBpm";
 
@@ -82,6 +82,45 @@ describe("extractVideoId", () => {
     ["動画IDの位置にない11文字", "https://www.youtube.com/channel/dQw4w9WgXcQ"],
   ])("%sはnullを返す", (_label, input) => {
     expect(extractVideoId(input)).toBeNull();
+  });
+});
+
+describe("extractStartSeconds", () => {
+  it.each([
+    ["https://youtu.be/dQw4w9WgXcQ?t=83", 83],
+    ["https://youtu.be/dQw4w9WgXcQ?si=abc&t=83", 83],
+    ["https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=83s", 83],
+    ["https://www.youtube.com/watch?t=1m23s&v=dQw4w9WgXcQ", 83],
+    ["https://youtu.be/dQw4w9WgXcQ?t=1h2m3s", 3723],
+    ["https://youtu.be/dQw4w9WgXcQ?t=2m", 120],
+    ["https://www.youtube.com/embed/dQw4w9WgXcQ?start=83", 83],
+    ["https://youtu.be/dQw4w9WgXcQ#t=83", 83],
+    ["https://youtu.be/dQw4w9WgXcQ?t=0", 0],
+  ])("%s は %i 秒", (url, seconds) => {
+    expect(extractStartSeconds(url)).toBe(seconds);
+  });
+
+  it.each([
+    ["指定なし", "https://youtu.be/dQw4w9WgXcQ?si=abc"],
+    ["数字でない", "https://youtu.be/dQw4w9WgXcQ?t=abc"],
+    ["負の値", "https://youtu.be/dQw4w9WgXcQ?t=-5"],
+    ["空", "https://youtu.be/dQw4w9WgXcQ?t="],
+    ["小数", "https://youtu.be/dQw4w9WgXcQ?t=1.5"],
+    ["桁が大きすぎる", `https://youtu.be/dQw4w9WgXcQ?t=${"9".repeat(30)}`],
+    ["動画IDだけ", "dQw4w9WgXcQ"],
+    ["YouTube以外", "https://example.com/watch?t=83"],
+  ])("%sならnull", (_label, url) => {
+    expect(extractStartSeconds(url)).toBeNull();
+  });
+});
+
+describe("loadVideo の再生開始位置", () => {
+  it("startSecondsを渡すとそこから始め、無ければ0から始める", () => {
+    usePracticeStore.getState().loadVideo("dQw4w9WgXcQ", "", { startSeconds: 83 });
+    expect(usePracticeStore.getState().videoStartSeconds).toBe(83);
+
+    usePracticeStore.getState().loadVideo("dQw4w9WgXcQ");
+    expect(usePracticeStore.getState().videoStartSeconds).toBe(0);
   });
 });
 

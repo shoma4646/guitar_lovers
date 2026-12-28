@@ -78,6 +78,25 @@ beforeEach(() => {
   });
 });
 
+describe("PracticeTab の知らせの位置", () => {
+  /** 描画した順に並べたtestID */
+  function testIdsInOrder(): string[] {
+    return [...JSON.stringify(screen.toJSON()).matchAll(/"testID":"([^"]+)"/g)].map(([, id]) => id);
+  }
+
+  it("消えたときに動画と操作ボタンが動かないよう、スクロール領域の後ろ・練習中バーの前に置く", () => {
+    act(() => usePracticeStore.setState({ restoredNoticePending: true }));
+    render(<PracticeTab onOpenAddVideo={jest.fn()} />);
+
+    expect(within(screen.getByTestId("practice-overflow-scroll")).queryByTestId("practice-notice")).toBeNull();
+    expect(
+      testIdsInOrder().filter((id) =>
+        ["practice-overflow-scroll", "practice-notice", "practice-session-bar"].includes(id),
+      ),
+    ).toEqual(["practice-overflow-scroll", "practice-notice", "practice-session-bar"]);
+  });
+});
+
 describe("PracticeTab の練習中バーの位置", () => {
   it("1画面に収まらないときは上側だけをスクロールさせ、練習中バーはスクロール領域の外に置く", () => {
     mockFitsOneScreen = false;
