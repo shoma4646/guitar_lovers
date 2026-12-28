@@ -15,7 +15,7 @@ import { Icon } from "@/shared/components/atoms/Icon";
 import { TextField } from "@/shared/components/atoms/TextField";
 import { colors, radius } from "@/shared/theme";
 import { useAnnounceOnChange } from "@/shared/hooks/useAnnounceOnChange";
-import { usePracticeStore, extractVideoId } from "@/stores/practice";
+import { usePracticeStore, extractStartSeconds, extractVideoId } from "@/stores/practice";
 import { useRecentVideos } from "@/features/practice/api/useRecentVideos";
 import { useConfirmPhraseSwitch } from "@/features/practice/hooks/useConfirmPhraseSwitch";
 import { describePlayerError, describePlayerErrorTitle } from "@/features/practice/lib/playerError";
@@ -71,9 +71,9 @@ export function AddVideoSheet({ visible, onClose, onDismissed }: Props) {
   const shownError = error !== null ? describeSheetError(error) : null;
   useAnnounceOnChange(visible && shownError !== null ? `${shownError.title}。${shownError.message}` : null);
 
-  const openVideo = (videoId: string, title: string) => {
+  const openVideo = (videoId: string, title: string, startSeconds?: number) => {
     confirmSwitch(() => {
-      loadVideo(videoId, title);
+      loadVideo(videoId, title, { startSeconds });
       onClose();
     });
   };
@@ -88,7 +88,7 @@ export function AddVideoSheet({ visible, onClose, onDismissed }: Props) {
     }
     // openVideoはconfirmSwitch経由のAlertを挟むことがあり、Alert表示中はネイティブモーダルが
     // 入力を遮るため、ここで別途「送信中」の無効化状態を持つ必要はない
-    openVideo(videoId, `YouTube動画 (${videoId})`);
+    openVideo(videoId, `YouTube動画 (${videoId})`, extractStartSeconds(trimmed) ?? undefined);
   };
 
   const handlePastedText = (text: string) => {

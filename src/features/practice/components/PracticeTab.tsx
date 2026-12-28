@@ -300,6 +300,18 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
     });
   }, [addBookmark, bookmarks, removedBookmark]);
 
+  const [shownNotice, setShownNotice] = useState<string | null>(null);
+  useEffect(() => {
+    if (shownNotice === null) return;
+    const timer = setTimeout(() => setShownNotice(null), NOTICE_VISIBLE_MS);
+    return () => clearTimeout(timer);
+  }, [shownNotice]);
+
+  const showNotice = useCallback((notice: string) => {
+    setShownNotice(notice);
+    AccessibilityInfo.announceForAccessibility(notice);
+  }, []);
+
   const handleSavePhrase = useCallback(
     async (input: SavePhraseInput) => {
       if (!loadedVideoId) {
@@ -320,10 +332,10 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
       });
       await savePhraseAsync(phrase);
       setShowSavePhrase(false);
-      const announceSaved = () =>
-        Alert.alert("保存しました", `「${input.name}」を今日の練習メニューに追加しました`, [
-          { text: "OK", onPress: () => void promptReminderPermission() },
-        ]);
+      const announceSaved = () => {
+        showNotice(`保存しました。「${input.name}」を今日の練習メニューに追加しました`);
+        void promptReminderPermission();
+      };
       confirmSwitch(
         () => {
           startPracticeOnLoadedVideo(phrase, resolveTodayProgress(phrase, [], new Date()).targetBeforeToday);
@@ -342,6 +354,7 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
       promptReminderPermission,
       confirmSwitch,
       startPracticeOnLoadedVideo,
+      showNotice,
     ],
   );
 
@@ -372,18 +385,6 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
   const metronomeEnabledBeforeFinishRef = useRef(false);
   const videoPlayingBeforeFinishRef = useRef(false);
   const clearVideo = usePracticeStore((s) => s.clearVideo);
-  const [shownNotice, setShownNotice] = useState<string | null>(null);
-  useEffect(() => {
-    if (shownNotice === null) return;
-    const timer = setTimeout(() => setShownNotice(null), NOTICE_VISIBLE_MS);
-    return () => clearTimeout(timer);
-  }, [shownNotice]);
-
-  const showNotice = useCallback((notice: string) => {
-    setShownNotice(notice);
-    AccessibilityInfo.announceForAccessibility(notice);
-  }, []);
-
   const [shownResult, setShownResult] = useState<ShownRecordedResult | null>(null);
   const clearShownResult = useCallback(() => setShownResult(null), []);
   const activePhraseId = activePractice?.phrase.id ?? null;
@@ -652,6 +653,14 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
     />
   );
 
+  // 上に置くと消えた瞬間に動画と操作ボタンが動いて押し間違え、重ねると「元に戻す」を誤って押すため、下端に場所を取って置く
+  const noticeArea = (recordedToast || noticeBanner) && (
+    <View testID="practice-notice-area" style={styles.noticeArea}>
+      {recordedToast}
+      {noticeBanner}
+    </View>
+  );
+
   const menuSheet = (
     <PracticeMenuSheet
       visible={showMenu}
@@ -706,7 +715,6 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
           showsVerticalScrollIndicator={false}
         >
           <View style={{ gap: 12 }}>
-            {recordedToast || noticeBanner}
             <TodayPickCard
               onStartPhrase={handleStartPhrase}
               onTryPreset={handleTryPreset}
@@ -720,6 +728,7 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
             />
           </View>
         </ScrollView>
+        {noticeArea}
 
         <AllPhrasesSheet
           visible={showAllPhrases}
@@ -743,8 +752,6 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
 
   return (
     <View style={{ flex: 1, justifyContent: "space-between" }} onTouchStart={markActivity}>
-      {/* 重ねると下の操作を押したつもりで記録を消してしまうため、スクロールの外に場所を取って置く */}
-      {(recordedToast || noticeBanner) && <View style={styles.noticeArea}>{recordedToast || noticeBanner}</View>}
       <ScrollWhenOverflow enabled={!fitsOneScreen || isResultUndoable || shownNotice !== null}>
         <View style={{ gap: 10 }}>
           <View testID="practice-video-header" style={styles.header}>
@@ -834,6 +841,7 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
           )}
         </View>
       </ScrollWhenOverflow>
+      {noticeArea}
 
       {activePractice && (
         <PracticeSessionBar
@@ -922,7 +930,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primaryContainer,
   },
   noticeArea: {
-    paddingBottom: 8,
+    paddingVertical: 8,
+    gap: 8,
   },
   noticeText: {
     fontSize: 14,

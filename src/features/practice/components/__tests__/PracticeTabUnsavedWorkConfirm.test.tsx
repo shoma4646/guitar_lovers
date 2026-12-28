@@ -173,6 +173,23 @@ describe("PracticeTab: 保存していない区間・ブックマークがある
     expect(usePracticeStore.getState().loadedVideoId).toBeNull();
   });
 
+  it("回数を数えずに2分練習して戻ると確認が出て、「記録する」で記録の入力を始める", () => {
+    act(() => {
+      const store = usePracticeStore.getState();
+      store.startPhrasePractice(PHRASE, todayGoalBpm(85));
+      const active = usePracticeStore.getState().activePhrasePractice;
+      if (active) store.setActivePhrasePractice({ ...active, startedAt: Date.now() - 120_000 });
+    });
+    render(<PracticeTab onOpenAddVideo={jest.fn()} />);
+
+    fireEvent.press(screen.getByRole("button", { name: "今日の練習へ戻る" }));
+
+    expect(usePracticeStore.getState().loadedVideoId).toBe(PHRASE.videoId);
+    pressAlertButton("練習中のフレーズを記録していません", "記録する");
+    expect(usePracticeStore.getState().pendingAttemptId).not.toBeNull();
+    expect(usePracticeStore.getState().activePhrasePractice?.phrase.id).toBe(PHRASE.id);
+  });
+
   it("フレーズとして保存した直後は、保存の流れで切り替えの確認を出さない", async () => {
     act(() => {
       const store = usePracticeStore.getState();
@@ -188,7 +205,7 @@ describe("PracticeTab: 保存していない区間・ブックマークがある
       await onSave({ name: "サビ", currentBpm: 90, targetBpm: 130 });
     });
 
-    expect(alertSpy.mock.calls.map(([title]) => title)).toEqual(["保存しました"]);
+    expect(alertSpy).not.toHaveBeenCalled();
     expect(usePracticeStore.getState().activePhrasePractice?.phrase.name).toBe("サビ");
   });
 });
