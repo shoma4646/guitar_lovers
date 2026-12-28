@@ -70,7 +70,7 @@ function GraduatedPhraseRow({
       <View
         style={styles.summary}
         accessible
-        accessibilityLabel={`${phrase.name}、${formatMonthDay(graduatedAt)}に卒業、${startBpm}から${currentBpm}、目標${targetBpm}BPM`}
+        accessibilityLabel={`${phrase.name}、${formatMonthDay(graduatedAt)}に卒業、開始${startBpm}、現在${currentBpm}、目標${targetBpm}BPM`}
       >
         <View style={styles.topRow}>
           <View testID="graduated-badge" style={styles.badge}>
@@ -82,10 +82,13 @@ function GraduatedPhraseRow({
           <Text style={styles.name} numberOfLines={1} maxFontSizeMultiplier={1.3}>
             {phrase.name}
           </Text>
+          <Text style={styles.start} maxFontSizeMultiplier={1.3}>
+            開始 {startBpm}
+          </Text>
         </View>
-        <View style={styles.bottomRow}>
-          <Text style={styles.range} maxFontSizeMultiplier={1.3}>
-            {startBpm} → {currentBpm}（目標{targetBpm}）
+        <View testID="graduated-phrase-numbers" style={styles.bottomRow}>
+          <Text style={styles.range} numberOfLines={1} maxFontSizeMultiplier={1.3}>
+            現在 {currentBpm} / 目標 {targetBpm}
           </Text>
           <Text style={styles.date} maxFontSizeMultiplier={1.3}>
             {formatMonthDay(graduatedAt)} 卒業
@@ -113,6 +116,7 @@ const styles = StyleSheet.create({
   },
   row: {
     minHeight: 56,
+    paddingVertical: 4,
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
@@ -154,7 +158,15 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    gap: 8,
+    flexWrap: "wrap",
+    columnGap: 8,
+    rowGap: 2,
+  },
+  start: {
+    flexShrink: 0,
+    fontSize: 11,
+    color: colors.onSurfaceVariant,
+    fontVariant: ["tabular-nums"],
   },
   range: {
     flexShrink: 1,

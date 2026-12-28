@@ -89,7 +89,7 @@ async function settle(getter: jest.Mock, outcome: { data: unknown } | { error: E
 
 function expectNoEmptyState() {
   expect(screen.queryByText("フレーズを追加する")).toBeNull();
-  expect(screen.queryByText(/練習タブでフレーズを保存すると/)).toBeNull();
+  expect(screen.queryByText(/フレーズを保存すると/)).toBeNull();
   expect(screen.queryByText("0")).toBeNull();
   expect(screen.queryByText("練習記録がありません")).toBeNull();
 }

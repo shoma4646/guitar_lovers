@@ -129,8 +129,12 @@ export function PhraseResultSheet({
           <Text style={{ fontSize: 20, fontWeight: "800", color: colors.onSurface, fontVariant: ["tabular-nums"] }}>
             {bpm} BPM × {completedReps}回
           </Text>
-          <View style={{ flexDirection: "row", gap: 12 }}>
+          <View
+            testID="phrase-result-summary-details"
+            style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 12, rowGap: 2 }}
+          >
             <Text
+              numberOfLines={1}
               style={{ fontSize: 13, color: colors.onSurfaceVariant }}
               accessibilityLabel={`練習時間 ${formatSpokenDuration(phraseElapsedSeconds)}`}
             >
@@ -138,6 +142,7 @@ export function PhraseResultSheet({
             </Text>
             {progress && (
               <Text
+                numberOfLines={1}
                 style={{
                   fontSize: 13,
                   fontWeight: "700",
@@ -148,7 +153,7 @@ export function PhraseResultSheet({
               </Text>
             )}
             {progress && (
-              <Text style={{ fontSize: 13, color: colors.onSurfaceVariant }}>
+              <Text numberOfLines={1} style={{ fontSize: 13, color: colors.onSurfaceVariant }}>
                 卒業まであと{bpmToGraduate}
               </Text>
             )}
@@ -226,6 +231,10 @@ export function PhraseResultSheet({
               >
                 <Icon name={opt.icon} size={18} color={active ? colors.onPrimary : colors.onSurfaceVariant} />
                 <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.8}
+                  maxFontSizeMultiplier={1.3}
                   style={{
                     fontSize: 12,
                     fontWeight: "700",

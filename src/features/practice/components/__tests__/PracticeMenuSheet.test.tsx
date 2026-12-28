@@ -1,5 +1,6 @@
-import { fireEvent, render, screen } from "@testing-library/react-native";
+import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import { StyleSheet } from "react-native";
+import { colors, textStyles } from "@/shared/theme";
 import { usePracticeStore } from "@/stores/practice";
 import type { Bookmark } from "@/shared/types/models";
 import { countNestedVerticalScrolls, isInsideVerticalScroll } from "@/shared/testing/sheetScroll";
@@ -60,9 +61,40 @@ describe("PracticeMenuSheet の記録ボタン", () => {
     expect(screen.getByRole("button", { name: "記録" })).toBeDisabled();
   });
 
-  it("保存中でなければ押せる", () => {
+  it("計測した時間が0秒の間は押せず、1秒以上あれば押せる", () => {
     renderSheet(false);
+    expect(screen.getByRole("button", { name: "記録" })).toBeDisabled();
+
+    act(() => usePracticeStore.setState({ elapsedMs: 1000 }));
     expect(screen.getByRole("button", { name: "記録" })).toBeEnabled();
+  });
+
+  it("保存中は、計測した時間があっても押せない", () => {
+    usePracticeStore.setState({ elapsedMs: 1000 });
+    renderSheet(true);
+    expect(screen.getByRole("button", { name: "記録" })).toBeDisabled();
+  });
+});
+
+describe("PracticeMenuSheet の開始ボタンの形", () => {
+  const circle = { width: 44, height: 44, borderRadius: 22 };
+
+  it.each([
+    [false, "タイマーを計測開始", colors.surfaceContainer],
+    [true, "タイマーを一時停止", colors.primary],
+  ])("タイマーの計測中が%sのとき、44ptの丸で色が状態を表す", (isTimerRunning, name, backgroundColor) => {
+    renderSheet(false, { isTimerRunning });
+    expect(screen.getByRole("button", { name })).toHaveStyle({ ...circle, backgroundColor });
+  });
+
+  it.each([
+    [false, colors.surfaceContainer],
+    [true, colors.primary],
+  ])("メトロノームも同じ形と色にする（動作中が%s）", (metronomeEnabled, backgroundColor) => {
+    renderSheet(false, { metronomeEnabled });
+    const toggle = screen.getByRole("switch", { name: "メトロノームの開始・停止" });
+    expect(toggle).toHaveStyle({ ...circle, backgroundColor });
+    expect(toggle.props.accessibilityState.checked).toBe(metronomeEnabled);
   });
 });
 
@@ -164,6 +196,10 @@ describe("PracticeMenuSheet の見出し", () => {
     expect(screen.getByRole("header", { name: "今日のメニュー" })).toBeTruthy();
     expect(screen.getByRole("header", { name: /^ブックマーク/ })).toBeTruthy();
     expect(screen.getAllByRole("header")).toHaveLength(5);
+    const { fontSize, fontWeight, letterSpacing } = textStyles.labelSm;
+    for (const label of screen.getAllByRole("header").filter((h) => h.props.children !== "メニューと道具")) {
+      expect(label).toHaveStyle({ fontSize, fontWeight, letterSpacing });
+    }
   });
 });
 

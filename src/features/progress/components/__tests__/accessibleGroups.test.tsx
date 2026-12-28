@@ -34,7 +34,7 @@ describe("表示のみのまとまりを1つのアクセシビリティ要素と
       progressRatio: 0.5,
     } as PhraseProgressSummary;
     render(<PhraseProgressList items={[summary]} />);
-    const row = screen.getByLabelText("速弾き、開始60から目標90のうち現在75");
+    const row = screen.getByLabelText("速弾き、開始60、現在75、目標90BPM");
     expect(row.props.accessible).toBe(true);
   });
 

@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react-native";
-import { AppState, Linking, StyleSheet, type AppStateStatus } from "react-native";
+import { AccessibilityInfo, AppState, Linking, StyleSheet, type AppStateStatus } from "react-native";
 import { semantic } from "@/shared/theme/semantic";
 import { NUMERIC_MAX_FONT_SIZE_MULTIPLIER } from "@/shared/constants/layout";
 import { MIN_TOUCH_TARGET, minTouchTargetSize } from "@/shared/testing/touchTarget";
@@ -118,6 +118,58 @@ describe("TunerScreen の文字サイズ拡大", () => {
   });
 });
 
+describe("TunerScreen の、操作していないのに止まったときの読み上げ", () => {
+  let announceSpy: jest.SpyInstance;
+
+  beforeEach(() => {
+    announceSpy = jest.spyOn(AccessibilityInfo, "announceForAccessibility").mockImplementation(() => {});
+    announceSpy.mockClear();
+  });
+
+  afterEach(() => {
+    announceSpy.mockRestore();
+  });
+
+  const silenced = { status: "idle", pausedByUser: true, pausedForSilence: true } as const;
+
+  it.each([
+    ["無音での自動停止", silenced, "しばらく音が無いので一時停止しました"],
+    ["開始の失敗", { status: "error" }, "マイクを開始できませんでした"],
+    ["未許可", { status: "needsPermission" }, "マイクの許可が必要です"],
+    ["拒否", { status: "denied" }, "マイクの利用が許可されていません"],
+    ["設定からしか許可できない拒否", { status: "blocked" }, "マイクの利用が許可されていません"],
+  ] as const)("%sは、バッジの文言を1回だけ読み上げ、二重に読まれる指定は付けない", (_name, state, text) => {
+    mockDetector = detector(null);
+    const { rerender } = render(<TunerScreen />);
+    expect(announceSpy).not.toHaveBeenCalled();
+
+    mockDetector = { ...detector(null), ...state };
+    rerender(<TunerScreen />);
+    rerender(<TunerScreen />);
+
+    expect(announceSpy.mock.calls).toEqual([[text]]);
+    expect(screen.getByText(text).props.accessibilityLiveRegion).toBeUndefined();
+  });
+
+  it("自分で一時停止したとき、判定中、待機中に戻ったときは読み上げない", () => {
+    mockDetector = { ...detector(null), ...silenced };
+    const { rerender } = render(<TunerScreen />);
+    announceSpy.mockClear();
+
+    for (const next of [
+      detector(null),
+      detector(113),
+      detector(null),
+      { ...detector(null), status: "idle" as const, pausedByUser: true },
+    ]) {
+      mockDetector = next;
+      rerender(<TunerScreen />);
+    }
+
+    expect(announceSpy).not.toHaveBeenCalled();
+  });
+});
+
 describe("TunerScreen の一時停止・エラーからの再開", () => {
   it("一時停止中は「再開する」ボタンを出し、押すと resume を呼ぶ", () => {
     mockDetector = { ...detector(null), status: "idle", pausedByUser: true };
@@ -129,12 +181,11 @@ describe("TunerScreen の一時停止・エラーからの再開", () => {
     expect(screen.queryByRole("button", { name: "もう一度試す" })).toBeNull();
   });
 
-  it("無音で自動停止したときは、その理由をバッジに出して読み上げ、「再開する」で resume を呼ぶ", () => {
+  it("無音で自動停止したときは、その理由をバッジに出し、「再開する」で resume を呼ぶ", () => {
     mockDetector = { ...detector(null), status: "idle", pausedByUser: true, pausedForSilence: true };
     render(<TunerScreen />);
 
-    const badge = screen.getByText("しばらく音が無いので一時停止しました");
-    expect(badge.props.accessibilityLiveRegion).toBe("polite");
+    expect(screen.getByText("しばらく音が無いので一時停止しました")).toBeTruthy();
     expect(screen.getByRole("button", { name: "一時停止中" })).toBeTruthy();
 
     fireEvent.press(screen.getByRole("button", { name: "再開する" }));

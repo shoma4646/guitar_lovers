@@ -13,13 +13,18 @@ import { ReadErrorCard } from "@/shared/components/molecules/ReadErrorCard";
 import { UndoToast } from "@/shared/components/molecules/UndoToast";
 import { readStatus, refetchAll } from "@/shared/lib/readFailure";
 import { Button } from "@/shared/components/atoms/Button";
+import { RoundToggleButton } from "@/shared/components/atoms/RoundToggleButton";
+import { SectionLabel } from "@/shared/components/atoms/SectionLabel";
 import { IconButton } from "@/shared/components/atoms/IconButton";
 import { Icon } from "@/shared/components/atoms/Icon";
 import { Divider } from "@/shared/components/atoms/Divider";
 import { colors, radius } from "@/shared/theme";
 import { usePracticePhrases } from "@/features/practice/api/usePracticePhrases";
 import { usePhraseAttempts } from "@/features/practice/api/usePhraseAttempts";
+import { countsInTodayMenu } from "@/features/practice/lib/afterResult";
+import type { TodayMenuEntry } from "@/features/practice/lib/progression";
 import { useTodayMenu } from "@/features/practice/hooks/useTodayMenu";
+import { usePracticeTimerSeconds } from "@/features/practice/hooks/usePracticeTimerSeconds";
 import { usePhraseLongPressActions } from "@/features/practice/hooks/usePhraseLongPressActions";
 import { formatDuration, formatSpokenDuration, shouldShowHours } from "@/features/practice/lib/formatters";
 import { MetronomeControls } from "./MetronomeControls";
@@ -102,6 +107,25 @@ export function PracticeMenuSheet({
   const menuItems = useTodayMenu({ enabled: visible });
   const hasLeadingIcon = menuItems.some((entry) => needsLeadingIcon(entry, entry.phrase.id === activePhraseId));
 
+  const todayItems = menuItems.filter(countsInTodayMenu);
+  const graduatedItems = menuItems.filter((entry) => !countsInTodayMenu(entry));
+  const renderRow = (entry: TodayMenuEntry, index: number) => (
+    <PhraseMenuRow
+      key={entry.phrase.id}
+      entry={entry}
+      currentBpm={entry.resolvedCurrentBpm}
+      isFirst={index === 0}
+      active={entry.phrase.id === activePhraseId}
+      reserveLeadingSlot={hasLeadingIcon}
+      onPress={() => {
+        onSelectPhrase(entry.phrase, entry.today.targetBeforeToday);
+        onClose();
+      }}
+      onLongPress={() => handleLongPress(entry.phrase)}
+      onOrganize={(action) => handleLongPress(entry.phrase, action)}
+    />
+  );
+
   return (
     <BottomSheet
       visible={visible}
@@ -117,9 +141,7 @@ export function PracticeMenuSheet({
       >
         <View style={{ paddingBottom: 8, gap: 12 }}>
           <View style={{ gap: 4 }}>
-            <Text accessibilityRole="header" style={{ fontSize: 12, fontWeight: "700", color: colors.onSurfaceVariant }}>
-              メトロノーム
-            </Text>
+            <SectionLabel>メトロノーム</SectionLabel>
             <MetronomeControls
               bpm={metronomeBpm}
               enabled={metronomeEnabled}
@@ -133,33 +155,27 @@ export function PracticeMenuSheet({
 
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
             <View>
-              <Text accessibilityRole="header" style={{ fontSize: 12, fontWeight: "700", color: colors.onSurfaceVariant }}>
-                練習タイマー
-              </Text>
+              <SectionLabel>練習タイマー</SectionLabel>
               <PracticeTimerText
                 style={{ fontSize: 28, fontWeight: "800", color: colors.onSurface, fontVariant: ["tabular-nums"] }}
               />
             </View>
             <View style={{ flexDirection: "row", gap: 8 }}>
-              <IconButton
+              <RoundToggleButton
                 name={isTimerRunning ? "pause" : "play_arrow"}
+                active={isTimerRunning}
+                accessibilityRole="button"
                 accessibilityLabel={isTimerRunning ? "タイマーを一時停止" : "タイマーを計測開始"}
                 onPress={onToggleTimer}
-                color={colors.primary}
               />
-              <Button label="記録" onPress={onSaveSession} variant="tonal" size="sm" disabled={isSavingSession} />
+              <TimerSaveButton onPress={onSaveSession} isSaving={isSavingSession} />
             </View>
           </View>
 
           <Divider />
 
           <View>
-            <Text
-              accessibilityRole="header"
-              style={{ fontSize: 12, fontWeight: "700", color: colors.onSurfaceVariant, marginBottom: 4 }}
-            >
-              今日のメニュー
-            </Text>
+            <SectionLabel style={{ marginBottom: 4 }}>今日のメニュー</SectionLabel>
             {status === "error" ? (
               <ReadErrorCard
                 title="フレーズを読み込めませんでした"
@@ -179,22 +195,15 @@ export function PracticeMenuSheet({
                 保存したフレーズはまだありません
               </Text>
             ) : (
-              menuItems.map((entry, index) => (
-                <PhraseMenuRow
-                  key={entry.phrase.id}
-                  entry={entry}
-                  currentBpm={entry.resolvedCurrentBpm}
-                  isFirst={index === 0}
-                  active={entry.phrase.id === activePhraseId}
-                  reserveLeadingSlot={hasLeadingIcon}
-                  onPress={() => {
-                    onSelectPhrase(entry.phrase, entry.today.targetBeforeToday);
-                    onClose();
-                  }}
-                  onLongPress={() => handleLongPress(entry.phrase)}
-                  onOrganize={(action) => handleLongPress(entry.phrase, action)}
-                />
-              ))
+              <>
+                {todayItems.map(renderRow)}
+                {graduatedItems.length > 0 && (
+                  <>
+                    <SectionLabel style={{ marginTop: 12, marginBottom: 4 }}>卒業済み</SectionLabel>
+                    {graduatedItems.map(renderRow)}
+                  </>
+                )}
+              </>
             )}
           </View>
 
@@ -204,9 +213,7 @@ export function PracticeMenuSheet({
 
               <View style={{ gap: 8 }}>
                 <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-                  <Text accessibilityRole="header" style={{ fontSize: 12, fontWeight: "700", color: colors.onSurfaceVariant }}>
-                    ブックマーク（{bookmarks.length}件）
-                  </Text>
+                  <SectionLabel>ブックマーク（{bookmarks.length}件）</SectionLabel>
                   <IconButton name="add" accessibilityLabel="ブックマークを追加" onPress={onAddBookmark} color={colors.primary} />
                 </View>
                 {bookmarks.length === 0 ? (
@@ -275,5 +282,14 @@ export function PracticeMenuSheet({
         </View>
       </ScrollView>
     </BottomSheet>
+  );
+}
+
+/** 計測した時間の記録ボタン。1秒ごとの描き直しをこの部品だけに留める */
+function TimerSaveButton({ onPress, isSaving }: { onPress: () => void; isSaving: boolean }) {
+  const { seconds } = usePracticeTimerSeconds();
+
+  return (
+    <Button label="記録" onPress={onPress} variant="tonal" size="sm" disabled={isSaving || seconds <= 0} />
   );
 }

@@ -1,7 +1,7 @@
 /**
  * フレーズ別BPM推移リスト（練習中）
  *
- * 1段目にフレーズ名、2段目に進捗バーと「開始BPM → 現在BPM / 目標BPM」を並べ、標準の文字サイズで1行56ptに収める。
+ * 1段目にフレーズ名と開始BPM、2段目に進捗バーと「現在 N / 目標 N」を並べ、標準の文字サイズで1行56ptに収める。
  * データ取得は呼び出し側（画面・シート）が `usePhraseProgressSummaries` で行い、本体は表示に専念する。
  */
 
@@ -12,7 +12,7 @@ import { ProgressBar } from "@/shared/components/atoms/ProgressBar";
 import type { PhraseProgressSummary } from "@/features/progress/lib/phraseProgress";
 
 /** 範囲欄に入りうる最も長い表示。全行の範囲欄をこの幅にそろえ、桁数でバーの長さが変わらないようにする */
-const WIDEST_RANGE = { startBpm: 999, currentBpm: 999, targetBpm: 999 };
+const WIDEST_RANGE = { currentBpm: 999, targetBpm: 999 };
 
 /** 範囲欄の文字サイズの拡大上限 */
 const RANGE_MAX_FONT_SIZE_MULTIPLIER = 1.3;
@@ -101,16 +101,20 @@ function PhraseProgressRow({
       style={styles.row}
       onLayout={onLayout}
       accessible
-      accessibilityLabel={`${phrase.name}、開始${startBpm}から目標${targetBpm}のうち現在${currentBpm}`}
+      accessibilityLabel={`${phrase.name}、開始${startBpm}、現在${currentBpm}、目標${targetBpm}BPM`}
     >
-      <Text style={styles.name} numberOfLines={1}>
-        {phrase.name}
-      </Text>
+      <View style={styles.nameRow}>
+        <Text style={styles.name} numberOfLines={1}>
+          {phrase.name}
+        </Text>
+        <Text style={styles.start} maxFontSizeMultiplier={RANGE_MAX_FONT_SIZE_MULTIPLIER}>
+          開始 {startBpm}
+        </Text>
+      </View>
       <View testID="phrase-progress-meter" style={styles.meterRow}>
         <ProgressBar ratio={progressRatio} delay={delay} style={styles.bar} />
         <RangeText
           testID="phrase-progress-range"
-          startBpm={startBpm}
           currentBpm={currentBpm}
           targetBpm={targetBpm}
           minWidth={rangeMinWidth}
@@ -120,17 +124,15 @@ function PhraseProgressRow({
   );
 }
 
-/** 「開始BPM → 現在BPM / 目標BPM」の表示。行と幅の基準（最長の表示）で同じ見た目にするため共通化する */
+/** 「現在 N / 目標 N」の表示。行と幅の基準（最長の表示）で同じ見た目にするため共通化する */
 function RangeText({
   testID,
-  startBpm,
   currentBpm,
   targetBpm,
   minWidth,
   onLayout,
 }: {
   testID: string;
-  startBpm: number;
   currentBpm: number;
   targetBpm: number;
   minWidth?: number;
@@ -143,8 +145,7 @@ function RangeText({
       maxFontSizeMultiplier={RANGE_MAX_FONT_SIZE_MULTIPLIER}
       onLayout={onLayout}
     >
-      {startBpm} →{" "}
-      <Text style={styles.current}>{currentBpm}</Text> / 目標{targetBpm}
+      現在 <Text style={styles.current}>{currentBpm}</Text> / 目標 {targetBpm}
     </Text>
   );
 }
@@ -167,7 +168,19 @@ const styles = StyleSheet.create({
   bar: {
     flex: 1,
   },
+  nameRow: {
+    flexDirection: "row",
+    alignItems: "baseline",
+    gap: 8,
+  },
+  start: {
+    flexShrink: 0,
+    fontSize: 11,
+    color: colors.onSurfaceVariant,
+    fontVariant: ["tabular-nums"],
+  },
   name: {
+    flex: 1,
     fontSize: 15,
     fontWeight: "700",
     color: colors.onSurface,

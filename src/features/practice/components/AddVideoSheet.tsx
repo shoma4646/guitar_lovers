@@ -12,6 +12,7 @@ import * as Clipboard from "expo-clipboard";
 import { BottomSheet } from "@/shared/components/molecules/BottomSheet";
 import { Button } from "@/shared/components/atoms/Button";
 import { Icon } from "@/shared/components/atoms/Icon";
+import { SectionLabel } from "@/shared/components/atoms/SectionLabel";
 import { TextField } from "@/shared/components/atoms/TextField";
 import { colors, radius } from "@/shared/theme";
 import { useAnnounceOnChange } from "@/shared/hooks/useAnnounceOnChange";
@@ -29,7 +30,7 @@ type Props = {
 
 type SheetError = { kind: "url" } | { kind: "emptyClipboard" } | { kind: "player"; code: number };
 
-/** シート内に表示する最近開いた動画の件数 */
+/** シート内に表示する最近見た動画の件数 */
 const RECENT_COUNT = 3;
 
 function describeSheetError(error: SheetError): { title: string; message: string } {
@@ -178,9 +179,7 @@ export function AddVideoSheet({ visible, onClose, onDismissed }: Props) {
 
         {recents.length > 0 && (
           <View style={{ gap: 8 }}>
-            <Text style={{ fontSize: 12, fontWeight: "700", color: colors.onSurfaceVariant }}>
-              最近開いた動画
-            </Text>
+            <SectionLabel>最近見た動画</SectionLabel>
             {recents.slice(0, RECENT_COUNT).map((video) => (
               <Pressable
                 key={video.videoId}

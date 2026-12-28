@@ -18,7 +18,7 @@ const summary = {
 describe("GraduatedPhraseList の文字拡大への備え", () => {
   it("行は最低56ptの高さを保ち、文字が大きいときは縮まずに伸びる", () => {
     render(<GraduatedPhraseList onRaiseTarget={jest.fn()} items={[summary]} />);
-    expect(screen.getByLabelText(`${LONG_NAME}、11/12に卒業、100から200、目標200BPM`)).toBeTruthy();
+    expect(screen.getByLabelText(`${LONG_NAME}、11/12に卒業、開始100、現在200、目標200BPM`)).toBeTruthy();
     const row = screen.getByTestId("graduated-phrase-row");
     const style = StyleSheet.flatten(row.props.style);
 
@@ -41,12 +41,20 @@ describe("GraduatedPhraseList の文字拡大への備え", () => {
     expect(badge.minHeight).toBe(18);
   });
 
-  it("範囲は縮んで折り返せ、卒業日を右端から押し出さない", () => {
+  it("範囲と卒業日は、並べて入らないときに項目ごと次の行へ送る", () => {
     render(<GraduatedPhraseList onRaiseTarget={jest.fn()} items={[summary]} />);
-    const range = StyleSheet.flatten(screen.getByText("100 → 200（目標200）").props.style);
+    const line = StyleSheet.flatten(screen.getByTestId("graduated-phrase-numbers").props.style);
 
-    expect(range.flexShrink).toBe(1);
+    expect(line.flexWrap).toBe("wrap");
+    expect(screen.getByText("現在 200 / 目標 200").props.numberOfLines).toBe(1);
     expect(screen.getByText("11/12 卒業")).toBeTruthy();
+  });
+
+  it("矢印は「前回 → 今日の目標」だけに使い、開始BPMは文字で書く", () => {
+    render(<GraduatedPhraseList onRaiseTarget={jest.fn()} items={[summary]} />);
+
+    expect(screen.queryByText(/→/)).toBeNull();
+    expect(screen.getByText("開始 100")).toBeTruthy();
   });
 });
 

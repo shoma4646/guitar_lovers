@@ -6,7 +6,7 @@
 
 import { View, Text } from "react-native";
 import { Chip } from "@/shared/components/atoms/Chip";
-import { colors } from "@/shared/theme";
+import { colors, fontSize } from "@/shared/theme";
 import { PLAYBACK_RATES, type PlaybackRate } from "@/stores/practice";
 
 type Props = {
@@ -17,7 +17,7 @@ type Props = {
 export function PlaybackRateChips({ value, onChange }: Props) {
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-      <Text style={{ fontSize: 12, fontWeight: "700", color: colors.onSurfaceVariant }}>速度</Text>
+      <Text style={{ fontSize: fontSize.bodyXs, fontWeight: "700", color: colors.onSurfaceVariant }}>速度</Text>
       <View style={{ flex: 1, flexDirection: "row", gap: 6 }}>
         {PLAYBACK_RATES.map((rate) => (
           <Chip

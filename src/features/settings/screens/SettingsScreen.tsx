@@ -13,6 +13,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import Constants from "expo-constants";
 import { IconButton } from "@/shared/components/atoms/IconButton";
+import { SectionLabel } from "@/shared/components/atoms/SectionLabel";
 import { colors, spacing } from "@/shared/theme";
 import { SCREEN_HORIZONTAL_PADDING } from "@/shared/constants/layout";
 import { Card } from "@/shared/components/molecules/Card";
@@ -36,19 +37,7 @@ const rowDividerStyle = { borderBottomWidth: 1, borderBottomColor: colors.divide
 function Section({ title, children }: SectionProps) {
   return (
     <View style={{ marginBottom: spacing["3xl"] }}>
-      <Text
-        accessibilityRole="header"
-        className="text-label-sm"
-        style={{
-          color: colors.onSurfaceVariant,
-          fontWeight: "600",
-          paddingHorizontal: spacing.xs,
-          marginBottom: spacing.md,
-        }}
-        numberOfLines={1}
-      >
-        {title}
-      </Text>
+      <SectionLabel style={{ paddingHorizontal: spacing.xs, marginBottom: spacing.md }}>{title}</SectionLabel>
       <Card padding={0}>{children}</Card>
     </View>
   );
