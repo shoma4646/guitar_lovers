@@ -14,7 +14,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { Icon } from "@/shared/components/atoms/Icon";
-import { colors } from "@/shared/theme";
+import { colors, textStyles } from "@/shared/theme";
 import { semantic } from "@/shared/theme/semantic";
 import { useReducedMotion } from "@/shared/hooks/useReducedMotion";
 import { EASING, ms } from "@/shared/lib/motion";
@@ -172,8 +172,7 @@ const styles = StyleSheet.create({
     borderColor: colors.onPrimaryFixed,
   },
   dayLabel: {
-    fontSize: 11,
-    fontWeight: "600",
+    ...textStyles.labelXs,
     color: colors.onSurfaceVariant,
   },
   dayLabelToday: {

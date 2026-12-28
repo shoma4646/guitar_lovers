@@ -1,6 +1,6 @@
 import { fireEvent, isHiddenFromAccessibility, render, screen, within } from "@testing-library/react-native";
 import { StyleSheet } from "react-native";
-import { fontSize } from "@/shared/theme";
+import { fontSize, textStyles } from "@/shared/theme";
 import { NUMERIC_MAX_FONT_SIZE_MULTIPLIER } from "@/shared/constants/layout";
 import { TodayPickCard } from "../TodayPickCard";
 
@@ -151,6 +151,13 @@ describe("TodayPickCard（今日の1本の進捗バー）", () => {
   it("「開始 N」「卒業 N」は1行に固定する", () => {
     expect(screen.getByText("開始 120", { includeHiddenElements: true }).props.numberOfLines).toBe(1);
     expect(screen.getByText("卒業 240", { includeHiddenElements: true }).props.numberOfLines).toBe(1);
+  });
+
+  it("「開始 N」「卒業 N」は補助ラベルの文字サイズで描く", () => {
+    for (const label of ["開始 120", "卒業 240"]) {
+      const { style } = screen.getByText(label, { includeHiddenElements: true }).props;
+      expect(StyleSheet.flatten(style)).toMatchObject(textStyles.labelXs);
+    }
   });
 
   it("進捗バーの行は前回BPMと今日の目標を並べた行の外に置く", () => {

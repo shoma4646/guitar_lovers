@@ -47,6 +47,10 @@ module.exports = defineConfig([
           message:
             "NativeWindのcss-interopはPressableの関数形式styleを呼ばずに捨て、見た目が全て消える。静的なstyleと className=\"active:opacity-80\" で押下表現を書く",
         },
+        {
+          selector: "Property[key.name='fontSize'] > Literal[value<11]",
+          message: "11未満の文字は読めない。補助ラベルは textStyles.labelXs を使う",
+        },
       ],
     },
   },

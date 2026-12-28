@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react-native";
 import { StyleSheet } from "react-native";
+import { textStyles } from "@/shared/theme";
 import type { PracticePhrase } from "@/shared/types/models";
 import type { GraduatedPhraseSummary } from "@/features/progress/lib/phraseProgress";
 import { GraduatedPhraseList } from "../GraduatedPhraseList";
@@ -55,6 +56,16 @@ describe("GraduatedPhraseList の文字拡大への備え", () => {
 
     expect(screen.queryByText(/→/)).toBeNull();
     expect(screen.getByText("開始 100")).toBeTruthy();
+  });
+});
+
+describe("GraduatedPhraseList の補助ラベル", () => {
+  it("「卒業」バッジと「開始 N」は補助ラベルの文字サイズで描く", () => {
+    render(<GraduatedPhraseList onRaiseTarget={jest.fn()} items={[summary]} />);
+
+    const { fontSize, lineHeight } = textStyles.labelXs;
+    expect(StyleSheet.flatten(screen.getByText("卒業").props.style)).toMatchObject({ fontSize, lineHeight });
+    expect(StyleSheet.flatten(screen.getByText(/^開始 /).props.style)).toMatchObject(textStyles.labelXs);
   });
 });
 

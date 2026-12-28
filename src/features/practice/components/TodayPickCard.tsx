@@ -14,7 +14,7 @@ import { Card } from "@/shared/components/molecules/Card";
 import { ReadErrorCard } from "@/shared/components/molecules/ReadErrorCard";
 import { Button } from "@/shared/components/atoms/Button";
 import { ProgressBar } from "@/shared/components/atoms/ProgressBar";
-import { colors, fontSize, radius } from "@/shared/theme";
+import { colors, fontSize, radius, textStyles } from "@/shared/theme";
 import { NUMERIC_MAX_FONT_SIZE_MULTIPLIER } from "@/shared/constants/layout";
 import { usePracticePhrases } from "@/features/practice/api/usePracticePhrases";
 import { usePhraseAttempts } from "@/features/practice/api/usePhraseAttempts";
@@ -169,7 +169,7 @@ export function TodayPickCard({ onStartPhrase, onTryPreset, onOpenAddVideo, onEd
           style={{ flexDirection: "row", alignItems: "center", gap: 12 }}
         >
           <View>
-            <Text style={{ fontSize: 11, color: colors.onSurfaceVariant }}>前回</Text>
+            <Text style={{ ...textStyles.labelXs, color: colors.onSurfaceVariant }}>前回</Text>
             <Text
               maxFontSizeMultiplier={NUMERIC_MAX_FONT_SIZE_MULTIPLIER}
               style={{
@@ -189,7 +189,7 @@ export function TodayPickCard({ onStartPhrase, onTryPreset, onOpenAddVideo, onEd
             →
           </Text>
           <View testID="today-pick-target-bpm" style={{ flexShrink: 1 }}>
-            <Text style={{ fontSize: 11, fontWeight: "700", color: colors.primary }}>今日の目標</Text>
+            <Text style={{ ...textStyles.labelXs, fontWeight: "700", color: colors.primary }}>今日の目標</Text>
             <Text
               maxFontSizeMultiplier={NUMERIC_MAX_FONT_SIZE_MULTIPLIER}
               style={{
@@ -206,7 +206,7 @@ export function TodayPickCard({ onStartPhrase, onTryPreset, onOpenAddVideo, onEd
 
         <View testID="today-pick-progress-row" style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
           <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-            <Text style={{ fontSize: 10, color: colors.onSurfaceVariant }} numberOfLines={1}>
+            <Text style={{ ...textStyles.labelXs, color: colors.onSurfaceVariant }} numberOfLines={1}>
               開始 {progress.startBpm}
             </Text>
           </View>
@@ -216,7 +216,7 @@ export function TodayPickCard({ onStartPhrase, onTryPreset, onOpenAddVideo, onEd
             style={{ flex: 1 }}
           />
           <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-            <Text style={{ fontSize: 10, color: colors.onSurfaceVariant }} numberOfLines={1}>
+            <Text style={{ ...textStyles.labelXs, color: colors.onSurfaceVariant }} numberOfLines={1}>
               卒業 {progress.targetBpm}
             </Text>
           </View>
@@ -269,7 +269,7 @@ function FirstStepsCard({ onOpenAddVideo, onTryPreset }: FirstStepsCardProps) {
             >
               <Text
                 maxFontSizeMultiplier={1.3}
-                style={{ fontSize: 11, fontWeight: "800", color: colors.onPrimaryFixedVariant }}
+                style={{ ...textStyles.labelXs, fontWeight: "800", color: colors.onPrimaryFixedVariant }}
               >
                 {index + 1}
               </Text>

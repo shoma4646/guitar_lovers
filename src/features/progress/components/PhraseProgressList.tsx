@@ -7,7 +7,7 @@
 
 import { useState } from "react";
 import { View, Text, StyleSheet, type LayoutChangeEvent } from "react-native";
-import { colors } from "@/shared/theme";
+import { colors, textStyles } from "@/shared/theme";
 import { ProgressBar } from "@/shared/components/atoms/ProgressBar";
 import type { PhraseProgressSummary } from "@/features/progress/lib/phraseProgress";
 
@@ -175,7 +175,7 @@ const styles = StyleSheet.create({
   },
   start: {
     flexShrink: 0,
-    fontSize: 11,
+    ...textStyles.labelXs,
     color: colors.onSurfaceVariant,
     fontVariant: ["tabular-nums"],
   },

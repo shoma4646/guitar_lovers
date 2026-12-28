@@ -13,7 +13,7 @@ import { Divider } from "@/shared/components/atoms/Divider";
 import { Icon } from "@/shared/components/atoms/Icon";
 import { IconButton } from "@/shared/components/atoms/IconButton";
 import { Toggle } from "@/shared/components/atoms/Toggle";
-import { colors, radius } from "@/shared/theme";
+import { colors, radius, textStyles } from "@/shared/theme";
 import { formatDuration, formatSpokenDuration, shouldShowHours } from "@/features/practice/lib/formatters";
 import { isValidLoopRange } from "@/features/practice/lib/abLoop";
 import { PracticeSeekBar } from "./PracticeSeekBar";
@@ -218,7 +218,7 @@ export function PracticeControlPanel({
           </Text>
         </Pressable>
       ) : isValidLoopRange(abLoop) ? null : (
-        <Text style={{ fontSize: 11, color: colors.onSurfaceVariant }}>
+        <Text style={{ ...textStyles.labelXs, color: colors.onSurfaceVariant }}>
           タップでその位置へ移動（未設定ならその位置を設定）・長押しで地点を設定し直す
         </Text>
       )}

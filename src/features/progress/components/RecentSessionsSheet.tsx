@@ -11,7 +11,7 @@ import { BottomSheet } from "@/shared/components/molecules/BottomSheet";
 import { Button } from "@/shared/components/atoms/Button";
 import { Card } from "@/shared/components/molecules/Card";
 import { useLocalDay } from "@/shared/hooks/useLocalDay";
-import { colors, spacing } from "@/shared/theme";
+import { colors, spacing, textStyles } from "@/shared/theme";
 import type { PracticeSession } from "@/shared/types/models";
 import { SessionRow } from "@/features/progress/components/SessionRow";
 
@@ -121,7 +121,7 @@ const styles = StyleSheet.create({
   },
   deleteHint: {
     alignSelf: "flex-end",
-    fontSize: 11,
+    ...textStyles.labelXs,
     color: colors.onSurfaceVariant,
     marginBottom: spacing.sm,
   },
