@@ -12,11 +12,9 @@ import { useUndoPhraseResult } from "@/features/practice/api/useUndoPhraseResult
 
 /** 記録したばかりの練習結果と、その知らせの文言 */
 export type RecordedResult = {
-  attempt: Pick<PhraseAttempt, "id" | "phraseId">;
+  attempt: Pick<PhraseAttempt, "id">;
   phraseName: string;
   message: string;
-  /** 保存時のBPMを持たない古いフレーズで、取り消しても下がらない到達BPM。戻せるときはundefined */
-  unrestorableBpm: number | undefined;
 };
 
 type Props = {

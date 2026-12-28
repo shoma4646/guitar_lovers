@@ -9,8 +9,7 @@ const phrase: PracticePhrase = {
   name: "イントロ",
   startSec: 0,
   endSec: 10,
-  currentBpm: 100,
-  initialBpm: 90,
+  initialBpm: 100,
   targetBpm: 120,
   playbackRate: 1,
   createdAt: "2026-09-01T00:00:00.000Z",
@@ -94,7 +93,7 @@ describe("目標BPMの引き上げと卒業", () => {
   });
 
   it("到達BPMより上げると、今日のメニューで卒業済みより前の未卒業側に入る", () => {
-    const graduated = { ...phrase, id: "p2", currentBpm: 120 };
+    const graduated = { ...phrase, id: "p2", initialBpm: 120 };
     const menuIds = (targetBpm: number) =>
       buildTodayMenu([graduated, { ...phrase, targetBpm }], attempts, new Date("2026-09-10T03:00:00.000Z")).map(
         (entry) => [entry.phrase.id, entry.priority],

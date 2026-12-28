@@ -12,7 +12,7 @@ const phrase = {
   name: "速弾き",
   startSec: 0,
   endSec: 10,
-  currentBpm: 75,
+  initialBpm: 75,
   targetBpm: 90,
   playbackRate: 1,
   createdAt: "2026-09-01T00:00:00.000Z",

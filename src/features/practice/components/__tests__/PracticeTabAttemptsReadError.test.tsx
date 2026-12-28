@@ -14,7 +14,6 @@ const PHRASES: PracticePhrase[] = [1, 2, 3, 4, 5].map((n) => ({
   name: `フレーズ${n}`,
   startSec: 10,
   endSec: 20,
-  currentBpm: 100,
   initialBpm: 100,
   targetBpm: 150,
   playbackRate: 1,

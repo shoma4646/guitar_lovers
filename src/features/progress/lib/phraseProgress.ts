@@ -7,7 +7,7 @@ import {
 /** フレーズ1件分のBPM推移サマリ */
 export interface PhraseProgressSummary {
   phrase: PracticePhrase;
-  /** 保存時のBPM。initialBpmが無い既存フレーズは最初の練習結果のBPM、それも無ければ現在BPMで補う */
+  /** 保存時のBPM */
   startBpm: number;
   /** 現在の到達BPM */
   currentBpm: number;
@@ -15,13 +15,12 @@ export interface PhraseProgressSummary {
   targetBpm: number;
   /** 開始BPMから目標BPMまでの達成率（0〜1に正規化） */
   progressRatio: number;
-  /**
-   * 開始BPMから現在BPMまでの上昇幅（0未満にはしない）
-   * initialBpmが無く開始BPMを補完した場合はundefined（補完値は本物の保存時BPMより高いことがあり、上昇幅が実態より小さく見えるため）
-   */
-  gainBpm: number | undefined;
+  /** 開始BPMから現在BPMまでの上昇幅 */
+  gainBpm: number;
   /** 卒業日時。未卒業ならundefined */
   graduatedAt: string | undefined;
+  /** 今の到達BPMで初めて弾けた日時。保存時のBPMのままなら保存した日時 */
+  reachedAt: string;
 }
 
 /**
@@ -33,12 +32,8 @@ export function summarizePhraseProgress(
   phrase: PracticePhrase,
   attempts: PhraseAttempt[],
 ): PhraseProgressSummary {
-  const sorted = [...attempts].sort(
-    (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime(),
-  );
-  const hasReliableStartBpm = phrase.initialBpm !== undefined;
-  const startBpm = phrase.initialBpm ?? sorted[0]?.bpm ?? phrase.currentBpm;
-  const currentBpm = resolveCurrentBpm(phrase.currentBpm, attempts);
+  const startBpm = phrase.initialBpm;
+  const currentBpm = resolveCurrentBpm(phrase, attempts);
   const targetBpm = phrase.targetBpm;
   const span = targetBpm - startBpm;
   const progressRatio =
@@ -54,9 +49,22 @@ export function summarizePhraseProgress(
     currentBpm,
     targetBpm,
     progressRatio,
-    gainBpm: hasReliableStartBpm ? Math.max(0, currentBpm - startBpm) : undefined,
+    gainBpm: currentBpm - startBpm,
     graduatedAt: resolveGraduatedAt(phrase, attempts),
+    reachedAt: resolveReachedAt(phrase, attempts, currentBpm),
   };
+}
+
+function resolveReachedAt(
+  phrase: PracticePhrase,
+  attempts: PhraseAttempt[],
+  currentBpm: number,
+): string {
+  if (currentBpm === phrase.initialBpm) return phrase.updatedAt;
+  const firstReached = attempts
+    .filter((a) => a.result === "ok" && a.bpm === currentBpm)
+    .sort((a, b) => Date.parse(a.date) - Date.parse(b.date))[0];
+  return firstReached?.date ?? phrase.updatedAt;
 }
 
 /** 卒業済みフレーズのサマリ（graduatedAtが確定している） */
@@ -64,7 +72,7 @@ export type GraduatedPhraseSummary = PhraseProgressSummary & { graduatedAt: stri
 
 /** 進捗タブに出すフレーズの振り分け結果 */
 export interface PhraseProgressSplit {
-  /** 練習中フレーズ（更新日時の新しい順） */
+  /** 練習中フレーズ（到達BPMが上がった日時の新しい順） */
   inProgress: PhraseProgressSummary[];
   /** 卒業したフレーズ（卒業日の新しい順） */
   graduated: GraduatedPhraseSummary[];
@@ -90,9 +98,7 @@ export function splitPhraseProgress(
 
   const inProgress = summaries
     .filter((summary) => !summary.graduatedAt)
-    .sort(
-      (a, b) => new Date(b.phrase.updatedAt).getTime() - new Date(a.phrase.updatedAt).getTime(),
-    );
+    .sort((a, b) => Date.parse(b.reachedAt) - Date.parse(a.reachedAt));
 
   const graduated = summaries
     .flatMap((summary) =>

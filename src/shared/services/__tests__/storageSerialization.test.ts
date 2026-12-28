@@ -30,7 +30,7 @@ function makePhrase(id: string): PracticePhrase {
     name: `フレーズ${id}`,
     startSec: 10,
     endSec: 20,
-    currentBpm: 80,
+    initialBpm: 80,
     targetBpm: 120,
     playbackRate: 1,
     createdAt: "2026-09-01T00:00:00.000Z",

@@ -13,7 +13,7 @@ function makePhrase(overrides: Partial<PracticePhrase> & Pick<PracticePhrase, "i
     name: `フレーズ${overrides.id}`,
     startSec: 10,
     endSec: 20,
-    currentBpm: 80,
+    initialBpm: 80,
     targetBpm: 120,
     playbackRate: 1,
     createdAt: new Date(BASE_TIME).toISOString(),
@@ -26,12 +26,11 @@ const isoArb = fc.integer({ min: 0, max: 60 * DAY_MS }).map((offset) => new Date
 const bpmArb = fc.integer({ min: 100, max: 140 });
 
 const phraseFieldsArb = fc.record({
-  currentBpm: bpmArb,
+  initialBpm: bpmArb,
   targetBpm: bpmArb,
   createdAt: isoArb,
   updatedAt: isoArb,
   archivedAt: fc.option(isoArb, { nil: undefined }),
-  graduatedAt: fc.option(isoArb, { nil: undefined }),
 });
 
 const phrasesArb = fc
@@ -72,8 +71,8 @@ function isSortedDesc(times: number[]): boolean {
 
 describe("splitPhraseProgress", () => {
   it("フレーズBを130で弾けても、目標120・到達100のフレーズAは上達中のまま", () => {
-    const phraseA = makePhrase({ id: "a", currentBpm: 100, targetBpm: 120 });
-    const phraseB = makePhrase({ id: "b", currentBpm: 110, targetBpm: 150 });
+    const phraseA = makePhrase({ id: "a", initialBpm: 100, targetBpm: 120 });
+    const phraseB = makePhrase({ id: "b", initialBpm: 110, targetBpm: 150 });
     const attempts: PhraseAttempt[] = [
       { id: "t1", phraseId: "b", date: "2026-09-10T21:00:00.000Z", bpm: 130, result: "ok" },
     ];
@@ -142,13 +141,13 @@ describe("splitPhraseProgress", () => {
     );
   });
 
-  it("卒業は卒業日が新しい順、上達中は更新日時が新しい順に並ぶ", () => {
+  it("卒業は卒業日が新しい順、上達中は到達BPMが上がった日時が新しい順に並ぶ", () => {
     fc.assert(
       fc.property(phrasesAndAttemptsArb, ({ phrases, attempts }) => {
         const { inProgress, graduated } = splitPhraseProgress(phrases, attempts);
 
         expect(isSortedDesc(graduated.map((s) => Date.parse(s.graduatedAt)))).toBe(true);
-        expect(isSortedDesc(inProgress.map((s) => Date.parse(s.phrase.updatedAt)))).toBe(true);
+        expect(isSortedDesc(inProgress.map((s) => Date.parse(s.reachedAt)))).toBe(true);
       }),
     );
   });

@@ -56,11 +56,9 @@ const graduatedPhrase: PracticePhrase = {
   name: "イントロ",
   startSec: 0,
   endSec: 10,
-  initialBpm: 80,
-  currentBpm: 160,
+  initialBpm: 160,
   targetBpm: 160,
   playbackRate: 1,
-  graduatedAt: "2026-11-02T03:00:00.000Z",
   createdAt: "2026-11-01T03:00:00.000Z",
   updatedAt: "2026-11-02T03:00:00.000Z",
 };

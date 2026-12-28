@@ -16,7 +16,7 @@ const phrase: PracticePhrase = {
   name: "イントロ",
   startSec: 0,
   endSec: 10,
-  currentBpm: 115,
+  initialBpm: 115,
   targetBpm: 180,
   playbackRate: 1,
   createdAt: "2026-09-01T00:00:00.000Z",
@@ -36,6 +36,7 @@ function renderSheet(bpm: number, { startBpm = 80, currentBpm = 115, targetBpm =
     progressRatio: (currentBpm - startBpm) / (targetBpm - startBpm),
     gainBpm: Math.max(0, currentBpm - startBpm),
     graduatedAt: undefined,
+    reachedAt: phrase.createdAt,
   };
   render(
     <PhraseResultSheet

@@ -7,7 +7,6 @@ import { createAppQueryClient } from "@/shared/lib/createAppQueryClient";
 import {
   STORAGE_KEYS,
   getPhraseAttempts,
-  getPracticePhrases,
   savePracticePhrase,
 } from "@/shared/services/storage";
 import { usePracticeStore } from "@/stores/practice";
@@ -22,7 +21,7 @@ const PHRASE: PracticePhrase = {
   name: "イントロ",
   startSec: 10,
   endSec: 20,
-  currentBpm: 80,
+  initialBpm: 80,
   targetBpm: 120,
   playbackRate: 1,
   createdAt: "2026-09-01T00:00:00.000Z",
@@ -119,11 +118,11 @@ afterEach(() => {
 });
 
 describe("PracticeTab の記録の再送", () => {
-  it("フレーズ更新だけ失敗した後に閉じて「終了」から記録し直しても、練習記録は1件のまま", async () => {
+  it("保存に失敗した後に閉じて「終了」から記録し直しても、練習記録は1件のまま", async () => {
     await savePracticePhrase(PHRASE);
-    let failPhraseWrite = true;
+    let failWrite = true;
     setItemMock.mockImplementation((key, value) => {
-      if (failPhraseWrite && key === STORAGE_KEYS.PRACTICE_PHRASES) {
+      if (failWrite && key === STORAGE_KEYS.PHRASE_ATTEMPTS) {
         return Promise.reject(new Error("disk full"));
       }
       return originalSetItemImpl(key, value);
@@ -147,10 +146,10 @@ describe("PracticeTab の記録の再送", () => {
     });
 
     expect(alertSpy).toHaveBeenCalledWith("保存に失敗しました", expect.any(String));
-    expect(await getPhraseAttempts()).toHaveLength(1);
+    expect(await getPhraseAttempts()).toHaveLength(0);
     expect(usePracticeStore.getState().activePhrasePractice?.phrase.id).toBe("p1");
 
-    failPhraseWrite = false;
+    failWrite = false;
     act(() => resultSheet().onClose());
     act(() => sessionBar().onFinish());
     await act(async () => {
@@ -159,7 +158,6 @@ describe("PracticeTab の記録の再送", () => {
 
     const attempts = await getPhraseAttempts();
     expect(attempts.map((a) => a.id)).toEqual(["uuid-1"]);
-    expect((await getPracticePhrases())[0].currentBpm).toBe(85);
     expect(usePracticeStore.getState().activePhrasePractice).toBeNull();
   });
 });

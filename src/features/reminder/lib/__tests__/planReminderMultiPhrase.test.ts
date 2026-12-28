@@ -15,7 +15,7 @@ function makePhrase(overrides: Partial<PracticePhrase> & Pick<PracticePhrase, "i
     videoTitle: "テスト動画",
     startSec: 10,
     endSec: 20,
-    currentBpm: 80,
+    initialBpm: 80,
     targetBpm: 120,
     playbackRate: 1,
     createdAt: new Date(2026, 8, 1).toISOString(),
@@ -59,8 +59,8 @@ describe("planReminder（フレーズが複数あるとき）", () => {
 
   it("別のフレーズの「弾けた」記録で、対象フレーズを目標到達と伝えない", () => {
     const phrases = [
-      makePhrase({ id: "a", name: "Aメロのリフ", currentBpm: 80, targetBpm: 120 }),
-      makePhrase({ id: "b", name: "サビ", currentBpm: 150, targetBpm: 150 }),
+      makePhrase({ id: "a", name: "Aメロのリフ", initialBpm: 80, targetBpm: 120 }),
+      makePhrase({ id: "b", name: "サビ", initialBpm: 150, targetBpm: 150 }),
     ];
     const attempts = [makeAttempt("t1", "a", 2, 80, "ng"), makeAttempt("t2", "b", 3, 150, "ok")];
 
@@ -72,8 +72,8 @@ describe("planReminder（フレーズが複数あるとき）", () => {
 
   it("保存済みの到達BPMが未更新でも、記録で目標に届いていれば目標到達と伝える", () => {
     const phrases = [
-      makePhrase({ id: "a", name: "Aメロのリフ", currentBpm: 110, targetBpm: 120 }),
-      makePhrase({ id: "b", name: "サビ", currentBpm: 150, targetBpm: 150 }),
+      makePhrase({ id: "a", name: "Aメロのリフ", initialBpm: 110, targetBpm: 120 }),
+      makePhrase({ id: "b", name: "サビ", initialBpm: 150, targetBpm: 150 }),
     ];
     const attempts = [makeAttempt("t1", "a", 2, 120, "ok"), makeAttempt("t2", "b", 3, 150, "ok")];
 
@@ -86,9 +86,8 @@ describe("planReminder（フレーズが複数あるとき）", () => {
   describe("性質: フレーズ2〜3本と記録が混在していても文面は対象フレーズの行と一致する", () => {
     const bpmArb = fc.integer({ min: 60, max: 150 });
     const phraseSpecArb = fc.record({
-      currentBpm: bpmArb,
       targetBpm: bpmArb,
-      initialBpm: fc.option(bpmArb, { nil: undefined }),
+      initialBpm: bpmArb,
       createdDaysAgo: fc.integer({ min: 11, max: 20 }),
     });
     const attemptSpecArb = fc.record({
@@ -107,10 +106,8 @@ describe("planReminder（フレーズが複数あるとき）", () => {
           makePhrase({
             id: `p${i}`,
             name: `フレーズ${i}`,
-            currentBpm: spec.currentBpm,
             targetBpm: spec.targetBpm,
-            // 到達BPMは保存時のBPMから上がる一方のため、保存時のBPMは到達BPM以下に限る
-            initialBpm: spec.initialBpm === undefined ? undefined : Math.min(spec.initialBpm, spec.currentBpm),
+            initialBpm: spec.initialBpm,
             createdAt: new Date(2026, 8, 16 - spec.createdDaysAgo).toISOString(),
             updatedAt: new Date(2026, 8, 16 - spec.createdDaysAgo).toISOString(),
           }),

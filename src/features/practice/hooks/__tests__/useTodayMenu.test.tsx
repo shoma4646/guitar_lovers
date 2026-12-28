@@ -19,7 +19,7 @@ const PHRASE: PracticePhrase = {
   name: "フレーズ1",
   startSec: 10,
   endSec: 20,
-  currentBpm: 100,
+  initialBpm: 100,
   targetBpm: 150,
   playbackRate: 1,
   createdAt: "2026-09-01T00:00:00.000Z",

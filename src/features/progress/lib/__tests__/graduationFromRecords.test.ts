@@ -19,7 +19,6 @@ const PHRASE: PracticePhrase = {
   name: "イントロのリフ",
   startSec: 10,
   endSec: 20,
-  currentBpm: 110,
   initialBpm: 90,
   targetBpm: 120,
   playbackRate: 1,
@@ -48,13 +47,13 @@ describe("記録から求める卒業日", () => {
     jest.clearAllMocks();
   });
 
-  it("目標ちょうどで弾けた記録を1件つけると、フレーズへの書き込みは1回だけで、卒業一覧にその記録の日付で出る", async () => {
+  it("目標ちょうどで弾けた記録を1件つけると、フレーズは書き換えず、卒業一覧にその記録の日付で出る", async () => {
     await savePracticePhrase(PHRASE);
     (AsyncStorage.setItem as jest.Mock).mockClear();
 
     await recordPhraseResult(okAttempt("a1", "2026-09-10T12:00:00.000Z", 120));
 
-    expect(phraseWrites()).toBe(1);
+    expect(phraseWrites()).toBe(0);
     const graduated = await loadGraduated();
     expect(graduated.map((s) => [s.phrase.id, s.graduatedAt])).toEqual([
       ["p1", "2026-09-10T12:00:00.000Z"],
@@ -77,13 +76,5 @@ describe("記録から求める卒業日", () => {
 
     const graduated = await loadGraduated();
     expect(graduated[0]?.graduatedAt).toBe("2026-09-10T12:00:00.000Z");
-  });
-
-  it("卒業日が保存済みの既存データは、記録から求めた日付ではなく保存された日付で出る", async () => {
-    await savePracticePhrase({ ...PHRASE, graduatedAt: "2026-09-05T00:00:00.000Z" });
-    await recordPhraseResult(okAttempt("a1", "2026-09-10T12:00:00.000Z", 120));
-
-    const graduated = await loadGraduated();
-    expect(graduated[0]?.graduatedAt).toBe("2026-09-05T00:00:00.000Z");
   });
 });

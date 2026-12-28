@@ -3,7 +3,7 @@ import { resolveCurrentBpm, resolveTodayProgress } from "../progression";
 import { BPM_MAX } from "@/shared/constants/bpm";
 import type { PhraseAttempt, PracticePhrase } from "@/shared/types/models";
 
-type Phrase = Pick<PracticePhrase, "currentBpm" | "targetBpm" | "initialBpm">;
+type Phrase = Pick<PracticePhrase, "targetBpm" | "initialBpm">;
 
 /** 2026年9月の指定日時を、実行環境のローカル時刻として表すDate */
 function septemberLocal(day: number, hour: number, minute = 0): Date {
@@ -27,8 +27,8 @@ function attempt(overrides: Partial<PhraseAttempt> = {}): PhraseAttempt {
 }
 
 describe("resolveTodayProgress", () => {
-  it("記録が無いフレーズは、保存済みのcurrentBpmを目標として達成判定する", () => {
-    const phrase: Phrase = { currentBpm: 90, targetBpm: 120 };
+  it("記録が無いフレーズは、保存時のBPMを目標として達成判定する", () => {
+    const phrase: Phrase = { initialBpm: 90, targetBpm: 120 };
     const now = septemberLocal(24, 12);
     const today = attempt({ date: septemberLocalIso(24, 10), result: "ok", bpm: 90 });
 
@@ -40,7 +40,7 @@ describe("resolveTodayProgress", () => {
   });
 
   it("今日okでも目標BPM未満なら未達成", () => {
-    const phrase: Phrase = { currentBpm: 90, targetBpm: 120 };
+    const phrase: Phrase = { initialBpm: 90, targetBpm: 120 };
     const now = septemberLocal(24, 12);
     const today = attempt({ date: septemberLocalIso(24, 10), result: "ok", bpm: 85 });
 
@@ -50,7 +50,7 @@ describe("resolveTodayProgress", () => {
   it.each([["partial"], ["ng"]] as const)(
     "今日の記録が%sだけなら未達成（bpmが高くても達成にしない）",
     (result) => {
-      const phrase: Phrase = { currentBpm: 90, targetBpm: 120 };
+      const phrase: Phrase = { initialBpm: 90, targetBpm: 120 };
       const now = septemberLocal(24, 12);
       const today = attempt({ date: septemberLocalIso(24, 10), result, bpm: 150 });
 
@@ -61,7 +61,7 @@ describe("resolveTodayProgress", () => {
   );
 
   it("前日までの記録から目標を前進させ、今日その目標に達すれば達成", () => {
-    const phrase: Phrase = { currentBpm: 80, targetBpm: 120 };
+    const phrase: Phrase = { initialBpm: 80, targetBpm: 120 };
     const now = septemberLocal(24, 12);
     const yesterday = attempt({
       id: "yesterday",
@@ -79,7 +79,7 @@ describe("resolveTodayProgress", () => {
   });
 
   it("今日ok達成後にさらに練習しても、目標も達成表示も後退しない", () => {
-    const phrase: Phrase = { currentBpm: 80, targetBpm: 120 };
+    const phrase: Phrase = { initialBpm: 80, targetBpm: 120 };
     const now = septemberLocal(24, 12);
     const yesterday = attempt({
       id: "yesterday",
@@ -130,22 +130,8 @@ describe("resolveTodayProgress", () => {
     expect(afterRetryFailure.reached).toBe(true);
   });
 
-  it("initialBpmを持たない既存データでも、今日の結果は目標に混入しない", () => {
-    // 前日までの到達は80。今日83でokした結果、storageがcurrentBpmを83へ更新した状態
-    const phrase: Phrase = { currentBpm: 83, targetBpm: 120 };
-    const now = septemberLocal(24, 12);
-    const yesterday = attempt({ id: "y", date: septemberLocalIso(23, 10), result: "ok", bpm: 80 });
-    const today = attempt({ id: "t", date: septemberLocalIso(24, 10), result: "ok", bpm: 83 });
-
-    const progress = resolveTodayProgress(phrase, [yesterday, today], now);
-
-    // 目標は80+5=85のままで、83では達成にしない
-    expect(progress.targetBeforeToday).toBe(85);
-    expect(progress.reached).toBe(false);
-  });
-
   it("記録が1件も無いフレーズは保存時のBPMがそのまま今日の目標になる", () => {
-    const phrase: Phrase = { currentBpm: 90, targetBpm: 120 };
+    const phrase: Phrase = { initialBpm: 90, targetBpm: 120 };
     const now = septemberLocal(24, 12);
 
     expect(resolveTodayProgress(phrase, [], now)).toEqual({
@@ -156,7 +142,7 @@ describe("resolveTodayProgress", () => {
   });
 
   it("卒業済みのフレーズでは目標BPMを超えて前進しない", () => {
-    const phrase: Phrase = { currentBpm: 120, targetBpm: 120 };
+    const phrase: Phrase = { initialBpm: 120, targetBpm: 120 };
     const now = septemberLocal(24, 12);
     const yesterday = attempt({ id: "y", date: septemberLocalIso(23, 10), result: "ok", bpm: 120 });
 
@@ -166,7 +152,7 @@ describe("resolveTodayProgress", () => {
   });
 
   it("1時間しか離れていなくても、端末のローカル日付が前日の記録は「当日」に含めない", () => {
-    const phrase: Phrase = { currentBpm: 90, targetBpm: 120 };
+    const phrase: Phrase = { initialBpm: 90, targetBpm: 120 };
     const now = septemberLocal(25, 0, 30);
     const notToday = attempt({ date: septemberLocalIso(24, 23, 30), result: "ok", bpm: 90 });
 
@@ -177,7 +163,7 @@ describe("resolveTodayProgress", () => {
   });
 
   it("20時間以上離れていても、端末のローカル日付が同じ記録は「当日」に含める", () => {
-    const phrase: Phrase = { currentBpm: 90, targetBpm: 120 };
+    const phrase: Phrase = { initialBpm: 90, targetBpm: 120 };
     const now = septemberLocal(24, 23, 30);
     const today = attempt({ date: septemberLocalIso(24, 0, 30), result: "ok", bpm: 90 });
 
@@ -187,10 +173,8 @@ describe("resolveTodayProgress", () => {
     expect(progress.reached).toBe(true);
   });
 
-  it("当日のok記録でphrase.currentBpmが既に書き換わっていても、当日開始前の目標はinitialBpmから再構築する", () => {
-    // 前日までの到達80（initialBpm70から前日okで到達）・今日の目標85のとき、
-    // 今日83でokしてphrase.currentBpmが83に更新されていても、目標は85のまま・未達成
-    const phrase: Phrase = { currentBpm: 83, targetBpm: 120, initialBpm: 70 };
+  it("当日のok記録は、当日の目標に混入しない", () => {
+    const phrase: Phrase = { targetBpm: 120, initialBpm: 70 };
     const now = septemberLocal(24, 12);
     const yesterday = attempt({
       id: "yesterday",
@@ -210,14 +194,14 @@ describe("resolveTodayProgress", () => {
 
 describe("resolveTodayProgress: 到達BPMより遅いテンポで弾けた記録", () => {
   it("initialBpm 100・前日 ok@90 なら、今日の目標は到達BPMの100（下がらない）", () => {
-    const phrase: Phrase = { currentBpm: 100, targetBpm: 120, initialBpm: 100 };
+    const phrase: Phrase = { targetBpm: 120, initialBpm: 100 };
     const yesterday = attempt({ id: "y", date: septemberLocalIso(23, 20), result: "ok", bpm: 90 });
 
     expect(resolveTodayProgress(phrase, [yesterday], septemberLocal(24, 12)).targetBeforeToday).toBe(100);
   });
 
   it("その日に ok@95 で弾いても目標100には未達成", () => {
-    const phrase: Phrase = { currentBpm: 100, targetBpm: 120, initialBpm: 100 };
+    const phrase: Phrase = { targetBpm: 120, initialBpm: 100 };
     const yesterday = attempt({ id: "y", date: septemberLocalIso(23, 20), result: "ok", bpm: 90 });
     const today = attempt({ id: "t", date: septemberLocalIso(24, 10), result: "ok", bpm: 95 });
 
@@ -250,8 +234,8 @@ describe("resolveTodayProgress の性質", () => {
       fc.property(caseArb, ({ initialBpm, targetBpm, records, todayRecords }) => {
         const before = toAttempts(records, "b").filter((a) => new Date(a.date).getDate() !== 24);
         const today = toAttempts(todayRecords, "t");
-        const phrase: Phrase = { currentBpm: initialBpm, targetBpm, initialBpm };
-        const reachedBefore = resolveCurrentBpm(initialBpm, before);
+        const phrase: Phrase = { targetBpm, initialBpm };
+        const reachedBefore = resolveCurrentBpm(phrase, before);
         const cap = Math.min(BPM_MAX, Math.max(targetBpm, reachedBefore));
 
         const withoutToday = resolveTodayProgress(phrase, before, now).targetBeforeToday;

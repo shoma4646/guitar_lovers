@@ -12,7 +12,7 @@ function makePhrase(id: string): PracticePhrase {
     name: "イントロのリフ",
     startSec: 10,
     endSec: 20,
-    currentBpm: 90,
+    initialBpm: 90,
     targetBpm: 120,
     playbackRate: 1,
     createdAt: new Date(2026, 8, 1).toISOString(),

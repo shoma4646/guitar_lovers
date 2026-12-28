@@ -5,7 +5,6 @@ import { act, render, waitFor } from "@testing-library/react-native";
 import { createAppQueryClient } from "@/shared/lib/createAppQueryClient";
 import {
   getPhraseAttempts,
-  getPracticePhrases,
   recordPhraseResult,
   savePracticePhrase,
 } from "@/shared/services/storage";
@@ -24,7 +23,7 @@ const PHRASE: PracticePhrase = {
   name: "イントロ",
   startSec: 10,
   endSec: 20,
-  currentBpm: 70,
+  initialBpm: 70,
   targetBpm: 120,
   playbackRate: 1,
   createdAt: "2026-09-01T00:00:00.000Z",
@@ -117,7 +116,7 @@ afterEach(() => {
 });
 
 describe("PracticeTab の記録するBPM", () => {
-  it("目標より低いメトロノームで「弾けた」を記録すると、記録とフレーズの現在BPMはメトロノームのBPMになる", async () => {
+  it("目標より低いメトロノームで「弾けた」を記録すると、記録はメトロノームのBPMになる", async () => {
     await savePracticePhrase(PHRASE);
 
     act(() => {
@@ -138,7 +137,6 @@ describe("PracticeTab の記録するBPM", () => {
     const attempts = await getPhraseAttempts();
     expect(attempts).toHaveLength(1);
     expect(attempts[0].bpm).toBe(MOCK_METRONOME_BPM);
-    expect((await getPracticePhrases())[0].currentBpm).toBe(MOCK_METRONOME_BPM);
   });
 });
 

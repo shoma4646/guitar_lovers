@@ -12,6 +12,7 @@ import {
 } from "@/shared/services/storage";
 import { usePracticeStore } from "@/stores/practice";
 import type { PracticePhrase } from "@/shared/types/models";
+import { resolveCurrentBpm } from "@/features/practice/lib/progression";
 import { PracticeTab } from "../PracticeTab";
 import { todayGoalBpm } from "@/features/practice/testing/todayGoalBpm";
 
@@ -22,7 +23,7 @@ const PHRASE: PracticePhrase = {
   name: "イントロ",
   startSec: 10,
   endSec: 20,
-  currentBpm: 80,
+  initialBpm: 80,
   targetBpm: 120,
   playbackRate: 1,
   createdAt: "2026-09-01T00:00:00.000Z",
@@ -150,7 +151,10 @@ async function record(action: "next" | "finish") {
   });
 }
 
-const savedPhrase = async (id: string) => (await getPracticePhrases()).find((p) => p.id === id);
+const reachedBpm = async (id: string) => {
+  const phrase = (await getPracticePhrases()).find((p) => p.id === id)!;
+  return resolveCurrentBpm(phrase, (await getPhraseAttempts()).filter((a) => a.phraseId === id));
+};
 const attemptIds = async () => (await getPhraseAttempts()).map((a) => a.id);
 
 describe("PracticeTab の記録直後の取り消し", () => {
@@ -159,7 +163,7 @@ describe("PracticeTab の記録直後の取り消し", () => {
     async (action) => {
       await openWithPhrase();
       await record(action);
-      expect((await savedPhrase("p1"))?.currentBpm).toBe(125);
+      expect(await reachedBpm("p1")).toBe(125);
       expect(await attemptIds()).toEqual(["uuid-1", "earlier"]);
 
       fireEvent.press(screen.getByRole("button", { name: "元に戻す" }));
@@ -167,7 +171,7 @@ describe("PracticeTab の記録直後の取り消し", () => {
       await screen.findByText("「イントロ」の記録を取り消しました");
       expect(screen.queryByRole("button", { name: "元に戻す" })).toBeNull();
       expect(await attemptIds()).toEqual(["earlier"]);
-      expect((await savedPhrase("p1"))?.currentBpm).toBe(100);
+      expect(await reachedBpm("p1")).toBe(100);
     },
   );
 
@@ -215,23 +219,6 @@ describe("PracticeTab の記録直後の取り消し", () => {
     act(() => usePracticeStore.getState().startPhrasePractice(SECOND, todayGoalBpm(105)));
 
     expect(announceSpy).not.toHaveBeenCalled();
-  });
-
-  it("保存時のBPMが無い古いフレーズでは、到達BPMが戻らないことを伝える", async () => {
-    await savePracticePhrase(PHRASE);
-    act(() => usePracticeStore.getState().startPhrasePractice(PHRASE, todayGoalBpm(85)));
-    render(
-      <QueryClientProvider client={queryClient}>
-        <PracticeTab onOpenAddVideo={jest.fn()} />
-      </QueryClientProvider>,
-    );
-    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
-    await record("finish");
-
-    fireEvent.press(screen.getByRole("button", { name: "元に戻す" }));
-
-    await screen.findByText("「イントロ」の記録を取り消しました。到達BPMは125のままです");
-    expect(await attemptIds()).toEqual([]);
   });
 
   it("動画画面では、知らせをスクロールする範囲の外に出す", async () => {

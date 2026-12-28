@@ -9,7 +9,7 @@ import { youtubeVideoIdSchema } from "./youtubeVideoId";
  * 練習の続きの保存形式の版。形式を変えたら上げる
  * 当日限りのデータなので移行はせず、版が違う保存データは捨てる
  */
-export const PRACTICE_DRAFT_VERSION = 1;
+export const PRACTICE_DRAFT_VERSION = 2;
 
 const bpmSchema = z.number().int().min(BPM_MIN).max(BPM_MAX);
 

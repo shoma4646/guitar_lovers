@@ -32,13 +32,11 @@ function phrase(index: number, graduated: boolean): PracticePhrase {
     name: `フレーズ${index}`,
     startSec: 0,
     endSec: 10,
-    currentBpm: graduated ? 160 : 100,
     targetBpm: 160,
     playbackRate: 1,
     createdAt: at,
     updatedAt: at,
-    initialBpm: 80,
-    graduatedAt: graduated ? at : undefined,
+    initialBpm: graduated ? 160 : 80,
   };
 }
 

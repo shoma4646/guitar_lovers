@@ -18,7 +18,7 @@ function phrase(overrides: Partial<PracticePhrase> = {}): PracticePhrase {
     name: "イントロ",
     startSec: 83,
     endSec: 101,
-    currentBpm: 80,
+    initialBpm: 80,
     targetBpm: 120,
     playbackRate: 1,
     createdAt: "2026-09-01T00:00:00.000Z",

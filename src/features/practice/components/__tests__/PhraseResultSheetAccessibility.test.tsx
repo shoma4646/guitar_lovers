@@ -17,7 +17,7 @@ const phrase: PracticePhrase = {
   name: "イントロ",
   startSec: 0,
   endSec: 10,
-  currentBpm: 100,
+  initialBpm: 100,
   targetBpm: 200,
   playbackRate: 1,
   createdAt: "2026-09-01T00:00:00.000Z",
@@ -32,6 +32,7 @@ const progress: PhraseProgressSummary = {
   progressRatio: 0.2,
   gainBpm: 20,
   graduatedAt: undefined,
+  reachedAt: phrase.createdAt,
 };
 
 let announce: jest.SpyInstance;

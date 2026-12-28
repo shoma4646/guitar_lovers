@@ -31,7 +31,7 @@ function makePhrase(id: string): PracticePhrase {
     name: `フレーズ${id}`,
     startSec: 10,
     endSec: 20,
-    currentBpm: 80,
+    initialBpm: 80,
     targetBpm: 120,
     playbackRate: 1,
     createdAt: "2026-09-01T00:00:00.000Z",
@@ -75,7 +75,7 @@ type WriteCase = {
 
 const WRITE_CASES: WriteCase[] = [
   {
-    name: "結果の記録: 結果の一覧に追加され、フレーズの到達BPMが上がる",
+    name: "結果の記録: 結果の一覧に追加される",
     write: (h) =>
       h.recordResult.mutateAsync({
         id: "a3",
@@ -84,13 +84,13 @@ const WRITE_CASES: WriteCase[] = [
         bpm: 100,
         result: "ok",
       }),
-    read: (h) => ({ attempts: attemptIds(h), currentBpm: phrase1(h)?.currentBpm }),
-    before: { attempts: ["a2", "a1"], currentBpm: 80 },
-    after: { attempts: ["a3", "a2", "a1"], currentBpm: 100 },
+    read: attemptIds,
+    before: ["a2", "a1"],
+    after: ["a3", "a2", "a1"],
   },
   {
     name: "結果の取り消し: 結果の一覧から消える",
-    write: (h) => h.undoResult.mutateAsync({ id: "a1", phraseId: "p1" }),
+    write: (h) => h.undoResult.mutateAsync({ id: "a1" }),
     read: attemptIds,
     before: ["a2", "a1"],
     after: ["a2"],

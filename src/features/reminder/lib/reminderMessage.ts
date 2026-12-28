@@ -65,7 +65,7 @@ export function buildReminderMessage({
 }): { title: string; body: string } {
   const name = truncatePhraseName(phrase.name);
   const latest = getLatestAttempt(phraseAttempts);
-  const currentBpm = resolveCurrentBpm(phrase.currentBpm, phraseAttempts);
+  const currentBpm = resolveCurrentBpm(phrase, phraseAttempts);
   const { targetBeforeToday } = resolveTodayProgress(phrase, phraseAttempts, fireAt);
 
   return { title: REMINDER_TITLE, body: buildBody() };

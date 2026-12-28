@@ -13,7 +13,7 @@ const PHRASE: PracticePhrase = {
   name: "イントロ",
   startSec: 10,
   endSec: 20,
-  currentBpm: 80,
+  initialBpm: 80,
   targetBpm: 120,
   playbackRate: 1,
   createdAt: "2026-09-01T00:00:00.000Z",
@@ -205,7 +205,7 @@ describe("PracticeTab の「記録して次の1本へ」の知らせ", () => {
   });
 
   it("読み上げるBPMは、メトロノームが実際に鳴らす範囲内の値", async () => {
-    mockPhrases = [PHRASE, { ...SECOND, currentBpm: 300, targetBpm: 320 }];
+    mockPhrases = [PHRASE, { ...SECOND, initialBpm: 300, targetBpm: 320 }];
     const props = startAndRender();
 
     await act(async () => {

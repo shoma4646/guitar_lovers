@@ -18,7 +18,6 @@ function makePhrase(overrides: Partial<PracticePhrase> = {}): PracticePhrase {
     name: "イントロのリフ",
     startSec: 10,
     endSec: 20,
-    currentBpm: 90,
     initialBpm: 90,
     targetBpm: 120,
     playbackRate: 1,
@@ -51,7 +50,7 @@ describe("planAfterResult: 次の1本", () => {
 
   it("記録した本人・卒業済み・本日達成済みを除いた先頭を返す", () => {
     const self = makePhrase({ id: "self" });
-    const graduated = makePhrase({ id: "graduated", currentBpm: 120, initialBpm: 120, targetBpm: 120 });
+    const graduated = makePhrase({ id: "graduated", initialBpm: 120, targetBpm: 120 });
     // 前日に90で弾けているので今日の目標は95。今日95で弾けて達成済み
     const reachedToday = makePhrase({ id: "reached" });
     const open = makePhrase({ id: "open", updatedAt: sep(2, 12) });
@@ -71,7 +70,7 @@ describe("planAfterResult: 次の1本", () => {
 
   it("次の1本の開始BPMは前回のBPMではなく今日の目標（+5済み）", () => {
     const self = makePhrase({ id: "self" });
-    const next = makePhrase({ id: "next", currentBpm: 100, initialBpm: 100 });
+    const next = makePhrase({ id: "next", initialBpm: 100 });
     const attempts = [makeAttempt({ id: "n1", phraseId: "next", bpm: 100, date: sep(19, 20) })];
     const result = plan(self, attempts, [self, next]);
     expect(result.next).toEqual({ phrase: next, startBpm: 105 });
@@ -96,7 +95,6 @@ describe("planAfterResult: 次の1本", () => {
           const phrases = phraseSpecs.map((spec, i) =>
             makePhrase({
               id: `p${i}`,
-              currentBpm: spec.initialBpm,
               initialBpm: spec.initialBpm,
               targetBpm: spec.targetBpm,
               updatedAt: sep(1, i),
@@ -158,7 +156,7 @@ describe("pickNextMenuEntry: 結果シートのボタン表示と遷移が共有
 
   it("卒業済みのフレーズは候補にしない", () => {
     const self = makePhrase({ id: "self" });
-    const graduated = makePhrase({ id: "graduated", currentBpm: 120, initialBpm: 120, targetBpm: 120 });
+    const graduated = makePhrase({ id: "graduated", initialBpm: 120, targetBpm: 120 });
     expect(pickNextMenuEntry(buildTodayMenu([self, graduated], [], NOW), "self")).toBeUndefined();
   });
 
@@ -179,7 +177,6 @@ describe("pickNextMenuEntry: 結果シートのボタン表示と遷移が共有
           const phrases = phraseSpecs.map((spec, i) =>
             makePhrase({
               id: `p${i}`,
-              currentBpm: spec.initialBpm,
               initialBpm: spec.initialBpm,
               targetBpm: spec.targetBpm,
               updatedAt: sep(1, i),
@@ -212,7 +209,7 @@ describe("todayMenuCounts: 今日のメニューの本数", () => {
     const phrases = [
       makePhrase({ id: "a" }),
       makePhrase({ id: "b" }),
-      makePhrase({ id: "graduated", currentBpm: 120, initialBpm: 120 }),
+      makePhrase({ id: "graduated", initialBpm: 120 }),
     ];
 
     expect(todayMenuCounts(buildTodayMenu(phrases, [], NOW))).toEqual({ total: 2, completed: 0, remaining: 2 });
