@@ -76,20 +76,20 @@ const textStyles = /** @type {const} */ ({
     lineHeight: 18,
     letterSpacing: 0,
   },
-  /** 11px / 600 — 数値や見出しに添える補助ラベル。画面に出す文字の最小サイズ */
+  /**
+   * 11px / 600 — 数値や見出しに添える補助ラベル。画面に出す文字の最小サイズ。
+   * Androidでは、書体名があると600の太さが標準に落ち、行の高さは文字の拡大の上限を超えて伸びるため、どちらも持たせない
+   */
   labelXs: {
-    fontFamily: fontFamily.inter,
     fontSize: 11,
     fontWeight: "600",
-    lineHeight: 14,
-    letterSpacing: 0,
   },
 });
 
 /**
  * camelCase のトークンを Tailwind の fontSize の形（kebab-case のキー）へ変換する
- * @param {Record<string, { fontSize: number, lineHeight: number, letterSpacing: number, fontWeight: string }>} source 文字サイズのトークン
- * @returns {Record<string, [string, { lineHeight: string, letterSpacing: string, fontWeight: string }]>} Tailwind の fontSize
+ * @param {Record<string, { fontSize: number, fontWeight: string, lineHeight?: number, letterSpacing?: number }>} source 文字サイズのトークン
+ * @returns {Record<string, [string, { fontWeight: string, lineHeight?: string, letterSpacing?: string }]>} Tailwind の fontSize
  */
 function toTailwindFontSizes(source) {
   return Object.fromEntries(
@@ -98,9 +98,9 @@ function toTailwindFontSizes(source) {
       [
         `${style.fontSize}px`,
         {
-          lineHeight: `${style.lineHeight}px`,
-          letterSpacing: `${style.letterSpacing}px`,
           fontWeight: style.fontWeight,
+          ...(style.lineHeight && { lineHeight: `${style.lineHeight}px` }),
+          ...(style.letterSpacing && { letterSpacing: `${style.letterSpacing}px` }),
         },
       ],
     ]),

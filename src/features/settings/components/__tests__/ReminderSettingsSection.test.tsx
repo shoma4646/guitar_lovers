@@ -4,7 +4,7 @@ import { colors } from "@/shared/theme";
 import tailwindConfig from "../../../../../tailwind.config.js";
 import { ReminderSettingsSection } from "../ReminderSettingsSection";
 
-const tailwindFontSize: Record<string, readonly (string | { lineHeight: string })[]> =
+const tailwindFontSize: Record<string, readonly (string | { lineHeight?: string })[]> =
   tailwindConfig.theme.extend.fontSize;
 
 /** classNameに含まれる text-<サイズ名> から、行の高さ÷文字サイズを求める */
@@ -15,7 +15,7 @@ function lineHeightRatioOf(className: string | undefined): number {
     .find((name) => name in tailwindFontSize);
   if (sizeName === undefined) throw new Error(`文字サイズのクラスがありません: ${className}`);
   const [fontSize, options] = tailwindFontSize[sizeName];
-  if (typeof fontSize !== "string" || typeof options !== "object") {
+  if (typeof fontSize !== "string" || typeof options !== "object" || options.lineHeight === undefined) {
     throw new Error(`${sizeName}の定義が[文字サイズ, { lineHeight }]の形ではありません`);
   }
   const { lineHeight } = options;

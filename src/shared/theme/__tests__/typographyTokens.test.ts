@@ -1,6 +1,7 @@
 import { textStyles } from "../typography";
 
-type TailwindFontSize = [string, { lineHeight: string; letterSpacing: string; fontWeight: string }];
+type TailwindFontSize = [string, { fontWeight: string; lineHeight?: string; letterSpacing?: string }];
+type TextStyleToken = { fontSize: number; fontWeight: string; lineHeight?: number; letterSpacing?: number };
 type TailwindConfig = { theme: { extend: { fontSize: Record<string, TailwindFontSize> } } };
 
 const { fontSize: tailwindFontSize } = jest.requireActual<TailwindConfig>("../../../../tailwind.config.js").theme.extend;
@@ -15,12 +16,20 @@ describe("文字サイズのトークン", () => {
   });
 
   it.each(Object.entries(textStyles))("%sは、Tailwindのクラスでも同じ大きさ・行の高さ・字間・太さになる", (key, style) => {
-    const [size, options] = tailwindFontSize[toKebab(key)];
+    const { fontSize, fontWeight, lineHeight, letterSpacing }: TextStyleToken = style;
 
-    expect(parseFloat(size)).toBe(style.fontSize);
-    expect(parseFloat(options.lineHeight)).toBe(style.lineHeight);
-    expect(parseFloat(options.letterSpacing)).toBe(style.letterSpacing);
-    expect(options.fontWeight).toBe(style.fontWeight);
+    expect(tailwindFontSize[toKebab(key)]).toEqual([
+      `${fontSize}px`,
+      {
+        fontWeight,
+        ...(lineHeight ? { lineHeight: `${lineHeight}px` } : {}),
+        ...(letterSpacing ? { letterSpacing: `${letterSpacing}px` } : {}),
+      },
+    ]);
+  });
+
+  it("補助ラベルは、Androidで太さと行の高さが崩れる書体名と行の高さを持たない", () => {
+    expect(textStyles.labelXs).toEqual({ fontSize: 11, fontWeight: "600" });
   });
 
   it("どのトークンも11未満の文字を作らない", () => {

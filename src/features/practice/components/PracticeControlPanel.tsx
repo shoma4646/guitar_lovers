@@ -218,7 +218,7 @@ export function PracticeControlPanel({
           </Text>
         </Pressable>
       ) : isValidLoopRange(abLoop) ? null : (
-        <Text style={{ ...textStyles.labelXs, color: colors.onSurfaceVariant }}>
+        <Text style={{ ...textStyles.labelXs, fontWeight: "400", color: colors.onSurfaceVariant }}>
           タップでその位置へ移動（未設定ならその位置を設定）・長押しで地点を設定し直す
         </Text>
       )}
