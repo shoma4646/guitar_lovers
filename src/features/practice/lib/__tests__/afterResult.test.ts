@@ -1,5 +1,5 @@
 import * as fc from "fast-check";
-import { filterOpenMenuEntries, pickNextMenuEntry, planAfterResult } from "../afterResult";
+import { filterOpenMenuEntries, pickNextMenuEntry, planAfterResult, todayMenuCounts } from "../afterResult";
 import { buildTodayMenu } from "../progression";
 import type { PhraseAttempt, PracticePhrase } from "@/shared/types/models";
 
@@ -204,5 +204,28 @@ describe("pickNextMenuEntry: 結果シートのボタン表示と遷移が共有
         },
       ),
     );
+  });
+});
+
+describe("todayMenuCounts: 今日のメニューの本数", () => {
+  it("今日の1本も数え、卒業済みは数えない", () => {
+    const phrases = [
+      makePhrase({ id: "a" }),
+      makePhrase({ id: "b" }),
+      makePhrase({ id: "graduated", currentBpm: 120, initialBpm: 120 }),
+    ];
+
+    expect(todayMenuCounts(buildTodayMenu(phrases, [], NOW))).toEqual({ total: 2, completed: 0, remaining: 2 });
+  });
+
+  it("今日の目標に届いた分だけ、残りから完了へ移る", () => {
+    const phrases = [makePhrase({ id: "a" }), makePhrase({ id: "b" })];
+    const attempts = [makeAttempt({ phraseId: "a", bpm: 90 })];
+
+    expect(todayMenuCounts(buildTodayMenu(phrases, attempts, NOW))).toEqual({ total: 2, completed: 1, remaining: 1 });
+  });
+
+  it("メニューが空なら0本", () => {
+    expect(todayMenuCounts([])).toEqual({ total: 0, completed: 0, remaining: 0 });
   });
 });

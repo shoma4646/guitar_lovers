@@ -4,7 +4,7 @@ import { SettingsScreen } from "../SettingsScreen";
 import { ScrollView, StyleSheet } from "react-native";
 import { Card } from "@/shared/components/molecules/Card";
 import { SCREEN_HORIZONTAL_PADDING } from "@/shared/constants/layout";
-import { colors } from "@/shared/theme";
+import { colors, textStyles } from "@/shared/theme";
 
 const mockBack = jest.fn();
 
@@ -84,11 +84,15 @@ describe("SettingsScreen: タブ画面とそろえた見た目", () => {
     expect(title.props.maxFontSizeMultiplier).toBe(1.3);
   });
 
-  it("セクション見出しに旧デザインの字間と大文字化を残さない", () => {
+  it("セクション見出しは他の画面と同じ見出しの書式で、大文字化しない", () => {
     render(<SettingsScreen />);
 
     const sectionHeader = StyleSheet.flatten(screen.getByRole("header", { name: "アプリについて" }).props.style);
-    expect(sectionHeader.letterSpacing).toBeUndefined();
+    expect(sectionHeader).toMatchObject({
+      fontSize: textStyles.labelSm.fontSize,
+      fontWeight: textStyles.labelSm.fontWeight,
+      letterSpacing: textStyles.labelSm.letterSpacing,
+    });
     expect(sectionHeader.textTransform).toBeUndefined();
   });
 

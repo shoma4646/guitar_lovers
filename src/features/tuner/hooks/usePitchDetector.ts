@@ -15,10 +15,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState, Platform } from "react-native";
 import { useFocusEffect } from "expo-router";
 import { AudioManager, AudioRecorder } from "react-native-audio-api";
-import { PitchDetector } from "pitchy";
-import { createPitchSmoother } from "@/features/tuner/lib/smoothing";
+import { createPitchFrameProcessor } from "@/features/tuner/lib/pitchFrame";
 import { computeRms, rmsToDbfs } from "@/features/tuner/lib/inputLevel";
-import { decimateByAverage, PITCH_DECIMATION_FACTOR } from "@/features/tuner/lib/decimate";
 import { hzDisplayDigits, inputLevelDisplayDigits } from "@/features/tuner/lib/displayDigits";
 import { shouldAutoPause } from "@/features/tuner/lib/silenceAutoPause";
 import { classifyMicPermission, type MicPermissionState } from "@/features/tuner/lib/micPermission";
@@ -59,12 +57,6 @@ const PREFERRED_SAMPLE_RATE = 44100;
 const PREFERRED_BUFFER_LENGTH = 4096;
 /** stateの更新頻度の上限。短いバッファで来る端末でも再描画を抑える */
 const UI_UPDATE_INTERVAL_MS = 50;
-/**
- * pitchyがこのRMS振幅（フルスケール1.0、-66 dBFS）未満のフレームを検出前に捨てる。減衰末期・無音時のオクターブ誤検出を防ぐ。
- * 0.003では実機のマイク入力が全て捨てられて無反応になった。画面の入力レベル表示で実測してから上げる
- */
-export const MIN_VOLUME_RMS = 0.0005;
-
 /** マイク録音の許可の状態を、OSのダイアログを出さずに確認する */
 async function checkMicPermission(): Promise<MicPermissionState> {
   const osStatus = await AudioManager.checkRecordingPermissions();
@@ -111,11 +103,7 @@ export function usePitchDetector(
   const startingRef = useRef(false);
   // stopのたびに進む世代番号。await中にstopされたstartは、続きを実行せず解放して終わる
   const runIdRef = useRef(0);
-  const detectorRef = useRef<{
-    inputLength: number;
-    detector: PitchDetector<Float32Array>;
-  } | null>(null);
-  const smootherRef = useRef(createPitchSmoother());
+  const frameProcessorRef = useRef(createPitchFrameProcessor());
   const lastUiUpdateRef = useRef(0);
   const hzKeyRef = useRef<string | null>(null);
   const hzDisplayKeyRef = useRef(hzDisplayKey);
@@ -137,8 +125,7 @@ export function usePitchDetector(
         await recorder.stop();
       }
     }
-    smootherRef.current.reset();
-    detectorRef.current = null;
+    frameProcessorRef.current.reset();
     restorePlaybackSession();
     hzKeyRef.current = null;
     inputLevelKeyRef.current = null;
@@ -196,21 +183,8 @@ export function usePitchDetector(
           // 一時停止の直後、録音の解放が終わるまでに届いたフレームは捨てる
           if (pausedByUserRef.current) return;
           const pcm = event.buffer.getChannelData(0);
-          const decimated = decimateByAverage(pcm, PITCH_DECIMATION_FACTOR);
-          // 端末によって希望と異なる長さで届くため、実際の長さに合わせて検出器を作り直す
-          if (detectorRef.current?.inputLength !== decimated.length) {
-            const detector = PitchDetector.forFloat32Array(decimated.length);
-            // minVolumeDecibelsはパワー比（10^(dB/10)）で振幅に換算されるため、RMSを直接指定する
-            detector.minVolumeAbsolute = MIN_VOLUME_RMS;
-            detectorRef.current = { inputLength: decimated.length, detector };
-          }
-          const [detectedHz, detectedClarity] = detectorRef.current.detector.findPitch(
-            decimated,
-            event.buffer.sampleRate / PITCH_DECIMATION_FACTOR,
-          );
-          const smoothed = smootherRef.current.push(detectedHz, detectedClarity);
-
           const now = Date.now();
+          const smoothed = frameProcessorRef.current.process(pcm, event.buffer.sampleRate, now);
           if (smoothed !== null) {
             lastSignalAtRef.current = now;
           } else if (shouldAutoPause(lastSignalAtRef.current, now)) {

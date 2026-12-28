@@ -16,6 +16,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { Icon } from "@/shared/components/atoms/Icon";
+import { RoundToggleButton } from "@/shared/components/atoms/RoundToggleButton";
 import { colors } from "@/shared/theme";
 import { BPM_MAX, BPM_MIN } from "@/shared/constants/bpm";
 import { NUMERIC_MAX_FONT_SIZE_MULTIPLIER } from "@/shared/constants/layout";
@@ -181,24 +182,14 @@ export function MetronomeControls({
         <Icon name="add" size={20} color={colors.primary} />
       </Pressable>
 
-      <Pressable
-        onPress={onToggleEnabled}
-        style={{
-          width: 44,
-          height: 44,
-          borderRadius: 22,
-          alignItems: "center",
-          justifyContent: "center",
-          backgroundColor: enabled ? colors.primary : colors.surfaceContainer,
-        }}
+      <RoundToggleButton
+        name="metronome"
+        active={enabled}
         accessibilityRole="switch"
-        accessibilityState={{ checked: enabled }}
         accessibilityLabel="メトロノームの開始・停止"
-      >
-        <Animated.View style={enabled ? pulseStyle : undefined}>
-          <Icon name="metronome" size={20} color={enabled ? colors.onPrimary : colors.onSurfaceVariant} />
-        </Animated.View>
-      </Pressable>
+        onPress={onToggleEnabled}
+        iconStyle={enabled ? pulseStyle : undefined}
+      />
     </View>
   );
 }

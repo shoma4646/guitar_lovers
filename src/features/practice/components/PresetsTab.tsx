@@ -16,6 +16,7 @@ import {
   StyleSheet,
 } from "react-native";
 import { Icon } from "@/shared/components/atoms/Icon";
+import { SectionLabel } from "@/shared/components/atoms/SectionLabel";
 import { colors, radius, shadows } from "@/shared/theme";
 import type { PresetCategory, VideoPreset } from "@/shared/types/models";
 import { usePracticeStore } from "@/stores/practice";
@@ -58,9 +59,7 @@ export function PresetsTab() {
     >
       {Array.from(grouped, ([category, items]) => (
         <View key={category} className="mb-lg">
-          <Text accessibilityRole="header" className="text-label-sm text-on-surface-variant mb-sm" numberOfLines={1}>
-            {CATEGORY_LABELS[category]}
-          </Text>
+          <SectionLabel style={styles.sectionLabel}>{CATEGORY_LABELS[category]}</SectionLabel>
           <View style={{ gap: 16 }}>
             {items.map((preset) => (
               <Pressable
@@ -110,6 +109,9 @@ const shadowStyle = {
 const styles = StyleSheet.create({
   scrollContent: {
     paddingBottom: 32,
+  },
+  sectionLabel: {
+    marginBottom: 12,
   },
   card: {
     flexDirection: "row",

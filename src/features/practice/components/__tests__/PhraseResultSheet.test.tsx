@@ -205,3 +205,40 @@ describe("PhraseResultSheet の文字を大きくしたときの記録ボタン"
     expect(onSubmit).toHaveBeenCalledWith({ result: "ok" }, "finish");
   });
 });
+
+describe("PhraseResultSheet の文字を大きくしたときの要約行と結果ボタン", () => {
+  it("要約の3項目はそれぞれ1行のまま、入らない項目だけ次の行へ送る", () => {
+    render(
+      <PhraseResultSheet
+        visible
+        phrase={phrase}
+        bpm={85}
+        progress={{ phrase, startBpm: 80, currentBpm: 80, targetBpm: 120, progressRatio: 0, gainBpm: 0, graduatedAt: undefined }}
+        attempts={[]}
+        phraseElapsedSeconds={60}
+        completedReps={2}
+        onChangeCompletedReps={jest.fn()}
+        hasNextPhrase
+        isSubmitting={false}
+        onClose={jest.fn()}
+        onSubmit={jest.fn()}
+      />,
+    );
+
+    const details = screen.getByTestId("phrase-result-summary-details");
+    expect(StyleSheet.flatten(details.props.style).flexWrap).toBe("wrap");
+    for (const text of [/^練習時間/, "+5 BPM", "卒業まであと35"]) {
+      expect(within(details).getByText(text).props.numberOfLines).toBe(1);
+    }
+  });
+
+  it.each(["弾けた", "あやしい", "弾けなかった"])("「%s」は折り返さず、縮めて1行に収める", (label) => {
+    setup();
+    expect(screen.getByText(label).props).toMatchObject({
+      numberOfLines: 1,
+      adjustsFontSizeToFit: true,
+      minimumFontScale: 0.8,
+      maxFontSizeMultiplier: 1.3,
+    });
+  });
+});

@@ -11,6 +11,7 @@ import { Button } from "@/shared/components/atoms/Button";
 import { colors } from "@/shared/theme";
 import { usePracticePhrases } from "@/features/practice/api/usePracticePhrases";
 import { usePhraseAttempts } from "@/features/practice/api/usePhraseAttempts";
+import { todayMenuCounts } from "@/features/practice/lib/afterResult";
 import { pickTodayPick } from "@/features/practice/lib/progression";
 import { usePhraseLongPressActions } from "@/features/practice/hooks/usePhraseLongPressActions";
 import { useTodayMenu } from "@/features/practice/hooks/useTodayMenu";
@@ -83,7 +84,7 @@ export function TodayPhraseRows({ onStartPhrase, onOpenAllPhrases, onEditPhrase 
     currentBpm: entry.resolvedCurrentBpm,
     status: entry.today,
   }));
-  const completedCount = rows.filter((row) => row.status.reached).length;
+  const counts = todayMenuCounts(menuItems);
   const visibleRows = rows.slice(0, VISIBLE_COUNT);
   const hasVisibleLeadingIcon = visibleRows.some((row) => needsLeadingIcon(row.entry));
 
@@ -107,7 +108,7 @@ export function TodayPhraseRows({ onStartPhrase, onOpenAllPhrases, onEditPhrase 
         >
           <Text style={{ fontSize: 13, fontWeight: "700", color: colors.onSurface }}>今日のフレーズ</Text>
           <Text style={{ fontSize: 13, color: colors.onSurfaceVariant }}>
-            {rest.length}本中{completedCount}本完了
+            {counts.total}本中{counts.completed}本完了
           </Text>
         </View>
         <Text style={{ flexShrink: 0, fontSize: 11, color: colors.onSurfaceVariant }}>長押しで整理</Text>

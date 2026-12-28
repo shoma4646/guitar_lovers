@@ -14,6 +14,25 @@ export function filterOpenMenuEntries(todayMenu: TodayMenuEntry[]): TodayMenuEnt
   return todayMenu.filter((entry) => entry.priority !== "graduated" && !entry.today.reached);
 }
 
+/** 今日のメニューの本数。今日の1本も含め、卒業済みは数えない */
+export type TodayMenuCounts = {
+  total: number;
+  /** 当日の目標へ到達した本数 */
+  completed: number;
+  /** 今日まだ残っている本数 */
+  remaining: number;
+};
+
+/**
+ * 今日のメニューの本数を数える。本数を出す画面はどこでもここを使う
+ * @param todayMenu - buildTodayMenuの戻り値
+ */
+export function todayMenuCounts(todayMenu: TodayMenuEntry[]): TodayMenuCounts {
+  const total = todayMenu.filter((entry) => entry.priority !== "graduated").length;
+  const remaining = filterOpenMenuEntries(todayMenu).length;
+  return { total, completed: total - remaining, remaining };
+}
+
 /**
  * 「記録して次の1本へ」で進む先を選ぶ。今日まだ残っている行のうち、記録中のフレーズ以外の先頭を返す
  * @param todayMenu - buildTodayMenuの戻り値

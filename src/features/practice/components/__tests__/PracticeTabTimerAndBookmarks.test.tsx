@@ -151,7 +151,7 @@ describe("PracticeTab: 練習タイマーの一時停止・再開・記録", () 
     expect(screen.getByRole("button", { name: "タイマーを計測開始" })).toBeTruthy();
   });
 
-  it("記録に成功した後に続けて「記録」を押すと、同じ時間を保存せず「記録する練習時間がありません」と出る", async () => {
+  it("記録に成功した後に続けて「記録」を押しても、0秒に戻っていて押せず、同じ時間を保存しない", async () => {
     renderWithVideoAndOpenMenu();
     fireEvent.press(screen.getByRole("button", { name: "タイマーを計測開始" }));
     advanceSeconds(40);
@@ -165,7 +165,7 @@ describe("PracticeTab: 練習タイマーの一時停止・再開・記録", () 
       fireEvent.press(screen.getByRole("button", { name: "記録" }));
     });
 
-    expect(alertSpy).toHaveBeenLastCalledWith("記録できません", "記録する練習時間がありません");
+    expect(screen.getByRole("button", { name: "記録" })).toBeDisabled();
     expect(mockSaveSession).toHaveBeenCalledTimes(1);
   });
 });

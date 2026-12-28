@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import { Alert } from "react-native";
 import { createTestQueryClient } from "@/shared/testing/createTestQueryClient";
@@ -117,6 +117,22 @@ function expectAddVideoSheetOpen() {
   expect(usePracticeStore.getState().addVideoSheetOpen).toBe(true);
   expect(screen.getByLabelText("YouTube URL入力")).toBeTruthy();
 }
+
+describe("進捗タブの「フレーズを追加する」の位置", () => {
+  it.each([
+    ["フレーズ0本なら、案内と同じ一覧の領域の中", () => [], true],
+    ["全フレーズ卒業済みなら、一覧の領域の外（下端）", () => [graduatedPhrase], false],
+  ])("%sに1つだけ出す", async (_name, phrases, isInsideList) => {
+    mockPhrases = phrases();
+    await renderTabs();
+
+    const name = /フレーズを追加する/;
+    expect(screen.getAllByRole("button", { name })).toHaveLength(1);
+    const area = within(screen.getByTestId("phrase-list-area"));
+    expect(area.queryAllByRole("button", { name })).toHaveLength(isInsideList ? 1 : 0);
+    expect(area.queryAllByText("練習したいフレーズを登録しよう")).toHaveLength(isInsideList ? 1 : 0);
+  });
+});
 
 describe("進捗タブの「フレーズを追加する」", () => {
   it.each([

@@ -3,7 +3,7 @@ import { AccessibilityInfo, Alert, Modal, type AlertButton } from "react-native"
 import { usePracticeStore } from "@/stores/practice";
 import { describePlayerError } from "@/features/practice/lib/playerError";
 import { isInsideVerticalScroll } from "@/shared/testing/sheetScroll";
-import type { PracticePhrase } from "@/shared/types/models";
+import type { PracticePhrase, RecentVideo } from "@/shared/types/models";
 import { todayGoalBpm } from "@/features/practice/testing/todayGoalBpm";
 import { AddVideoSheet } from "../AddVideoSheet";
 
@@ -24,8 +24,9 @@ const PHRASE: PracticePhrase = {
 jest.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
+let mockRecents: RecentVideo[] = [];
 jest.mock("@/features/practice/api/useRecentVideos", () => ({
-  useRecentVideos: () => ({ data: [] }),
+  useRecentVideos: () => ({ data: mockRecents }),
 }));
 jest.mock("@/features/practice/api/usePracticePhrases", () => ({
   usePracticePhrases: () => ({ data: [] }),
@@ -374,5 +375,18 @@ describe("AddVideoSheet の文字を大きくしたとき", () => {
 
     expect(isInsideVerticalScroll(screen.getByLabelText("YouTube URL入力"))).toBe(true);
     expect(isInsideVerticalScroll(screen.getByText("読み込む"))).toBe(true);
+  });
+});
+
+describe("AddVideoSheet の履歴の見出し", () => {
+  afterEach(() => {
+    mockRecents = [];
+  });
+
+  it("お気に入りタブと同じ「最近見た動画」を、見出しとして出す", () => {
+    mockRecents = [{ videoId: "abc123def45", title: "テスト動画", lastWatchedAt: "2026-09-01T00:00:00.000Z" }];
+    render(<AddVideoSheet visible onClose={jest.fn()} />);
+
+    expect(screen.getByRole("header", { name: "最近見た動画" })).toBeTruthy();
   });
 });

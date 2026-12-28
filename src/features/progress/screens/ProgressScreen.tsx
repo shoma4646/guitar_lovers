@@ -6,6 +6,7 @@
  * → 上達中/卒業のセグメント → フレーズ一覧（余った高さに収まる行数） → 今日の1本を開くボタン。
  * 手動記録の追加・全件表示はシートへ逃がす。
  * 記録の読み出しに失敗したときは、0件の表示ではなく読み込みエラーと再読み込みだけを出す。
+ * フレーズが1本も無いときは、一覧のカードの中に案内と主ボタンをまとめる。
  * 読み込み中は0件の表示や主ボタンを出さず、同じ配置の読み込み表示にする。
  */
 
@@ -228,6 +229,18 @@ export function ProgressScreen() {
     );
   }
 
+  const hasNoPhrases = inProgress.length === 0 && graduated.length === 0;
+  const primaryButton = (
+    <Button
+      label={todayPick ? "今日の1本を開く" : "フレーズを追加する"}
+      onPress={handleOpenToday}
+      variant="primary"
+      size="lg"
+      icon={todayPick ? "play_arrow" : "add"}
+      fullWidth
+    />
+  );
+
   return (
     <ErrorBoundary>
       <ScreenFrame>
@@ -301,7 +314,17 @@ export function ProgressScreen() {
         {/* フレーズ一覧。余った高さを測る領域の中で、カード自体は中身の高さにする */}
         <View testID="phrase-list-area" style={styles.listArea} onLayout={handleListAreaLayout}>
           <Card elevation="low" padding={LIST_CARD_PADDING}>
-            {phraseKind === "active" ? (
+            {hasNoPhrases ? (
+              <View style={styles.emptyState}>
+                <View style={styles.emptyStateText}>
+                  <Text style={styles.emptyStateTitle}>練習したいフレーズを登録しよう</Text>
+                  <Text style={styles.emptyStateDescription}>
+                    フレーズを保存すると、ここにBPMの推移が表示されます
+                  </Text>
+                </View>
+                {primaryButton}
+              </View>
+            ) : phraseKind === "active" ? (
               <PhraseProgressList
                 items={inProgress}
                 emptyReason={graduated.length > 0 ? "allGraduated" : "noPhrases"}
@@ -331,21 +354,16 @@ export function ProgressScreen() {
         </View>
 
         {/* 今日の1本 */}
-        <View style={styles.bottomArea}>
-          <Button
-            label={todayPick ? "今日の1本を開く" : "フレーズを追加する"}
-            onPress={handleOpenToday}
-            variant="primary"
-            size="lg"
-            icon={todayPick ? "play_arrow" : "add"}
-            fullWidth
-          />
-          {todayPick ? (
-            <Text style={styles.bottomCaption} numberOfLines={1}>
-              {todayPick.phrase.name}
-            </Text>
-          ) : null}
-        </View>
+        {hasNoPhrases ? null : (
+          <View style={styles.bottomArea}>
+            {primaryButton}
+            {todayPick ? (
+              <Text style={styles.bottomCaption} numberOfLines={1}>
+                {todayPick.phrase.name}
+              </Text>
+            ) : null}
+          </View>
+        )}
 
         <RecentSessionsSheet
           visible={showRecentSheet}
@@ -508,6 +526,22 @@ const styles = StyleSheet.create({
   showMoreButton: {
     alignSelf: "flex-start",
     paddingHorizontal: 0,
+  },
+  emptyState: {
+    gap: 12,
+  },
+  emptyStateText: {
+    gap: 4,
+  },
+  emptyStateTitle: {
+    fontSize: 17,
+    fontWeight: "800",
+    color: colors.onSurface,
+  },
+  emptyStateDescription: {
+    fontSize: 13,
+    lineHeight: 18,
+    color: colors.onSurfaceVariant,
   },
   bottomArea: {
     gap: 4,

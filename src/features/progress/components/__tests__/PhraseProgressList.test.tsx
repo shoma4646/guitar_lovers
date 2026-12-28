@@ -15,7 +15,7 @@ const summary = {
 } as PhraseProgressSummary;
 
 describe("PhraseProgressList の行の並び", () => {
-  it("名前は1行を単独で使い、範囲は名前と同じ行に入らない", () => {
+  it("名前は1行で、開始BPMだけを隣に添え、範囲は同じ行に入らない", () => {
     render(<PhraseProgressList items={[summary]} />);
     const name = screen.getByText(LONG_NAME);
     const range = screen.getByTestId("phrase-progress-range");
@@ -24,7 +24,14 @@ describe("PhraseProgressList の行の並び", () => {
     expect(meterLine.findAll(() => true)).toContain(range);
     expect(meterLine.findAll(() => true)).not.toContain(name);
     expect(name.props.numberOfLines).toBe(1);
-    expect(range).toHaveTextContent("150 → 180 / 目標200");
+    expect(range).toHaveTextContent("現在 180 / 目標 200");
+    expect(meterLine.findAll(() => true)).not.toContain(screen.getByText("開始 150"));
+  });
+
+  it("矢印は「前回 → 今日の目標」だけに使い、進捗の行には出さない", () => {
+    render(<PhraseProgressList items={[summary]} />);
+
+    expect(screen.queryByText(/→/)).toBeNull();
   });
 
   it("範囲は進捗バーと同じ2段目に並ぶ", () => {
@@ -37,7 +44,7 @@ describe("PhraseProgressList の行の並び", () => {
 
   it("行は最低56ptの高さを保ち、文字が大きいときは縮まずに伸びる", () => {
     render(<PhraseProgressList items={[summary]} />);
-    const row = screen.getByLabelText(`${LONG_NAME}、開始150から目標200のうち現在180`);
+    const row = screen.getByLabelText(`${LONG_NAME}、開始150、現在180、目標200BPM`);
     const style = StyleSheet.flatten(row.props.style);
 
     expect(style.minHeight).toBe(56);
@@ -67,7 +74,7 @@ describe("PhraseProgressList の範囲欄の幅", () => {
     });
   }
 
-  it("桁数の違う行でも、範囲欄は最長の表示「999 → 999 / 目標999」の幅を共通の最小幅にして右揃えにする", () => {
+  it("桁数の違う行でも、範囲欄は最長の表示「現在 999 / 目標 999」の幅を共通の最小幅にして右揃えにする", () => {
     render(<PhraseProgressList items={[wide, narrow]} />);
     layoutTemplate(140.4);
 
@@ -79,7 +86,7 @@ describe("PhraseProgressList の範囲欄の幅", () => {
       expect(style.textAlign).toBe("right");
     }
     expect(screen.getByTestId("phrase-progress-range-template", { includeHiddenElements: true })).toHaveTextContent(
-      "999 → 999 / 目標999",
+      "現在 999 / 目標 999",
     );
   });
 
@@ -93,7 +100,7 @@ describe("PhraseProgressList の範囲欄の幅", () => {
     expect(StyleSheet.flatten(template.props.style)).toEqual(
       StyleSheet.flatten([range.props.style, { minWidth: undefined }]),
     );
-    expect(screen.queryByText("999 → 999 / 目標999")).toBeNull();
+    expect(screen.queryByText("現在 999 / 目標 999")).toBeNull();
   });
 });
 

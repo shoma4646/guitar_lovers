@@ -131,7 +131,7 @@ export function TodayPickCard({ onStartPhrase, onTryPreset, onOpenAddVideo, onEd
             </Text>
           </View>
           <View style={{ flex: 1 }}>
-            <Text style={{ fontSize: 12, color: colors.onSurfaceVariant }} numberOfLines={2}>
+            <Text style={{ fontSize: fontSize.bodyXs, color: colors.onSurfaceVariant }} numberOfLines={2}>
               {reason}
             </Text>
             <Text style={{ fontSize: 12, fontWeight: "700", color: colors.onSurface }}>
@@ -254,22 +254,27 @@ function FirstStepsCard({ onOpenAddVideo, onTryPreset }: FirstStepsCardProps) {
       </View>
       <View style={{ gap: 6 }}>
         {FIRST_STEPS.map((step, index) => (
-          <View key={step} style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+          <View key={step} style={{ flexDirection: "row", alignItems: "flex-start", gap: 8 }}>
             <View
+              testID={`first-step-number-${index + 1}`}
               style={{
-                width: 20,
-                height: 20,
+                minWidth: 20,
+                minHeight: 20,
+                paddingHorizontal: 4,
                 borderRadius: radius.pill,
                 alignItems: "center",
                 justifyContent: "center",
                 backgroundColor: colors.primaryFixed,
               }}
             >
-              <Text style={{ fontSize: 11, fontWeight: "800", color: colors.onPrimaryFixedVariant }}>
+              <Text
+                maxFontSizeMultiplier={1.3}
+                style={{ fontSize: 11, fontWeight: "800", color: colors.onPrimaryFixedVariant }}
+              >
                 {index + 1}
               </Text>
             </View>
-            <Text style={{ flex: 1, fontSize: 13, color: colors.onSurfaceVariant }} numberOfLines={1}>
+            <Text style={{ flex: 1, fontSize: 13, lineHeight: 20, color: colors.onSurfaceVariant }}>
               {step}
             </Text>
           </View>

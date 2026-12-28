@@ -4,7 +4,9 @@
  * 各タブは縦スクロールなしで1画面に収める方針のため、高さ予算の前提をここに集約する。
  */
 
-/** タブバーのうちホームインジケータを除いた高さ */
+import { textStyles } from "@/shared/theme/typography";
+
+/** 標準の文字サイズでの、タブバーのうちホームインジケータを除いた高さ */
 export const TAB_BAR_CONTENT_HEIGHT = 56;
 
 /** タブバー上端の罫線からタブ項目までの余白 */
@@ -21,6 +23,18 @@ export const TAB_ICON_PILL_HEIGHT = 28;
 
 /** タブのアイコンとラベルの間隔 */
 export const TAB_LABEL_MARGIN_TOP = 3;
+
+/** タブのラベルの文字サイズ拡大の上限。これ以上拡大すると、1タブの幅に「チューナー」が入らない */
+export const TAB_LABEL_MAX_FONT_SIZE_MULTIPLIER = 1.3;
+
+/**
+ * ラベルの拡大率から、タブバーのうちホームインジケータを除いた高さを返す
+ * @param labelScale - ラベルの文字サイズの倍率。標準より小さくても高さは縮めない
+ */
+export function tabBarContentHeight(labelScale: number): number {
+  const scale = Math.min(Math.max(labelScale, 1), TAB_LABEL_MAX_FONT_SIZE_MULTIPLIER);
+  return TAB_BAR_CONTENT_HEIGHT + textStyles.labelSm.lineHeight * (scale - 1);
+}
 
 /** 1画面に収めるために最低限必要な作業領域の高さ。これを下回る端末ではスクロールへ切り替える */
 export const MIN_ONE_SCREEN_BUDGET = 680;

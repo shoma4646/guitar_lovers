@@ -19,6 +19,7 @@ import {
 } from "react-native";
 import { randomUUID } from "expo-crypto";
 import { Icon } from "@/shared/components/atoms/Icon";
+import { SectionLabel } from "@/shared/components/atoms/SectionLabel";
 import { ReadErrorCard } from "@/shared/components/molecules/ReadErrorCard";
 import { UndoToast } from "@/shared/components/molecules/UndoToast";
 import { readStatus, refetchAll } from "@/shared/lib/readFailure";
@@ -127,9 +128,7 @@ export function FavoritesTab() {
         showsVerticalScrollIndicator={false}
       >
         {/* 最近の動画 */}
-        <Text accessibilityRole="header" className="text-label-sm text-on-surface-variant mb-sm" numberOfLines={1}>
-          最近見た動画
-        </Text>
+        <SectionLabel style={styles.sectionLabel}>最近見た動画</SectionLabel>
         <View style={{ gap: 16 }}>
           {readStatus(recentsQuery) === "error" ? (
             <ReadErrorCard title="最近見た動画を読み込めませんでした" onRetry={() => refetchAll(recentsQuery)} />
@@ -197,9 +196,7 @@ export function FavoritesTab() {
         </View>
 
         {/* お気に入り */}
-        <Text accessibilityRole="header" className="text-label-sm text-on-surface-variant mt-xl mb-sm" numberOfLines={1}>
-          お気に入り
-        </Text>
+        <SectionLabel style={[styles.sectionLabel, styles.sectionLabelBelow]}>お気に入り</SectionLabel>
         <View style={{ gap: 16 }}>
           {readStatus(favoritesQuery) === "error" ? (
             <ReadErrorCard title="お気に入りを読み込めませんでした" onRetry={() => refetchAll(favoritesQuery)} />
@@ -286,6 +283,12 @@ const shadowStyle = {
 const styles = StyleSheet.create({
   scrollContent: {
     paddingBottom: 32,
+  },
+  sectionLabel: {
+    marginBottom: 12,
+  },
+  sectionLabelBelow: {
+    marginTop: 32,
   },
   songCard: {
     flexDirection: "row",

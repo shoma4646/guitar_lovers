@@ -31,6 +31,7 @@ import { useTunerSettings } from "@/features/tuner/api/useTunerSettings";
 import { useSaveTunerSettings } from "@/features/tuner/api/useSaveTunerSettings";
 import { ErrorBoundary } from "@/shared/components/molecules/ErrorBoundary";
 import { useReducedMotion } from "@/shared/hooks/useReducedMotion";
+import { useAnnounceOnChange } from "@/shared/hooks/useAnnounceOnChange";
 import { useKeepAwakeWhileFocused } from "@/shared/hooks/useKeepAwakeWhileFocused";
 import {
   usePitchDetector,
@@ -257,6 +258,13 @@ export function TunerScreen() {
               ? describeTuning(currentState, `${STRING_NUMBERS[focusedStringIndex]}弦`)
               : "弦を1本ずつ鳴らしてください";
 
+  const stoppedWithoutUserAction =
+    pausedForSilence ||
+    (!pausedByUser &&
+      (status === "error" || status === "needsPermission" || status === "denied" || status === "blocked"));
+  // 告知APIはiOSとAndroidの両方で読まれる。バッジにライブリージョンも付けると、Androidで二重に読まれる
+  useAnnounceOnChange(stoppedWithoutUserAction ? badgeText : null);
+
   const badgeTone: BadgeTone = pausedByUser
     ? "idle"
     : status === "denied" || status === "blocked" || status === "error"
@@ -347,13 +355,7 @@ export function TunerScreen() {
             </View>
 
             <View style={[styles.badge, { backgroundColor: badgeStyle.bg }]}>
-              {/* 判定中は告知APIで読み上げるため、Androidで二重に読まれないようライブリージョンを切る */}
-              <Text
-                style={[styles.badgeText, { color: badgeStyle.fg }]}
-                accessibilityLiveRegion={isJudging ? "none" : "polite"}
-              >
-                {badgeText}
-              </Text>
+              <Text style={[styles.badgeText, { color: badgeStyle.fg }]}>{badgeText}</Text>
             </View>
 
             {showsMicPermissionGuide && (

@@ -1,7 +1,8 @@
 import fs from "fs";
 import path from "path";
+import { Platform } from "react-native";
 import type { ReactElement } from "react";
-import { render } from "@testing-library/react-native";
+import { render, screen } from "@testing-library/react-native";
 import TabLayout from "@/app/(tabs)/_layout";
 
 type MockTabOptions = {
@@ -9,10 +10,17 @@ type MockTabOptions = {
   tabBarIcon?: (props: { focused: boolean }) => ReactElement<{ name: string }>;
 };
 
+type MockTabsOptions = {
+  tabBarStyle: { height: number };
+  tabBarLabel?: (props: { children: string; color: string }) => ReactElement;
+};
+
+let mockTabsOptions: MockTabsOptions;
 const mockScreenOptions: Record<string, MockTabOptions> = {};
 
 jest.mock("expo-router", () => {
-  function Tabs({ children }: { children: React.ReactNode }) {
+  function Tabs({ children, screenOptions }: { children: React.ReactNode; screenOptions: MockTabsOptions }) {
+    mockTabsOptions = screenOptions;
     return children;
   }
   function Screen({ name, options }: { name: string; options: MockTabOptions }) {
@@ -22,6 +30,11 @@ jest.mock("expo-router", () => {
   Tabs.Screen = Screen;
   return { Tabs };
 });
+let mockWindow = { width: 360, height: 800, scale: 3, fontScale: 1 };
+jest.mock("react-native/Libraries/Utilities/useWindowDimensions", () => ({
+  __esModule: true,
+  default: () => mockWindow,
+}));
 jest.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 34, left: 0, right: 0 }),
 }));
@@ -33,6 +46,46 @@ describe("下部タブのラベル", () => {
     expect(mockScreenOptions.practice?.title).toBe("練習");
     expect(mockScreenOptions.progress?.title).toBe("進捗");
     expect(mockScreenOptions.tuner?.title).toBe("チューナー");
+  });
+});
+
+describe("下部タブのラベルの文字サイズ拡大", () => {
+  const originalOS = Platform.OS;
+
+  afterEach(() => {
+    Platform.OS = originalOS;
+  });
+
+  function renderWith(os: typeof Platform.OS, fontScale: number) {
+    Platform.OS = os;
+    mockWindow = { ...mockWindow, fontScale };
+    render(<TabLayout />);
+  }
+
+  it("Androidでも標準の文字サイズなら、タブバーの高さは変わらない", () => {
+    renderWith("android", 1);
+    expect(mockTabsOptions.tabBarStyle.height).toBe(56 + 34);
+  });
+
+  it("Androidでは拡大を1.3倍で止めて1行に縮め、その分だけタブバーを高くする", () => {
+    renderWith("android", 2);
+
+    const Label = mockTabsOptions.tabBarLabel;
+    if (!Label) throw new Error("tabBarLabel が無い");
+    render(<Label color="#000">チューナー</Label>);
+    expect(screen.getByText("チューナー").props).toMatchObject({
+      numberOfLines: 1,
+      adjustsFontSizeToFit: true,
+      maxFontSizeMultiplier: 1.3,
+    });
+    expect(mockTabsOptions.tabBarStyle.height).toBeCloseTo(59.9 + 34, 5);
+  });
+
+  it.each([1, 2])("iOSでは文字サイズが%s倍でも、ラベルと高さをライブラリ任せのまま変えない", (fontScale) => {
+    renderWith("ios", fontScale);
+
+    expect(mockTabsOptions.tabBarLabel).toBeUndefined();
+    expect(mockTabsOptions.tabBarStyle.height).toBe(56 + 34);
   });
 });
 

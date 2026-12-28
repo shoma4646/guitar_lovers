@@ -29,7 +29,7 @@ import { useVideoPresets } from "@/features/practice/api/useVideoPresets";
 import { useReminderPermissionPrompt } from "@/features/reminder/hooks/useReminderPermissionPrompt";
 import { resolveCurrentBpm, resolveTodayProgress } from "@/features/practice/lib/progression";
 import { buildPhraseAttempt, buildPracticePhrase } from "@/features/practice/lib/practiceRecords";
-import { filterOpenMenuEntries, pickNextMenuEntry, planAfterResult } from "@/features/practice/lib/afterResult";
+import { pickNextMenuEntry, planAfterResult, todayMenuCounts } from "@/features/practice/lib/afterResult";
 import { summarizePhraseProgress } from "@/features/progress/lib/phraseProgress";
 import { formatSpokenDuration } from "@/features/practice/lib/formatters";
 import {
@@ -449,10 +449,6 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
   );
   const todayMenu = useTodayMenu();
 
-  // 卒業済みに加え、当日すでに目標へ到達したフレーズも除いた「今日まだ残っている」メニュー。
-  // ヘッダーの「残りN本」表示と「次の1本へ」の候補選びの両方をこの1つの集合に揃える
-  const openMenuEntries = useMemo(() => filterOpenMenuEntries(todayMenu), [todayMenu]);
-
   const handleSubmitResult = useCallback(
     async ({ result }: { result: "ok" | "partial" | "ng" }, action: "next" | "finish") => {
       // stateの更新は次のレンダーまで反映されないため、同一イベントループ内の二度押しは
@@ -635,7 +631,7 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
       }
     : null;
 
-  const remainingCount = openMenuEntries.length;
+  const { remaining: remainingCount } = todayMenuCounts(todayMenu);
   const nextMenuEntry = activePractice ? pickNextMenuEntry(todayMenu, activePractice.phrase.id) : undefined;
   const headerTitle = activePractice?.phrase.name ?? (videoTitle || "動画を再生中");
   const headerSubtitle = activePractice ? `今日の1本・残り${remainingCount}本` : null;

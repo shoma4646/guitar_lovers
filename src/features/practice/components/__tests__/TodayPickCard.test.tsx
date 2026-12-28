@@ -64,6 +64,20 @@ describe("TodayPickCard（フレーズ0本の空状態）", () => {
   });
 });
 
+describe("TodayPickCard（初回の手順の文字を大きくしたとき）", () => {
+  it("番号の丸は文字に合わせて伸び、手順の文は省略せず折り返す", () => {
+    render(<TodayPickCard onEditPhrase={jest.fn()} onStartPhrase={jest.fn()} onTryPreset={jest.fn()} onOpenAddVideo={jest.fn()} />);
+
+    const circle = screen.getByTestId("first-step-number-1");
+    const style = StyleSheet.flatten(circle.props.style);
+    expect(style).toMatchObject({ minWidth: 20, minHeight: 20 });
+    expect(style.width).toBeUndefined();
+    expect(style.height).toBeUndefined();
+    expect(within(circle).getByText("1").props.maxFontSizeMultiplier).toBe(1.3);
+    expect(screen.getByText("翌日からワンタップで練習").props.numberOfLines).toBeUndefined();
+  });
+});
+
 describe("TodayPickCard（全フレーズ卒業済み）", () => {
   it("「動画を追加」ボタンを出し、押すと動画追加を開く", () => {
     mockPhrasesQuery.data = [

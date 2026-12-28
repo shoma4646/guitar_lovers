@@ -3,8 +3,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   MAX_ONE_SCREEN_FONT_SCALE,
   MIN_ONE_SCREEN_BUDGET,
-  TAB_BAR_CONTENT_HEIGHT,
 } from "@/shared/constants/layout";
+import { useTabBarContentHeight } from "./useTabBarContentHeight";
 
 /**
  * タブ画面の作業領域の高さと文字サイズ設定から、スクロールなしの1画面に収まるかを返す
@@ -13,6 +13,7 @@ import {
 export function useFitsOneScreen(minBudget: number = MIN_ONE_SCREEN_BUDGET): boolean {
   const { height, fontScale } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const budget = height - insets.top - (TAB_BAR_CONTENT_HEIGHT + insets.bottom);
+  const tabBarHeight = useTabBarContentHeight();
+  const budget = height - insets.top - (tabBarHeight + insets.bottom);
   return budget >= minBudget && fontScale <= MAX_ONE_SCREEN_FONT_SCALE;
 }
