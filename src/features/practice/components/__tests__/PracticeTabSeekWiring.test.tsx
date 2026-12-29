@@ -13,7 +13,7 @@ jest.mock("react-native-safe-area-context", () => ({
 jest.mock("expo-router", () => ({ useRouter: () => ({ push: jest.fn() }), useFocusEffect: () => {} }));
 jest.mock("expo-crypto", () => ({ randomUUID: () => "uuid" }));
 jest.mock("@/features/practice/api/useSavePracticePhrase", () => ({
-  useSavePracticePhrase: () => ({ mutateAsync: jest.fn() }),
+  useSavePracticePhrase: () => ({ mutateAsync: mockSavePhrase }),
 }));
 jest.mock("@/features/practice/api/useRecordPhraseResult", () => ({
   useRecordPhraseResult: () => ({ mutateAsync: jest.fn() }),
@@ -53,15 +53,18 @@ type PanelProps = {
   onTapPoint: (point: "A" | "B") => void;
   onPlayFromA: () => void;
   onTogglePlaying: () => void;
+  onOpenSavePhrase: () => void;
   isPlaying: boolean;
 };
 type SaveProps = {
   range: { pointA: number; pointB: number } | null;
   canNudge: (point: "A" | "B", delta: number) => boolean;
+  onSave: (input: { name: string; currentBpm: number; targetBpm: number }) => Promise<void>;
   onNudge: (point: "A" | "B", delta: number) => void;
 };
 type MenuProps = { onSeekBookmark: (time: number) => void };
 
+const mockSavePhrase = jest.fn(async (_phrase: unknown) => {});
 const mockSettings = { loopGapSec: 0, countsLoops: true };
 const mockPlayer = {
   posted: [] as Record<string, unknown>[],
@@ -162,8 +165,19 @@ describe("PracticeTab のシークバー操作で送る命令", () => {
     expect(mockPlayer.posted).toEqual([{ action: "pause" }, { action: "seek", time: 30 }, { action: "play" }]);
   });
 
-  it("停止中にドラッグして離しても再生しない", () => {
+  it("自動で始まる再生の読み込み待ちの間にドラッグしても、再生に戻る", () => {
     const { panel } = renderReadyVideo({ pointA: null, pointB: null });
+
+    act(() => panel.onScrubStart());
+    act(() => panel.onScrubEnd(30));
+
+    expect(mockPlayer.posted.at(-1)).toEqual({ action: "play" });
+  });
+
+  it("YouTube側で止めた後にドラッグして離しても再生しない", () => {
+    const { panel } = renderReadyVideo({ pointA: null, pointB: null });
+    act(() => mockPlayer.onPlayingChange?.(true));
+    act(() => mockPlayer.onPlayingChange?.(false));
 
     act(() => panel.onScrubStart());
     act(() => panel.onScrubEnd(30));
@@ -175,8 +189,9 @@ describe("PracticeTab のシークバー操作で送る命令", () => {
     const { panel } = renderReadyVideo({ pointA: null, pointB: null });
     act(() => mockPlayer.onPlayingChange?.(true));
     act(() => panel.onScrubStart());
-    act(() => mockPlayer.onPlayingChange?.(false));
     act(() => panel.onScrubEnd(30));
+    // 1回目のドラッグで止めたときの知らせが、再生の命令より後に届く
+    act(() => mockPlayer.onPlayingChange?.(false));
     act(() => panel.onScrubStart());
     act(() => panel.onScrubEnd(40));
 
@@ -185,6 +200,7 @@ describe("PracticeTab のシークバー操作で送る命令", () => {
 
   it("ドラッグが中断されたらシークせず、再生中だったときだけ再生に戻す", () => {
     const { panel } = renderReadyVideo({ pointA: null, pointB: null });
+    act(() => mockPlayer.onPlayingChange?.(false));
     act(() => panel.onScrubStart());
     act(() => panel.onScrubCancel());
     expect(mockPlayer.posted).toEqual([{ action: "pause" }]);
@@ -268,6 +284,13 @@ describe("PracticeTab の区間の微調整", () => {
     expect(mockPlayer.posted).toContainEqual({ action: "seek", time: 41.5 });
   });
 
+  it("動かした後に保存したフレーズの区間は、動かした後の値になる", async () => {
+    renderReadyVideo({ pointA: 12.3, pointB: 42.6 });
+    act(() => mockChildren.save?.onNudge("A", 0.1));
+    await act(async () => mockChildren.save?.onSave({ name: "リフ", currentBpm: 80, targetBpm: 120 }));
+    expect(mockSavePhrase).toHaveBeenCalledWith(expect.objectContaining({ startSec: 12.4, endSec: 42.6 }));
+  });
+
   it("動画の長さを超える向きには動かせない", () => {
     renderReadyVideo({ pointA: 12, pointB: 200 });
     expect(mockChildren.save?.canNudge("B", 0.1)).toBe(false);
@@ -309,6 +332,14 @@ describe("ABループを1周弾き終えたとき", () => {
     startPractice();
     act(() => mockPlayer.onLoopCompleted?.());
     expect(reps()).toBe(1);
+  });
+
+  it("保存シートを開いている間は数えない", () => {
+    renderReadyVideo({ pointA: 10, pointB: 20 });
+    startPractice();
+    act(() => mockChildren.panel?.onOpenSavePhrase());
+    act(() => mockPlayer.onLoopCompleted?.());
+    expect(reps()).toBe(0);
   });
 
   it("設定がOFFなら数えず、練習中でなければ何も起きない", () => {

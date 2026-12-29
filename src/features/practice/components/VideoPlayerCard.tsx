@@ -50,7 +50,7 @@ type Props = {
   onPlayingChange: (playing: boolean) => void;
   /** 再生速度が、アプリで選べる別の速度に変わったとき。プレイヤーの設定メニューで変えた場合も含む */
   onRateChange: (rate: PlaybackRate) => void;
-  /** ABループの区間を、途中でシークせずに1周弾き終えてA点へ戻ったとき */
+  /** ABループの区間を、A点からB点までシークせずに弾き終えてA点へ戻ったとき */
   onLoopCompleted: () => void;
 };
 

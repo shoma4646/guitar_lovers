@@ -373,6 +373,7 @@ async function writeObject(key: string, value: unknown): Promise<void> {
  * 9: 練習結果を月ごとの枠に分けた（Androidでは1つの枠を約2MBまでしか読めないため）。既存のデータは練習結果を読むときに分ける
  * 10: 練習セッションに、日付だけが正しく時刻は仮のものである印（timeUnknown、任意）を足した。既存のデータは変換しない
  * 11: 練習結果に、練習した秒数（durationSec、任意）と再生速度（playbackRate、任意）を足した。既存のデータは変換しない
+ * 12: 練習設定（practice_settings）の保存先を足した。既存のデータは変換しない
  */
 export const SCHEMA_VERSION = 12;
 
@@ -724,12 +725,17 @@ export function getPracticeSettings(): Promise<PracticeSettings> {
 }
 
 /**
- * 練習設定を保存し、保存した設定を返す
- * @param settings - 保存する設定
+ * 練習設定の一部を更新し、更新後の設定を返す
+ * @param patch - 更新するフィールドの差分
  */
-export function savePracticeSettings(settings: PracticeSettings): Promise<PracticeSettings> {
+export function updatePracticeSettings(patch: Partial<PracticeSettings>): Promise<PracticeSettings> {
   return serialized(async () => {
-    const valid = parseForWrite(STORAGE_KEYS.PRACTICE_SETTINGS, practiceSettingsSchema, settings);
+    const stored = await readObject(
+      STORAGE_KEYS.PRACTICE_SETTINGS,
+      practiceSettingsSchema,
+      DEFAULT_PRACTICE_SETTINGS
+    );
+    const valid = parseForWrite(STORAGE_KEYS.PRACTICE_SETTINGS, practiceSettingsSchema, { ...stored, ...patch });
     await writeObject(STORAGE_KEYS.PRACTICE_SETTINGS, valid);
     return valid;
   });

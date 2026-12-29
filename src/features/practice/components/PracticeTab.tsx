@@ -28,6 +28,7 @@ import { PhraseNotFoundError } from "@/shared/services/storage";
 import { truncatePhraseName } from "@/shared/lib/truncatePhraseName";
 import { useRunAfterDismiss } from "@/shared/hooks/useRunAfterDismiss";
 import { usePracticeSettings } from "@/features/practice/api/usePracticeSettings";
+import { usePlayIntent } from "@/features/practice/hooks/usePlayIntent";
 import { useCountRep } from "@/features/practice/hooks/useCountRep";
 import { useVideoPresets } from "@/features/practice/api/useVideoPresets";
 import { useReminderPermissionPrompt } from "@/features/reminder/hooks/useReminderPermissionPrompt";
@@ -202,9 +203,14 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
   const { schedule: runAfterSaveDismissed, flush: handleSaveDismissed } = useRunAfterDismiss();
   const notifySheetDismissed = usePracticeStore((s) => s.notifySheetDismissed);
 
-  const sendToPlayer = useCallback<SendToPlayer>((cmd) => {
-    webViewRef.current?.postMessage(JSON.stringify(cmd));
-  }, []);
+  const { reset: resetPlayIntent, noteCommand, noteState, wantsPlaying } = usePlayIntent();
+  const sendToPlayer = useCallback<SendToPlayer>(
+    (cmd) => {
+      noteCommand(cmd);
+      webViewRef.current?.postMessage(JSON.stringify(cmd));
+    },
+    [noteCommand],
+  );
   const isPlayerMounted = useCallback(() => webViewRef.current !== null, []);
   const isPlayerHidden = usePausePlayerOnBlur(sendToPlayer, isPlayerMounted);
   const resendLoopToPlayer = useSyncPlayerLoop(abLoop, settings.loopGapSec, sendToPlayer);
@@ -230,14 +236,17 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
   const currentTimeShared = useSharedValue(0);
 
   const [isVideoPlaying, setIsVideoPlaying] = useState(false);
-  const isVideoPlayingRef = useRef(false);
-  const handlePlayingChange = useCallback((playing: boolean) => {
-    isVideoPlayingRef.current = playing;
-    setIsVideoPlaying(playing);
-  }, []);
+  const handlePlayingChange = useCallback(
+    (playing: boolean) => {
+      noteState(playing);
+      setIsVideoPlaying(playing);
+    },
+    [noteState],
+  );
   const handleLoopCompleted = useCallback(() => {
-    if (settings.countsLoops) countRep();
-  }, [settings.countsLoops, countRep]);
+    // 保存シートを開いている間は、区間を聴いて確かめているだけなので数えない
+    if (settings.countsLoops && !showSavePhrase) countRep();
+  }, [settings.countsLoops, showSavePhrase, countRep]);
 
   // プレイヤーを作り直すと開始位置から再生し直すため、前のプレイヤーの再生位置を持ち越さない
   useEffect(() => {
@@ -246,8 +255,9 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
     currentTimeShared.value = startSeconds;
   }, [videoLoadNonce, currentTimeShared]);
   useEffect(() => {
-    handlePlayingChange(false);
-  }, [videoLoadNonce, handlePlayingChange]);
+    resetPlayIntent(!usePracticeStore.getState().videoStartsPaused);
+    setIsVideoPlaying(false);
+  }, [videoLoadNonce, resetPlayIntent]);
 
   const handleTimeUpdate = useCallback(
     (time: number) => {
@@ -298,8 +308,8 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
   }, [videoRetargetNonce, resendLoopToPlayer, sendToPlayer, currentTimeShared]);
 
   const handleTogglePlaying = useCallback(() => {
-    sendToPlayer({ action: isVideoPlayingRef.current ? "pause" : "play" });
-  }, [sendToPlayer]);
+    sendToPlayer({ action: isVideoPlaying ? "pause" : "play" });
+  }, [isVideoPlaying, sendToPlayer]);
 
   /** 指定した位置へ移す。プレイヤーからの再生位置の知らせ（約200msごと）を待たず、シークバーもすぐ動かす */
   const seekTo = useCallback(
@@ -320,15 +330,12 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
 
   const wasPlayingBeforeScrubRef = useRef(false);
   const resumeAfterScrub = useCallback(() => {
-    if (!wasPlayingBeforeScrubRef.current) return;
-    sendToPlayer({ action: "play" });
-    // 再生に戻った知らせが届く前にもう一度ドラッグしても、停止中だったとみなさない
-    isVideoPlayingRef.current = true;
+    if (wasPlayingBeforeScrubRef.current) sendToPlayer({ action: "play" });
   }, [sendToPlayer]);
   const handleScrubStart = useCallback(() => {
-    wasPlayingBeforeScrubRef.current = isVideoPlayingRef.current;
+    wasPlayingBeforeScrubRef.current = wantsPlaying();
     sendToPlayer({ action: "pause" });
-  }, [sendToPlayer]);
+  }, [sendToPlayer, wantsPlaying]);
 
   const handleScrubEnd = useCallback(
     (time: number) => {
@@ -472,12 +479,12 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
     beginResultEntry(randomUUID());
     setPhraseElapsedSeconds(activePractice ? phrasePracticeSeconds(activePractice.startedAt, Date.now()) : null);
     metronomeEnabledBeforeFinishRef.current = metronomeEnabled;
-    videoPlayingBeforeFinishRef.current = isVideoPlayingRef.current;
+    videoPlayingBeforeFinishRef.current = wantsPlaying();
     sendToPlayer({ action: "pause" });
     setMetronomeEnabled(false);
     setGraduation(null);
     setShowResultSheet(true);
-  }, [activePractice, beginResultEntry, metronomeEnabled, sendToPlayer, setMetronomeEnabled]);
+  }, [activePractice, beginResultEntry, metronomeEnabled, sendToPlayer, setMetronomeEnabled, wantsPlaying]);
 
   const resultEntryRequest = usePracticeStore((s) => s.resultEntryRequest);
   const clearResultEntryRequest = usePracticeStore((s) => s.clearResultEntryRequest);

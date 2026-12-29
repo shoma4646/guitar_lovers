@@ -123,7 +123,12 @@ export function SavePhraseSheet({
     >
       <View style={{ gap: 12, paddingTop: 8, paddingBottom: 8 }}>
         {range !== null && (
-          <PhraseRangeEditor pointA={range.pointA} pointB={range.pointB} canNudge={canNudge} onNudge={onNudge} />
+          <PhraseRangeEditor
+            pointA={range.pointA}
+            pointB={range.pointB}
+            canNudge={(point, deltaSec) => !isSaving && canNudge(point, deltaSec)}
+            onNudge={onNudge}
+          />
         )}
 
         <View style={{ gap: 4 }}>

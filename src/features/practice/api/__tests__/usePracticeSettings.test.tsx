@@ -2,17 +2,17 @@ import type { ReactNode } from "react";
 import { Alert } from "react-native";
 import { act, renderHook, waitFor } from "@testing-library/react-native";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { getPracticeSettings, savePracticeSettings } from "@/shared/services/storage";
+import { getPracticeSettings, updatePracticeSettings } from "@/shared/services/storage";
 import { usePracticeSettings } from "../usePracticeSettings";
 
 jest.mock("@/shared/services/storage", () => ({
   getPracticeSettings: jest.fn(),
-  savePracticeSettings: jest.fn(),
+  updatePracticeSettings: jest.fn(),
   StorageValidationError: class extends Error {},
 }));
 
 const get = getPracticeSettings as jest.Mock;
-const save = savePracticeSettings as jest.Mock;
+const save = updatePracticeSettings as jest.Mock;
 
 function setup() {
   const client = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity }, mutations: { gcTime: Infinity } } });
@@ -25,7 +25,7 @@ function setup() {
 beforeEach(() => {
   jest.clearAllMocks();
   get.mockResolvedValue({ loopGapSec: 1, countsLoops: false });
-  save.mockImplementation(async (settings) => settings);
+  save.mockImplementation(async (patch) => ({ loopGapSec: 1, countsLoops: false, ...patch }));
 });
 
 describe("usePracticeSettings", () => {
@@ -36,7 +36,17 @@ describe("usePracticeSettings", () => {
     act(() => result.current.updateSettings({ loopGapSec: 3 }));
 
     await waitFor(() => expect(result.current.settings).toEqual({ loopGapSec: 3, countsLoops: false }));
-    expect(save.mock.calls[0][0]).toEqual({ loopGapSec: 3, countsLoops: false });
+    expect(save.mock.calls[0][0]).toEqual({ loopGapSec: 3 });
+  });
+
+  it("保存済みの設定を読めていない間に変えても、ほかの設定を既定値で上書きしない", async () => {
+    get.mockReturnValue(new Promise(() => {}));
+    const { result } = setup();
+
+    act(() => result.current.updateSettings({ loopGapSec: 3 }));
+
+    expect(result.current.settings.loopGapSec).toBe(0);
+    await waitFor(() => expect(result.current.settings).toEqual({ loopGapSec: 3, countsLoops: false }));
   });
 
   it("保存に失敗したら知らせて、保存済みの値へ戻す", async () => {

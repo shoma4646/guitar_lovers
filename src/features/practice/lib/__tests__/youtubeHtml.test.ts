@@ -312,14 +312,24 @@ describe("プレイヤーHTML内のループの休みと1周の知らせ", () =>
     jest.useRealTimers();
   });
 
-  function bootLoop({ gapSec = 0, pointB = 12 }: { gapSec?: number; pointB?: number } = {}) {
+  function bootLoop({
+    gapSec = 0,
+    pointA = 10,
+    pointB = 12,
+    /** 命令してから状態の知らせが届くまでの時間。0なら命令した時点で届く */
+    delayMs = 0,
+  }: { gapSec?: number; pointA?: number; pointB?: number; delayMs?: number } = {}) {
     const boot = bootPlayerScript();
     const { script, player, posted, fire } = boot;
     const send = (cmd: Record<string, unknown>) => script.handleMsg(JSON.stringify(cmd));
     const state = (data: number) => fire().onStateChange({ data });
-    player.pauseVideo.mockImplementation(() => state(PLAYER_STATE.PAUSED));
-    player.playVideo.mockImplementation(() => state(PLAYER_STATE.PLAYING));
-    send({ action: "setLoop", enabled: true, pointA: 10, pointB, gapSec });
+    const later = (data: number) => () => {
+      if (delayMs === 0) state(data);
+      else setTimeout(() => state(data), delayMs);
+    };
+    player.pauseVideo.mockImplementation(later(PLAYER_STATE.PAUSED));
+    player.playVideo.mockImplementation(later(PLAYER_STATE.PLAYING));
+    send({ action: "setLoop", enabled: true, pointA, pointB, gapSec });
     state(PLAYER_STATE.PLAYING);
     /** 今の位置から time まで、0.05秒ずつ再生を進める。巻き戻ったらそこで止める */
     const playTo = (time: number) => {
@@ -401,14 +411,14 @@ describe("プレイヤーHTML内のループの休みと1周の知らせ", () =>
   });
 
   it("B点が動画の末尾と重なるときも、休みが明けてからA点へ移して再生する", () => {
-    const { player, playTo, state, laps, states } = bootLoop({ gapSec: 1, pointB: 120 });
+    const { player, playTo, state, laps, states } = bootLoop({ gapSec: 1, pointA: 118, pointB: 120 });
     player.currentTime = 118;
     playTo(119.9);
     state(PLAYER_STATE.ENDED);
     expect(player.seekTo).not.toHaveBeenCalled();
 
     jest.advanceTimersByTime(1000);
-    expect(player.seekTo).toHaveBeenLastCalledWith(10, true);
+    expect(player.seekTo).toHaveBeenLastCalledWith(118, true);
     expect(player.playVideo).toHaveBeenCalledTimes(1);
     expect(states()).not.toContain(false);
     expect(laps()).toBe(1);
@@ -449,7 +459,7 @@ describe("プレイヤーHTML内のループの休みと1周の知らせ", () =>
   });
 
   it("B点の判定の直後に動画が終了しても、二重に知らせない", () => {
-    const { player, playTo, state, laps } = bootLoop({ pointB: 119.95 });
+    const { player, playTo, state, laps } = bootLoop({ pointA: 118, pointB: 119.95 });
     player.seekTo.mockImplementation(() => {});
     player.currentTime = 118;
     playTo(119.95);
@@ -488,6 +498,77 @@ describe("プレイヤーHTML内のループの休みと1周の知らせ", () =>
     off.player.currentTime = 10;
     off.playTo(13);
     expect(off.laps()).toBe(0);
+  });
+
+  it("区間の途中へ移ってからB点まで弾いた周は知らせない", () => {
+    const { player, playTo, send, laps } = bootLoop({ pointB: 40 });
+    player.currentTime = 10;
+    send({ action: "seek", time: 38 });
+    playTo(40);
+    expect(player.seekTo).toHaveBeenLastCalledWith(10, true);
+    expect(laps()).toBe(0);
+  });
+
+  it("再生位置が少し戻って見えても、A点より前から弾き始めたことを忘れない", () => {
+    const { player, playTo, laps } = bootLoop();
+    player.currentTime = 5;
+    playTo(10.5);
+    player.currentTime = 10.3;
+    playTo(12);
+    expect(laps()).toBe(0);
+  });
+
+  it("止まるまでの間にB点に着いても、休みを始めず再生し直さない", () => {
+    for (const stopAt of [11.9, 11.95, 11.98]) {
+      const { player, playTo, send, states, posted } = bootLoop({ gapSec: 1, delayMs: 120 });
+      player.currentTime = 10;
+      playTo(stopAt);
+      send({ action: "pause" });
+      player.currentTime = 12.05;
+      jest.advanceTimersByTime(5000);
+      expect(player.playVideo).not.toHaveBeenCalled();
+      expect(states().at(-1)).toBe(false);
+      expect(posted.at(-1)).toEqual({ type: "state", playing: false });
+    }
+  });
+
+  it("止まるまでの間に動画が終わっても再生し直さず、再生を押すとA点から始まる", () => {
+    const { player, playTo, send, state } = bootLoop({ pointA: 118, pointB: 120, delayMs: 120 });
+    player.currentTime = 118;
+    playTo(119.9);
+    send({ action: "pause" });
+    state(PLAYER_STATE.ENDED);
+    expect(player.playVideo).not.toHaveBeenCalled();
+
+    send({ action: "play" });
+    expect(player.seekTo).toHaveBeenLastCalledWith(118, true);
+  });
+
+  it("休みに入った直後に、遅れた再生の知らせが届いても休みを続ける", () => {
+    const { player, playTo, state, states } = bootLoop({ gapSec: 1, delayMs: 60 });
+    player.currentTime = 10;
+    playTo(12);
+    state(PLAYER_STATE.PLAYING);
+    jest.advanceTimersByTime(900);
+    expect(player.playVideo).not.toHaveBeenCalled();
+    jest.advanceTimersByTime(200);
+    expect(player.playVideo).toHaveBeenCalledTimes(1);
+    expect(states()).not.toContain(false);
+  });
+
+  it("休みが明けた後に移動前の位置が返っても、もう一度休まない。戻らないままなら移し直す", () => {
+    const { player, playTo } = bootLoop({ gapSec: 1 });
+    player.seekTo.mockImplementation(() => {});
+    player.currentTime = 10;
+    playTo(12);
+    jest.advanceTimersByTime(1000);
+    expect(player.playVideo).toHaveBeenCalledTimes(1);
+    jest.advanceTimersByTime(500);
+    expect(player.pauseVideo).toHaveBeenCalledTimes(1);
+    expect(player.seekTo).toHaveBeenCalledTimes(1);
+
+    jest.advanceTimersByTime(600);
+    expect(player.seekTo).toHaveBeenCalledTimes(2);
   });
 
   it("最後まで再生し終えた後の移動では再生を始めず、再生を押したときにその位置から始める", () => {
