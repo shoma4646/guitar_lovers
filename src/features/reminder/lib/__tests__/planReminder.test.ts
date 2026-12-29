@@ -146,4 +146,36 @@ describe("planReminder の手動指定時刻", () => {
 
     expect(plan!.fireAt).toEqual(new Date(2026, 8, 17, 21, 30));
   });
+
+  const enabled = { ...DEFAULT_REMINDER_SETTINGS, enabled: true };
+  const attemptAt = (id: string, date: Date, phraseId = "p1"): PhraseAttempt => ({
+    id,
+    phraseId,
+    date: date.toISOString(),
+    bpm: 90,
+    result: "ok",
+  });
+
+  it("昨日の分を後から手動で足しても、今日のリマインドは止まらず、仮の正午は時刻の傾向に入らない", () => {
+    const attempts = [attemptAt("a1", new Date(2026, 8, 13, 21)), attemptAt("a2", new Date(2026, 8, 14, 21))];
+    const backdated = [9, 15].map<PracticeSession>((day) => ({
+      id: `s${day}`,
+      date: new Date(2026, 8, day, 12).toISOString(),
+      timeUnknown: true,
+      duration: 1800,
+    }));
+
+    const plan = planReminder({ phrases: [makePhrase("p1")], attempts, sessions: backdated, settings: enabled, now });
+
+    expect(plan?.fireAt).toEqual(new Date(2026, 8, 16, 20, 30));
+  });
+
+  it("今日練習したフレーズを今日削除しても、次のリマインドは明日のまま", () => {
+    const attempts = [attemptAt("a1", new Date(2026, 8, 16, 9), "deleted")];
+
+    const plan = planReminder({ phrases: [makePhrase("p1")], attempts, sessions: [], settings: enabled, now });
+
+    expect(plan?.fireAt.getDate()).toBe(17);
+    expect(plan?.data.phraseId).toBe("p1");
+  });
 });

@@ -1,7 +1,6 @@
 import type { PhraseAttempt, PracticePhrase, TodayGoalBpm } from "@/shared/types/models";
 import { BPM_MAX } from "@/shared/constants/bpm";
-import { toLocalDay, type LocalDay } from "@/shared/lib/localDay";
-import { isSameLocalDay } from "@/features/reminder/lib/reminderTime";
+import { isSamePracticeDay, practiceDateOf, toPracticeDay, type PracticeDay } from "@/shared/lib/practiceDay";
 
 /** 今日の目標を達成した次の練習で引き上げるBPMの幅 */
 const BPM_STEP = 5;
@@ -161,11 +160,11 @@ function bestOkBpmOf(attempts: PhraseAttempt[]): number | undefined {
   return okBpms.length > 0 ? Math.max(...okBpms) : undefined;
 }
 
-/** 記録を端末ローカルの日ごとにまとめ、日付の古い順に返す */
+/** 記録を練習日ごとにまとめ、日付の古い順に返す */
 function groupByDay(attempts: PhraseAttempt[]): PhraseAttempt[][] {
-  const byDay = new Map<LocalDay, PhraseAttempt[]>();
+  const byDay = new Map<PracticeDay, PhraseAttempt[]>();
   for (const attempt of attempts) {
-    const day = toLocalDay(new Date(attempt.date));
+    const day = toPracticeDay(new Date(attempt.date));
     byDay.set(day, [...(byDay.get(day) ?? []), attempt]);
   }
   return [...byDay].sort(([a], [b]) => (a < b ? -1 : 1)).map(([, dayAttempts]) => dayAttempts);
@@ -185,7 +184,8 @@ export function resolveTodayProgress(
   attempts: PhraseAttempt[],
   now: Date,
 ): TodayProgress {
-  const isToday = (date: string) => isSameLocalDay(new Date(date), now);
+  const practiceDay = toPracticeDay(now);
+  const isToday = (date: string) => toPracticeDay(new Date(date)) === practiceDay;
   const baseline = resolveBaseline(phrase, attempts);
   const todayAttempts = baseline.attempts.filter((a) => isToday(a.date));
   const beforeToday =
@@ -225,7 +225,8 @@ export function previewNextTargetBpm(
     result: current.result,
     rebased: current.rebased,
   };
-  const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 12);
+  const tomorrow = practiceDateOf(now);
+  tomorrow.setDate(tomorrow.getDate() + 1);
   return resolveTodayProgress(phrase, [recorded, ...attempts], tomorrow).targetBeforeToday;
 }
 
@@ -288,7 +289,7 @@ export function buildTodayMenu(
 
   // 今日の分を終えたあとに整理しても次のフレーズが繰り上がらないよう、当日にアーカイブしたものも選ぶところまでは含める
   const entries = phrases
-    .filter((phrase) => !phrase.archivedAt || isSameLocalDay(new Date(phrase.archivedAt), now))
+    .filter((phrase) => !phrase.archivedAt || isSamePracticeDay(new Date(phrase.archivedAt), now))
     .map((phrase) => {
       const phraseAttempts = attemptsByPhrase.get(phrase.id) ?? [];
       const latest = getLatestAttempt(phraseAttempts);
@@ -314,9 +315,10 @@ export function buildTodayMenu(
  * 未記録のフレーズがいつまでも出ない。残りの1枠を、最後に練習した日時（未記録なら保存日時）が最も古いものに充てる
  */
 function pickTodaySetIds(entries: Omit<TodayMenuEntry, "isInTodaySet">[], now: Date): Set<string> {
+  const practiceDay = toPracticeDay(now);
   const beforeToday = entries
     .map(({ phrase, attempts, today }) => {
-      const latest = getLatestAttempt(attempts.filter((a) => !isSameLocalDay(new Date(a.date), now)));
+      const latest = getLatestAttempt(attempts.filter((a) => toPracticeDay(new Date(a.date)) !== practiceDay));
       return {
         phrase,
         latest,

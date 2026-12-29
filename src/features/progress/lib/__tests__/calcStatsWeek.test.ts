@@ -1,4 +1,5 @@
 import * as fc from "fast-check";
+import { practiceDateOf } from "@/shared/lib/practiceDay";
 import { calcStats } from "../calcStats";
 import type { PracticeSession } from "@/shared/types/models";
 
@@ -19,19 +20,20 @@ describe("calcStats の週の振り分け", () => {
     expect(stats.weeklyDuration).toBe(600);
   });
 
-  it("週内の任意の記録について、丸の数が練習日数と一致し、丸の位置が記録の曜日（月曜起点）と一致する", () => {
+  it("週内の任意の記録について、丸の数が練習日数と一致し、丸の位置が記録の練習日の曜日（月曜起点）と一致する", () => {
     fc.assert(
       fc.property(
         fc.date({ min: new Date(2000, 0, 1), max: new Date(2099, 11, 31), noInvalidDate: true }),
         fc.array(
           fc.record({
             dayOffset: fc.integer({ min: 0, max: 6 }),
-            minute: fc.integer({ min: 0, max: 24 * 60 - 1 }),
+            minute: fc.integer({ min: 4 * 60, max: 28 * 60 - 1 }),
           }),
           { maxLength: 10 },
         ),
         (now, records) => {
-          const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7));
+          const today = practiceDateOf(now);
+          const monday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - ((today.getDay() + 6) % 7));
           const dates = records.map(
             (r) =>
               new Date(
@@ -49,7 +51,7 @@ describe("calcStats の週の振り分け", () => {
           );
           const marked = stats.weeklyPracticedDays.filter(Boolean).length;
           expect(marked).toBe(stats.weeklyPracticeDays);
-          const expectedPositions = new Set(dates.map((d) => (d.getDay() + 6) % 7));
+          const expectedPositions = new Set(records.map((r) => r.dayOffset));
           stats.weeklyPracticedDays.forEach((v, i) => {
             expect(v).toBe(expectedPositions.has(i));
           });

@@ -1,4 +1,5 @@
 import { act, render, screen, waitFor } from "@testing-library/react-native";
+import { practiceDateOf } from "@/shared/lib/practiceDay";
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import { createTestQueryClient } from "@/shared/testing/createTestQueryClient";
 import { getPhraseAttempts, getPracticePhrases, getPracticeSessions } from "@/shared/services/storage";
@@ -29,7 +30,7 @@ let deferreds: Map<jest.Mock, Deferred>;
 let client: QueryClient | undefined;
 
 function daysAgo(days: number, hour: number): Date {
-  const now = new Date();
+  const now = practiceDateOf(new Date());
   return new Date(now.getFullYear(), now.getMonth(), now.getDate() - days, hour);
 }
 
@@ -46,7 +47,7 @@ const phrase: PracticePhrase = {
   createdAt: "2026-11-01T03:00:00.000Z",
   updatedAt: "2026-11-01T03:00:00.000Z",
 };
-const sessions: PracticeSession[] = [{ id: "s1", date: daysAgo(0, 0).toISOString(), duration: 600 }];
+const sessions: PracticeSession[] = [{ id: "s1", date: daysAgo(0, 4).toISOString(), duration: 600 }];
 const attempts: PhraseAttempt[] = [
   { id: "a1", phraseId: "p1", date: daysAgo(1, 12).toISOString(), bpm: 100, result: "ok" },
 ];

@@ -2,7 +2,7 @@ import { useState, type ComponentProps } from "react";
 import { Alert, StyleSheet } from "react-native";
 import { fireEvent, render, screen } from "@testing-library/react-native";
 import type { PracticeSession } from "@/shared/types/models";
-import { toLocalDay } from "@/shared/lib/localDay";
+import { toPracticeDay } from "@/shared/lib/practiceDay";
 import { colors, spacing } from "@/shared/theme";
 import tailwindConfig from "../../../../../tailwind.config.js";
 import { SessionRow as ControlledSessionRow } from "../SessionRow";
@@ -44,7 +44,7 @@ function SessionRow(
   return (
     <ControlledSessionRow
       {...props}
-      today={toLocalDay(NOW)}
+      today={toPracticeDay(NOW)}
       notesExpanded={notesExpanded}
       onToggleNotes={() => setNotesExpanded((expanded) => !expanded)}
     />

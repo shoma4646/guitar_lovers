@@ -2,6 +2,7 @@ import * as fc from "fast-check";
 import { fireEvent, render, screen } from "@testing-library/react-native";
 import { BPM_MAX, BPM_MIN } from "@/shared/constants/bpm";
 import type { PhraseAttempt, PracticePhrase } from "@/shared/types/models";
+import { practiceDateOf } from "@/shared/lib/practiceDay";
 import { summarizePhraseProgress } from "@/features/progress/lib/phraseProgress";
 import { resolveTodayProgress } from "@/features/practice/lib/progression";
 import { PhraseResultSheet } from "../PhraseResultSheet";
@@ -90,7 +91,7 @@ describe("PhraseResultSheet の次回の目標", () => {
           records: fc.array(recordArb, { maxLength: 8 }),
           bpm: bpmArb,
           result: resultArb,
-          nextDayHour: fc.integer({ min: 0, max: 23 }),
+          nextDayHour: fc.integer({ min: 4, max: 27 }),
         }),
         ({ now, initialBpm, targetBpm, records, bpm, result, nextDayHour }) => {
           jest.setSystemTime(now);
@@ -106,7 +107,8 @@ describe("PhraseResultSheet の次回の目標", () => {
           const shown = readNextTarget(phrase, attempts, bpm, result);
 
           const recorded: PhraseAttempt = { id: "new", phraseId: phrase.id, date: now.toISOString(), bpm, result };
-          const nextDay = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, nextDayHour);
+          const today = practiceDateOf(now);
+          const nextDay = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1, nextDayHour);
           expect(shown).toBe(resolveTodayProgress(phrase, [recorded, ...attempts], nextDay).targetBeforeToday);
         },
       ),

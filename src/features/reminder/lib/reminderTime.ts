@@ -1,8 +1,16 @@
 import type { ReminderTime } from "@/shared/lib/schemas/reminderSettings";
+import {
+  PRACTICE_DAY_START_HOUR,
+  diffPracticeDays,
+  isSamePracticeDay,
+  practiceDateOf,
+  toPracticeDay,
+  type PracticeDay,
+} from "@/shared/lib/practiceDay";
 
 /** 傾向の算出に使う直近の日数 */
 const LOOKBACK_DAYS = 28;
-/** 傾向として採用する最小の記録件数 */
+/** 傾向として採用する最小の練習日数 */
 const MIN_SAMPLES = 2;
 /** 記録が足りないときの送信時刻（分） */
 const DEFAULT_MINUTES = 20 * 60;
@@ -11,10 +19,7 @@ const LEAD_MINUTES = 30;
 const ROUND_MINUTES = 15;
 const EARLIEST_MINUTES = 7 * 60;
 const LATEST_MINUTES = 22 * 60;
-const DAY_MS = 24 * 60 * 60 * 1000;
 const MINUTES_PER_DAY = 24 * 60;
-/** この時刻より前の記録は前日の夜の練習とみなす（時） */
-const NIGHT_ROLLOVER_HOUR = 4;
 
 // hourがマイナスや24以上になりうる中間値でも hour*60+minute が元のminutesへ正しく戻るよう、
 // JSの%ではなくfloorベースの剰余で分を求める（clampReminderTimeでの再計算を壊さないため）
@@ -26,43 +31,39 @@ function toReminderTime(minutes: number): ReminderTime {
   };
 }
 
+/** 中央値を返す。偶数個のときは、平均で一度も弾いていない時刻にしないよう小さい方の値を使う */
 function median(values: number[]): number {
   const sorted = [...values].sort((a, b) => a - b);
-  const mid = Math.floor(sorted.length / 2);
-  return sorted.length % 2 === 1
-    ? sorted[mid]
-    : Math.floor((sorted[mid - 1] + sorted[mid]) / 2);
+  return sorted[Math.floor((sorted.length - 1) / 2)];
 }
 
-/** 記録日時を、深夜の記録を前日へ寄せた「練習日の曜日」と「練習日0時からの分」に直す */
-function toPracticeClock(date: Date): { weekday: number; minutes: number } {
+/** 記録日時を「練習日の曜日」と「練習日0時からの分」（深夜の記録は24時以降）に直す */
+function toPracticeClock(date: Date): { day: PracticeDay; weekday: number; minutes: number } {
   const minutes = date.getHours() * 60 + date.getMinutes();
-  if (date.getHours() < NIGHT_ROLLOVER_HOUR) {
-    return { weekday: (date.getDay() + 6) % 7, minutes: minutes + MINUTES_PER_DAY };
-  }
-  return { weekday: date.getDay(), minutes };
+  return {
+    day: toPracticeDay(date),
+    weekday: practiceDateOf(date).getDay(),
+    minutes: date.getHours() < PRACTICE_DAY_START_HOUR ? minutes + MINUTES_PER_DAY : minutes,
+  };
 }
 
-/**
- * 2つの日時がローカル時刻で同じ日か
- * @param a - 比較する日時
- * @param b - 比較する日時
- */
-export function isSameLocalDay(a: Date, b: Date): boolean {
-  return (
-    a.getFullYear() === b.getFullYear() &&
-    a.getMonth() === b.getMonth() &&
-    a.getDate() === b.getDate()
-  );
+/** 練習日ごとに、その日の最初の記録だけを残す（1日に何本記録しても傾向の重みを変えないため） */
+function firstClockPerDay(clocks: ReturnType<typeof toPracticeClock>[]) {
+  const firstByDay = new Map<PracticeDay, ReturnType<typeof toPracticeClock>>();
+  for (const clock of clocks) {
+    const first = firstByDay.get(clock.day);
+    if (!first || clock.minutes < first.minutes) firstByDay.set(clock.day, clock);
+  }
+  return [...firstByDay.values()];
 }
 
 /**
  * 練習記録の時刻の傾向から、指定日のリマインド送信時刻を決める
  *
- * 直近28日の記録のうち、指定日と同じ曜日が2件以上あればその曜日だけ、無ければ全曜日の
+ * 直近28日の練習日ごとの最初の記録のうち、指定日と同じ曜日が2日以上あればその曜日だけ、無ければ全曜日の
  * ローカル時刻の中央値を取り、30分前・15分単位切り捨て・07:00〜22:00に収める。
  * 0〜4時の記録は前日の24〜28時として扱い、曜日も前日に入れる。
- * 記録が2件未満なら20:00を返す
+ * 練習日が2日未満なら20:00を返す
  * @param params.practiceDates - 練習記録の日時（ISO 8601）
  * @param params.targetDay - 送信する日（時刻は無視する）
  * @param params.now - 現在日時
@@ -76,14 +77,16 @@ export function resolveReminderTime({
   targetDay: Date;
   now: Date;
 }): ReminderTime {
-  const since = now.getTime() - LOOKBACK_DAYS * DAY_MS;
-  const recent = practiceDates
-    .map((date) => new Date(date))
-    .filter((date) => {
-      const time = date.getTime();
-      return !Number.isNaN(time) && time >= since && time <= now.getTime();
-    })
-    .map(toPracticeClock);
+  const recent = firstClockPerDay(
+    practiceDates
+      .map((date) => new Date(date))
+      .filter((date) => {
+        if (Number.isNaN(date.getTime()) || date.getTime() > now.getTime()) return false;
+        // 時刻で切ると、端の日だけ朝の記録が落ちて夜の記録が「その日の最初」になる
+        return diffPracticeDays(date, now) <= LOOKBACK_DAYS;
+      })
+      .map(toPracticeClock),
+  );
   const sameWeekday = recent.filter((clock) => clock.weekday === targetDay.getDay());
   const samples =
     sameWeekday.length >= MIN_SAMPLES
@@ -103,7 +106,7 @@ export function resolveReminderTime({
 /**
  * 次にリマインドを送る日時を返す
  *
- * 今日まだ練習記録も活動も無く、今日の送信時刻が未来なら今日。それ以外は明日。
+ * 今日の練習日にまだ練習記録も活動も無く、今日の送信時刻が未来なら今日。それ以外は次の練習日。
  * 送信時刻は手動指定があればそれを、無ければ送る日ごとの傾向を使う
  * @param params.practiceDates - 練習記録の日時（ISO 8601）。傾向と当日判定の両方に使う
  * @param params.activityDates - 当日判定にだけ使う日時（フレーズ保存など）
@@ -123,13 +126,14 @@ export function computeNextFireAt({
   now: Date;
 }): Date {
   const fireAtOn = (offsetDays: number): Date => {
-    const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offsetDays);
+    const today = practiceDateOf(now);
+    const day = new Date(today.getFullYear(), today.getMonth(), today.getDate() + offsetDays);
     const time = override ?? resolveReminderTime({ practiceDates, targetDay: day, now });
     return new Date(day.getFullYear(), day.getMonth(), day.getDate(), time.hour, time.minute);
   };
 
   const practicedToday = [...practiceDates, ...activityDates].some((date) =>
-    isSameLocalDay(new Date(date), now),
+    isSamePracticeDay(new Date(date), now),
   );
   if (!practicedToday) {
     const today = fireAtOn(0);

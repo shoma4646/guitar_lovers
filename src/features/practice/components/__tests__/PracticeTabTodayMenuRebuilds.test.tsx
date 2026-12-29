@@ -136,7 +136,7 @@ describe("動画を開く前の練習画面での今日のメニューの組み�
 
 describe("日付が変わったときの今日のメニュー", () => {
   beforeEach(() => {
-    jest.useFakeTimers({ now: new Date(2026, 8, 24, 23, 59, 50) });
+    jest.useFakeTimers({ now: new Date(2026, 8, 25, 3, 59, 50) });
   });
 
   it("翌日の基準日で組み直す", () => {

@@ -5,12 +5,12 @@
  * 画面本体のFABは廃止し、導線をここへ一本化した。
  */
 
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { FlatList, Text, StyleSheet, type ListRenderItem } from "react-native";
 import { BottomSheet } from "@/shared/components/molecules/BottomSheet";
 import { Button } from "@/shared/components/atoms/Button";
 import { Card } from "@/shared/components/molecules/Card";
-import { useLocalDay } from "@/shared/hooks/useLocalDay";
+import { usePracticeDay } from "@/shared/hooks/usePracticeDay";
 import { colors, spacing, textStyles } from "@/shared/theme";
 import type { PracticeSession } from "@/shared/types/models";
 import { SessionRow } from "@/features/progress/components/SessionRow";
@@ -71,7 +71,12 @@ function sessionKey(session: PracticeSession): string {
 
 /** 記録の一覧。画面に入る分と前後の行だけを描く。シートを閉じると開いたメモは1行表示に戻る */
 function SessionList({ sessions, onDelete }: Pick<Props, "sessions" | "onDelete">) {
-  const today = useLocalDay();
+  const today = usePracticeDay();
+  // 過去の日付で後から足した記録は保存順では先頭に来るため、日時の新しい順に並べる
+  const sorted = useMemo(
+    () => [...sessions].sort((a, b) => Date.parse(b.date) - Date.parse(a.date)),
+    [sessions],
+  );
   // 画面外へ出た行は破棄されるため、行の中に持つと戻ったときにメモが閉じてしまう
   const [expandedIds, setExpandedIds] = useState<ReadonlySet<string>>(() => new Set());
 
@@ -99,7 +104,7 @@ function SessionList({ sessions, onDelete }: Pick<Props, "sessions" | "onDelete"
 
   return (
     <FlatList
-      data={sessions}
+      data={sorted}
       renderItem={renderItem}
       keyExtractor={sessionKey}
       initialNumToRender={INITIAL_ROW_COUNT}

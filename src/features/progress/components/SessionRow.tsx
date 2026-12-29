@@ -18,7 +18,7 @@ import {
 } from "react-native";
 import { shallow } from "zustand/shallow";
 import { colors, spacing } from "@/shared/theme";
-import { localDayToDate, type LocalDay } from "@/shared/lib/localDay";
+import { practiceDateOf, practiceDayToDate, type PracticeDay } from "@/shared/lib/practiceDay";
 import type { PracticeSession } from "@/shared/types/models";
 import {
   formatDateShort,
@@ -38,7 +38,7 @@ function buildAccessibilityLabel(
   session: PracticeSession,
   namedDay: string | null,
 ): string {
-  const date = new Date(session.date);
+  const date = practiceDateOf(new Date(session.date));
   const dateLabel = `${date.getMonth() + 1}月${date.getDate()}日`;
   return [
     namedDay ? `${dateLabel}（${namedDay}）` : dateLabel,
@@ -54,8 +54,8 @@ type Props = {
   onDelete: (id: string) => void;
   /** 一覧の先頭行か。先頭以外は上に区切り線を引く */
   isFirst: boolean;
-  /** 端末ローカルの今日の暦日。「今日」「昨日」の判定に使う */
-  today: LocalDay;
+  /** 今日の練習日。「今日」「昨日」の判定に使う */
+  today: PracticeDay;
   /** メモを全文表示しているか */
   notesExpanded: boolean;
   /** メモの全文表示と1行表示の切り替えを求める */
@@ -80,7 +80,7 @@ export const SessionRow = memo(function SessionRow({
   onToggleNotes,
 }: Props) {
   const dateShort = formatDateShort(session.date);
-  const relativeDay = formatRelativeDay(session.date, localDayToDate(today));
+  const relativeDay = formatRelativeDay(session.date, practiceDayToDate(today));
   const namedDay = relativeDay === dateShort ? null : relativeDay;
   const hasNotes = Boolean(session.notes);
   const toggleNotes = useCallback(() => onToggleNotes(session.id), [session.id, onToggleNotes]);

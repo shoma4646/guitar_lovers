@@ -17,7 +17,7 @@ import * as Haptics from "expo-haptics";
 import { usePracticeStore, type PlaybackRate } from "@/stores/practice";
 import { colors, radius, textStyles } from "@/shared/theme";
 import { IconButton } from "@/shared/components/atoms/IconButton";
-import { toLocalDay } from "@/shared/lib/localDay";
+import { toPracticeDay } from "@/shared/lib/practiceDay";
 import type { PracticePhrase, TodayGoalBpm } from "@/shared/types/models";
 import { useSavePracticePhrase } from "@/features/practice/api/useSavePracticePhrase";
 import { useRecordPhraseResult } from "@/features/practice/api/useRecordPhraseResult";
@@ -558,7 +558,7 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
           phraseName: phrase.name,
           startBpm: resolveBaseline(phrase, practiced).bpm,
           reachedBpm: attempt.bpm,
-          practicedDays: new Set(practiced.map((a) => toLocalDay(new Date(a.date)))).size,
+          practicedDays: new Set(practiced.map((a) => toPracticeDay(new Date(a.date)))).size,
           continuation: !plan.next ? "findPhrase" : action === "next" ? "nextPhrase" : "finish",
           onClose: close,
           onDismissed: () => {

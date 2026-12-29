@@ -148,10 +148,10 @@ describe("buildReminderMessage", () => {
     expect(body).toBe("『イントロのリフ』は前回92で弾けました。今日は97に挑戦");
   });
 
-  it("前日の0時過ぎの記録も「昨日」と判定する", () => {
+  it("通知の前日の夜の練習なら、0時を過ぎてからの記録も「昨日」と判定する", () => {
     const { body } = buildReminderMessage({
       phrase: makePhrase(),
-      phraseAttempts: [makeAttempt({ date: sep(16, 0, 1) })],
+      phraseAttempts: [makeAttempt({ date: sep(17, 0, 20) })],
       fireAt: new Date(2026, 8, 17, 7),
     });
 

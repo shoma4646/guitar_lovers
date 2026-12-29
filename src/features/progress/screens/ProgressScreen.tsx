@@ -26,8 +26,8 @@ import { semantic } from "@/shared/theme/semantic";
 import type { PracticePhrase, PracticeSession, PracticeStats } from "@/shared/types/models";
 import { ErrorBoundary } from "@/shared/components/molecules/ErrorBoundary";
 import { useRunAfterDismiss } from "@/shared/hooks/useRunAfterDismiss";
-import { useLocalDay } from "@/shared/hooks/useLocalDay";
-import { localDayToDate } from "@/shared/lib/localDay";
+import { usePracticeDay } from "@/shared/hooks/usePracticeDay";
+import { practiceDayToDate } from "@/shared/lib/practiceDay";
 import { usePracticeStore } from "@/stores/practice";
 import { useConfirmPhraseSwitch } from "@/features/practice/hooks/useConfirmPhraseSwitch";
 import { usePracticeSessions } from "@/features/progress/api/usePracticeSessions";
@@ -103,11 +103,11 @@ export function ProgressScreen() {
     useRunAfterDismiss();
   const openRaiseTarget = (phrase: PracticePhrase) => setEditRequest({ phrase, raisesTarget: true });
 
-  const localDay = useLocalDay();
+  const practiceDay = usePracticeDay();
 
   const stats = useMemo<PracticeStats>(
-    () => calcStats(sessions, attempts, localDayToDate(localDay)),
-    [sessions, attempts, localDay],
+    () => calcStats(sessions, attempts, practiceDayToDate(practiceDay)),
+    [sessions, attempts, practiceDay],
   );
 
   const todayMenu = useTodayMenu();

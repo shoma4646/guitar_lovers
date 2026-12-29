@@ -1,7 +1,7 @@
 import mockAsyncStorage from "@react-native-async-storage/async-storage/jest/async-storage-mock";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { resolveCurrentBpm, resolveGraduatedAt } from "@/features/practice/lib/progression";
-import { toLocalDay } from "@/shared/lib/localDay";
+import { toPracticeDay } from "@/shared/lib/practiceDay";
 import type { PhraseAttempt, PracticePhrase } from "@/shared/types/models";
 import {
   SCHEMA_VERSION,
@@ -110,12 +110,11 @@ describe("練習結果の月ごとの枠", () => {
     expect(await attemptKeys()).not.toContain(phraseAttemptsKey(SEPTEMBER.date));
   });
 
-  it("フレーズを消すと、全ての月からその記録が消え、空になった月の枠も消える", async () => {
+  it("フレーズを消しても、どの月の記録も減らない", async () => {
     await seedMonthly();
     await deletePracticePhrase("p1");
 
-    expect(ids(await getPhraseAttempts())).toEqual(["oct-other"]);
-    expect(await attemptKeys()).toEqual([phraseAttemptsKey(OCTOBER.date)]);
+    expect(ids(await getPhraseAttempts())).toEqual(ids(ALL));
   });
 
   it("1年に15,000件を記録しても、1回に書く文字列は512KB以下に収まる", async () => {
@@ -156,7 +155,7 @@ describe("バージョン8までの1つの枠からの移し替え（練習結�
     const own = (attempts: PhraseAttempt[]) => attempts.filter((a) => a.phraseId === "p1");
     expect(resolveCurrentBpm(phrase("p1"), own(migrated))).toBe(resolveCurrentBpm(phrase("p1"), own(ALL)));
     expect(resolveGraduatedAt(phrase("p1"), own(migrated))).toBe(OCTOBER.date);
-    const days = (attempts: PhraseAttempt[]) => attempts.map((a) => toLocalDay(new Date(a.date))).sort();
+    const days = (attempts: PhraseAttempt[]) => attempts.map((a) => toPracticeDay(new Date(a.date))).sort();
     expect(days(migrated)).toEqual(days(ALL));
   });
 
@@ -304,18 +303,5 @@ describe("退避データの上限", () => {
     removeItemMock.mockImplementationOnce(() => Promise.reject(new Error("disk error")));
 
     expect(ids(await getPhraseAttempts())).toEqual(["nov"]);
-  });
-});
-
-describe("複数の月にまたがる削除の途中失敗", () => {
-  it("フレーズは残り、再実行で全ての月から記録が消える", async () => {
-    await seedMonthly();
-    removeItemMock.mockImplementationOnce(() => Promise.reject(new Error("disk error")));
-
-    await expect(deletePracticePhrase("p1")).rejects.toThrow("disk error");
-    expect(ids(await getPhraseAttempts())).toEqual(ids(ALL));
-
-    await deletePracticePhrase("p1");
-    expect(ids(await getPhraseAttempts())).toEqual(["oct-other"]);
   });
 });

@@ -1,8 +1,8 @@
 import { act, renderHook } from "@testing-library/react-native";
 import { AppState, type AppStateStatus } from "react-native";
-import { useLocalDay } from "../useLocalDay";
+import { usePracticeDay } from "../usePracticeDay";
 
-describe("useLocalDay", () => {
+describe("usePracticeDay", () => {
   let appStateListener: ((state: AppStateStatus) => void) | null;
 
   beforeEach(() => {
@@ -18,9 +18,14 @@ describe("useLocalDay", () => {
     jest.restoreAllMocks();
   });
 
-  it("23:59から0:00をまたぐと値が翌日に変わり、さらに翌日の0:00でも変わる", () => {
+  it("0:00では変わらず、3:59から4:00をまたぐと値が翌日に変わり、さらに翌日の4:00でも変わる", () => {
     jest.useFakeTimers({ now: new Date(2026, 9, 22, 23, 59, 0) });
-    const { result } = renderHook(() => useLocalDay());
+    const { result } = renderHook(() => usePracticeDay());
+    expect(result.current).toBe("2026-10-22");
+
+    act(() => {
+      jest.advanceTimersByTime(4 * 60 * 60 * 1000);
+    });
     expect(result.current).toBe("2026-10-22");
 
     act(() => {
@@ -41,7 +46,7 @@ describe("useLocalDay", () => {
 
   it("前面に戻った時点で日付が変わっていれば値も変わる", () => {
     jest.useFakeTimers({ now: new Date(2026, 9, 22, 21, 0, 0) });
-    const { result } = renderHook(() => useLocalDay());
+    const { result } = renderHook(() => usePracticeDay());
     expect(result.current).toBe("2026-10-22");
 
     // バックグラウンド中はJSのタイマーが止まる想定で、時計だけを翌日へ進める

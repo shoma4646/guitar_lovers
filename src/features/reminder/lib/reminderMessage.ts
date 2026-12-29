@@ -1,4 +1,5 @@
 import { truncatePhraseName } from "@/shared/lib/truncatePhraseName";
+import { diffPracticeDays } from "@/shared/lib/practiceDay";
 import type { PhraseAttempt, PracticePhrase } from "@/shared/types/models";
 import {
   buildTodayMenu,
@@ -7,7 +8,6 @@ import {
   resolveCurrentBpm,
   resolveTodayProgress,
 } from "@/features/practice/lib/progression";
-import { isSameLocalDay } from "./reminderTime";
 
 /** リマインド通知のタイトル */
 export const REMINDER_TITLE = "今日の練習";
@@ -33,17 +33,6 @@ export function pickReminderPhrase(
   return active.reduce((a, b) =>
     Date.parse(b.createdAt) > Date.parse(a.createdAt) ? b : a,
   );
-}
-
-function isDayBefore(date: Date, base: Date): boolean {
-  const dayBefore = new Date(base.getFullYear(), base.getMonth(), base.getDate() - 1);
-  return isSameLocalDay(date, dayBefore);
-}
-
-/** dateがbaseの前日より古い（前々日以前）か */
-function isOlderThanDayBefore(date: Date, base: Date): boolean {
-  const dayBeforeStart = new Date(base.getFullYear(), base.getMonth(), base.getDate() - 1);
-  return date.getTime() < dayBeforeStart.getTime();
 }
 
 /**
@@ -75,7 +64,7 @@ export function buildReminderMessage({
       return `『${name}』は目標の${phrase.targetBpm}に届いています。今日も${currentBpm}で仕上げ`;
     }
     if (!latest) {
-      if (isOlderThanDayBefore(new Date(phrase.createdAt), fireAt)) {
+      if (diffPracticeDays(new Date(phrase.createdAt), fireAt) > 1) {
         return `『${name}』はまだ練習していません。今日は${targetBeforeToday}から始めましょう`;
       }
       return `『${name}』を保存しました。今日は${targetBeforeToday}から始めましょう`;
@@ -83,7 +72,7 @@ export function buildReminderMessage({
     if (latest.result !== "ok") {
       return `『${name}』、前回は${latest.bpm}で練習しました。今日は${targetBeforeToday}から`;
     }
-    const when = isDayBefore(new Date(latest.date), fireAt) ? "を昨日" : "は前回";
+    const when = diffPracticeDays(new Date(latest.date), fireAt) === 1 ? "を昨日" : "は前回";
     return `『${name}』${when}${latest.bpm}で弾けました。今日は${targetBeforeToday}に挑戦`;
   }
 }

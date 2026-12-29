@@ -1,3 +1,5 @@
+import { practiceDateOf } from "@/shared/lib/practiceDay";
+
 /** 秒数を "h時間m分" 形式にフォーマットする */
 export function formatDurationLong(seconds: number): string {
   if (seconds < 60) return `${seconds}秒`;
@@ -8,8 +10,8 @@ export function formatDurationLong(seconds: number): string {
   return rem === 0 ? `${h}時間` : `${h}時間${rem}分`;
 }
 
-/** ISO日付文字列から "MM/DD" 形式を生成する */
+/** 記録日時が入る練習日を "M/D" 形式にする */
 export function formatDateShort(isoDate: string): string {
-  const d = new Date(isoDate);
+  const d = practiceDateOf(new Date(isoDate));
   return `${d.getMonth() + 1}/${d.getDate()}`;
 }

@@ -1,7 +1,7 @@
 import * as fc from "fast-check";
-import { diffLocalDays, localDayToDate, toLocalDay } from "@/shared/lib/localDay";
-import { computeNextFireAt, isSameLocalDay } from "@/features/reminder/lib/reminderTime";
-import { calcStats, toDayKey } from "@/features/progress/lib/calcStats";
+import { diffPracticeDays, isSamePracticeDay, practiceDayToDate, toPracticeDay } from "@/shared/lib/practiceDay";
+import { computeNextFireAt } from "@/features/reminder/lib/reminderTime";
+import { calcStats } from "@/features/progress/lib/calcStats";
 import { formatRelativeDay } from "@/features/progress/lib/relativeDay";
 import { resolveTodayProgress } from "@/features/practice/lib/progression";
 import type { PhraseAttempt } from "@/shared/types/models";
@@ -33,29 +33,20 @@ const nearbyDatePair = fc
     return { a: base, b: other };
   });
 
-describe("同じ暦日かの判定が toLocalDay と一致する", () => {
-  it("isSameLocalDay", () => {
+describe("同じ練習日かの判定が toPracticeDay と一致する", () => {
+  it("isSamePracticeDay", () => {
     fc.assert(
       fc.property(nearbyDatePair, ({ a, b }) => {
-        expect(isSameLocalDay(a, b)).toBe(toLocalDay(a) === toLocalDay(b));
+        expect(isSamePracticeDay(a, b)).toBe(toPracticeDay(a) === toPracticeDay(b));
       }),
       { numRuns: NUM_RUNS },
     );
   });
 
-  it("toDayKey", () => {
+  it("diffPracticeDays", () => {
     fc.assert(
       fc.property(nearbyDatePair, ({ a, b }) => {
-        expect(toDayKey(a) === toDayKey(b)).toBe(toLocalDay(a) === toLocalDay(b));
-      }),
-      { numRuns: NUM_RUNS },
-    );
-  });
-
-  it("diffLocalDays", () => {
-    fc.assert(
-      fc.property(nearbyDatePair, ({ a, b }) => {
-        expect(diffLocalDays(a, b) === 0).toBe(toLocalDay(a) === toLocalDay(b));
+        expect(diffPracticeDays(a, b) === 0).toBe(toPracticeDay(a) === toPracticeDay(b));
       }),
       { numRuns: NUM_RUNS },
     );
@@ -63,7 +54,7 @@ describe("同じ暦日かの判定が toLocalDay と一致する", () => {
 });
 
 describe("1年前の同じ日付の記録を今日として扱わない", () => {
-  const now = localDayToDate("2026-11-06");
+  const now = practiceDayToDate("2026-11-06");
   const oneYearAgoEvening = new Date(2025, 10, 6, 20, 0);
 
   function attempt(date: Date, bpm: number): PhraseAttempt {

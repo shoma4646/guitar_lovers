@@ -33,9 +33,9 @@ import { useConfirmPhraseSwitch } from "@/features/practice/hooks/useConfirmPhra
 import { formatRelativeVideoDate } from "@/features/practice/lib/relativeVideoDate";
 import { youtubeThumbnail } from "@/features/practice/lib/youtubeThumbnail";
 import { useVideoCardMetrics } from "@/features/practice/hooks/useVideoCardMetrics";
-import { useLocalDay } from "@/shared/hooks/useLocalDay";
+import { usePracticeDay } from "@/shared/hooks/usePracticeDay";
 import { useUndoExpiry } from "@/shared/hooks/useUndoExpiry";
-import { localDayToDate } from "@/shared/lib/localDay";
+import { practiceDayToDate } from "@/shared/lib/practiceDay";
 
 const TOGGLE_FAVORITE_ACTION = "toggleFavorite";
 
@@ -60,8 +60,8 @@ export function FavoritesTab() {
   const { mutate: toggleFavorite } = useToggleFavoriteVideo();
   const metrics = useVideoCardMetrics();
   const confirmSwitch = useConfirmPhraseSwitch();
-  const localDay = useLocalDay();
-  const today = useMemo(() => localDayToDate(localDay), [localDay]);
+  const practiceDay = usePracticeDay();
+  const today = useMemo(() => practiceDayToDate(practiceDay), [practiceDay]);
   const [removed, setRemoved] = useState<{ video: FavoriteVideo; index: number } | null>(null);
 
   const clearRemoved = useCallback(() => setRemoved(null), []);

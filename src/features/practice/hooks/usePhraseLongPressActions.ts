@@ -30,7 +30,7 @@ export function usePhraseLongPressActions(
   );
   const setActivePhrasePractice = usePracticeStore((s) => s.setActivePhrasePractice);
 
-  // 練習中のフレーズを消したら、結果が消えたフレーズへ記録されないよう練習中状態も解除する
+  // 練習中のフレーズを削除・アーカイブしたら、一覧に無いフレーズへ記録しないよう練習中状態も解除する
   const clearIfActive = useCallback(
     (phraseId: string) => {
       if (activePhraseId === phraseId) {
@@ -58,7 +58,7 @@ export function usePhraseLongPressActions(
 
   const confirmDelete = useCallback(
     (phrase: PracticePhrase) =>
-      Alert.alert("削除の確認", `「${phrase.name}」を削除します。この操作は取り消せません。`, [
+      Alert.alert("削除の確認", `「${phrase.name}」を削除します。練習した日の記録は残ります。この操作は取り消せません。`, [
         { text: "キャンセル", style: "cancel" },
         {
           text: "削除する",
