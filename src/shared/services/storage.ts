@@ -54,6 +54,7 @@ export const STORAGE_KEYS = {
   PRACTICE_SETTINGS: "@guitar_lovers/practice_settings",
   MIC_PERMISSION_REQUESTED_AT: "@guitar_lovers/mic_permission_requested_at",
   STORE_REVIEW_REQUESTED_AT: "@guitar_lovers/store_review_requested_at",
+  TERMS_CONSENTED_AT: "@guitar_lovers/terms_consented_at",
   SCHEMA_VERSION: "@guitar_lovers/schema_version",
 } as const;
 
@@ -416,8 +417,9 @@ async function writeObject(key: string, value: unknown): Promise<void> {
  * 12: 練習設定（practice_settings）の保存先を足した。既存のデータは変換しない
  * 13: 練習フレーズに拍子（beatsPerBar、任意）を足した。既存のデータは変換しない
  * 14: ストア評価のお願いを最後に出した日時（store_review_requested_at）の保存先を足した。既存のデータは変換しない
+ * 15: 初回の同意画面で同意した日時（terms_consented_at）の保存先を足した。既存のデータは変換しない
  */
-export const SCHEMA_VERSION = 14;
+export const SCHEMA_VERSION = 15;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -783,14 +785,14 @@ export function updatePracticeSettings(patch: Partial<PracticeSettings>): Promis
   });
 }
 
-const requestedAtSchema = z.iso.datetime().nullable();
+const recordedAtSchema = z.iso.datetime().nullable();
 
 /**
  * チューナーでマイクの許可をOSへ依頼し、まだ許可を確認できていない場合にその日時を返す。それ以外はnull
  */
 export function getMicPermissionRequestedAt(): Promise<string | null> {
   return serialized(() =>
-    readObject(STORAGE_KEYS.MIC_PERMISSION_REQUESTED_AT, requestedAtSchema, null)
+    readObject(STORAGE_KEYS.MIC_PERMISSION_REQUESTED_AT, recordedAtSchema, null)
   );
 }
 
@@ -812,12 +814,22 @@ export function clearMicPermissionRequested(): Promise<void> {
 
 /** ストア評価のお願いを最後に出した日時を返す。出したことが無ければnull */
 export function getStoreReviewRequestedAt(): Promise<string | null> {
-  return serialized(() => readObject(STORAGE_KEYS.STORE_REVIEW_REQUESTED_AT, requestedAtSchema, null));
+  return serialized(() => readObject(STORAGE_KEYS.STORE_REVIEW_REQUESTED_AT, recordedAtSchema, null));
 }
 
 /** ストア評価のお願いを出したことを記録する */
 export function markStoreReviewRequested(): Promise<void> {
   return serialized(() => writeObject(STORAGE_KEYS.STORE_REVIEW_REQUESTED_AT, new Date().toISOString()));
+}
+
+/** 初回の同意画面で利用規約とプライバシーポリシーに同意した日時を返す。まだ同意していなければnull */
+export function getTermsConsentedAt(): Promise<string | null> {
+  return serialized(() => readObject(STORAGE_KEYS.TERMS_CONSENTED_AT, recordedAtSchema, null));
+}
+
+/** 初回の同意画面で同意したことを記録する */
+export function markTermsConsented(): Promise<void> {
+  return serialized(() => writeObject(STORAGE_KEYS.TERMS_CONSENTED_AT, new Date().toISOString()));
 }
 
 // ============================================================

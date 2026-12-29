@@ -8,7 +8,7 @@
  */
 
 import { ReactNode } from "react";
-import { View, Text, Pressable, ScrollView, Linking } from "react-native";
+import { View, Text, ScrollView } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import Constants from "expo-constants";
@@ -17,6 +17,7 @@ import { SectionLabel } from "@/shared/components/atoms/SectionLabel";
 import { colors, spacing } from "@/shared/theme";
 import { SCREEN_HORIZONTAL_PADDING, contentWidthStyle } from "@/shared/constants/layout";
 import { Card } from "@/shared/components/molecules/Card";
+import { LinkRow, rowDividerStyle, rowStyle } from "@/shared/components/molecules/LinkRow";
 import { ErrorBoundary } from "@/shared/components/molecules/ErrorBoundary";
 import {
   PRIVACY_POLICY_URL,
@@ -31,9 +32,6 @@ type SectionProps = {
   title: string;
   children: ReactNode;
 };
-
-const rowStyle = { paddingHorizontal: spacing.lg, paddingVertical: spacing.md };
-const rowDividerStyle = { borderBottomWidth: 1, borderBottomColor: colors.divider };
 
 function Section({ title, children }: SectionProps) {
   return (
@@ -63,35 +61,6 @@ function InfoRow({ label, value, isLast }: InfoRowProps) {
         {value}
       </Text>
     </View>
-  );
-}
-
-type LinkRowProps = {
-  label: string;
-  url: string;
-  isLast?: boolean;
-};
-
-function LinkRow({ label, url, isLast }: LinkRowProps) {
-  const handlePress = () => {
-    Linking.openURL(url).catch(() => {
-      // URLを開けない場合は何もしない(端末側の制約等)
-    });
-  };
-
-  return (
-    <Pressable
-      onPress={handlePress}
-      className="flex-row items-center justify-between active:opacity-70"
-      style={[rowStyle, isLast ? undefined : rowDividerStyle]}
-      accessibilityRole="link"
-      accessibilityLabel={label}
-    >
-      <Text className="text-body-md" style={{ color: colors.onSurface }}>
-        {label}
-      </Text>
-      <Text style={{ color: colors.outline, fontSize: 18 }}>{"›"}</Text>
-    </Pressable>
   );
 }
 

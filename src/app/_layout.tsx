@@ -14,6 +14,7 @@ import * as Notifications from "expo-notifications";
 import { ReducedMotionConfig, ReduceMotion } from "react-native-reanimated";
 import { colors } from "@/shared/theme";
 import { ErrorBoundary } from "@/shared/components/molecules/ErrorBoundary";
+import { ConsentGate } from "@/features/consent/components/ConsentGate";
 import { ReminderBridge } from "@/features/reminder/components/ReminderBridge";
 import { PracticeDraftKeeper } from "@/features/practice/components/PracticeDraftKeeper";
 import { RecentVideoRecorder } from "@/features/practice/components/RecentVideoRecorder";
@@ -48,22 +49,24 @@ export default function RootLayout() {
       <QueryClientProvider client={queryClient}>
         <ReducedMotionConfig mode={ReduceMotion.System} />
         <StatusBar style="dark" backgroundColor={colors.surface} />
-        <Stack
-          screenOptions={{
-            headerStyle: { backgroundColor: colors.surface },
-            headerTintColor: colors.onSurface,
-            contentStyle: { backgroundColor: colors.surface },
-            headerShadowVisible: false,
-            animation: "fade",
-          }}
-        >
-          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-          <Stack.Screen name="index" options={{ headerShown: false }} />
-          <Stack.Screen name="+not-found" options={{ headerShown: false }} />
-        </Stack>
-        <ReminderBridge />
-        <RecentVideoRecorder />
-        <PracticeDraftKeeper />
+        <ConsentGate>
+          <Stack
+            screenOptions={{
+              headerStyle: { backgroundColor: colors.surface },
+              headerTintColor: colors.onSurface,
+              contentStyle: { backgroundColor: colors.surface },
+              headerShadowVisible: false,
+              animation: "fade",
+            }}
+          >
+            <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+            <Stack.Screen name="index" options={{ headerShown: false }} />
+            <Stack.Screen name="+not-found" options={{ headerShown: false }} />
+          </Stack>
+          <ReminderBridge />
+          <RecentVideoRecorder />
+          <PracticeDraftKeeper />
+        </ConsentGate>
       </QueryClientProvider>
     </ErrorBoundary>
   );

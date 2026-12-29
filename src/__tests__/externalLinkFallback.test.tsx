@@ -1,4 +1,5 @@
 import path from "path";
+import type { ReactNode } from "react";
 import type { ExpoConfig } from "expo/config";
 import { screen } from "@testing-library/react-native";
 import type * as RouterTestingLibrary from "expo-router/testing-library";
@@ -28,6 +29,9 @@ jest.mock("expo-constants", () => {
 });
 jest.mock("../../global.css", () => ({}));
 jest.mock("@/shared/services/storage", () => ({ removeExpiredBackups: async () => {} }));
+jest.mock("@/features/consent/components/ConsentGate", () => ({
+  ConsentGate: ({ children }: { children: ReactNode }) => children,
+}));
 jest.mock("@/features/practice/screens/PracticeScreen", () => ({
   PracticeScreen: mockScreen("練習画面"),
 }));

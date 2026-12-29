@@ -1,7 +1,13 @@
+import appConfig from "../../../../../app.json";
 import { buildYouTubeHtml, YOUTUBE_EMBED_ORIGIN } from "../youtubeHtml";
 import type { PlayerCommand } from "../playerFocus";
 
 describe("buildYouTubeHtml", () => {
+  it("YouTubeへ名乗るoriginは、iOSとAndroidのアプリのIDをホスト名にしたURL", () => {
+    expect(YOUTUBE_EMBED_ORIGIN).toBe(`https://${appConfig.expo.ios.bundleIdentifier}`);
+    expect(YOUTUBE_EMBED_ORIGIN).toBe(`https://${appConfig.expo.android.package}`);
+  });
+
   it("playerVarsにembed originを含める", () => {
     const html = buildYouTubeHtml("abc123def45");
 

@@ -27,11 +27,23 @@ Guitar Loversをストア公開するための作業一覧。上から順に進�
 - [ ] expo-notificationsのconfig pluginが`aps-environment`を追加するため、App IDでPush Notificationsのcapabilityが有効か確認する（EAS Buildは自動同期、ローカルのXcode署名では手動で有効化）
 - [ ] Androidの通知用小アイコン（96x96の白い透過PNG）を用意し、`app.json`の`expo-notifications`プラグインの`icon`に設定する
 
+- [ ] Google Cloud Consoleで本アプリ用のプロジェクトを1つ作り、YouTubeの規約上の問い合わせに答えられるようにする（IFrame Player APIだけを使う今はAPIキーは不要で、アプリにも埋め込まない）
+- [ ] iOS・Androidの実機でプリセット動画（`assets/json/practice_presets.json`）を全て再生し、次を確認する
+  - [ ] エラー（101・150・153）が出ない。再生元として名乗る値をアプリのID（`https://jp.shoma.guitarlovers`）にしてあるため、153が出たら`YOUTUBE_EMBED_ORIGIN`を見直す
+  - [ ] アプリに出るタイトルが、YouTube上のタイトルと同じになっている（違うものは直し、再生できないものは差し替える）
+- [ ] 初回の起動で同意画面が出て、3つのリンクが開け、同意した後は起動し直しても出ないことを確認する
+
 ## (d) App Store Connect
 
 - [ ] スクリーンショットを用意する（6.9インチ: 1290x2796 等、必要なサイズをApp Store Connectの要求に合わせて用意）
 - [x] アプリアイコン（1024px、透過なし）を用意する（`assets/icon.png`）
-- [ ] 年齢レーティングを新体系で設定する（本アプリはYouTube動画を埋め込むため「無制限Webアクセス」相当の回答が必要）
+- [ ] 年齢レーティングを新体系で設定する。回答は次のとおり（定義は [Age ratings](https://developer.apple.com/help/app-store-connect/reference/age-ratings)）
+  - 無制限Webアクセス（Unrestricted Web Access）: いいえ。アプリ内のWeb表示はYouTubeの埋め込みプレイヤー専用で、任意のページへは移動できず、外へのリンクはYouTubeアプリかブラウザで開く。前提は`npx jest webViewNavigation`で確かめている（「はい」と答えると16歳以上向けになる）
+  - ユーザー生成コンテンツ（User-Generated Content）: いいえ。定義は「アプリの利用者が作ったものを広く配信すること」で、本アプリには投稿・共有の機能が無い。YouTubeの動画は外部サービスの内容として、審査メモで説明する
+  - メッセージとチャット（Messaging and Chat）: いいえ。利用者どうしのやりとりは無い
+  - 広告（Advertising）: アプリ自身は広告を出さない。YouTubeプレイヤーの中に広告が出ることがあるため、「はい」と答える
+  - ペアレンタルコントロール・年齢確認（In-App Controls）: いいえ。どちらの機能も無い
+  - 暴力・性的表現・医療・賭け事など、内容の頻度を問う設問: なし。プリセット動画はギターの練習だけ
 - [ ] App Privacy（プライバシー情報）で「データを収集していません」を選択する
 - [ ] `app.json` の `ios.privacyManifests`（使用APIの理由の申告）が依存ライブラリの申告と一致しているか確認する（依存を更新したときも。`npx jest src/__tests__/privacyManifest.test.ts` が通れば一致）
 - [ ] 輸出コンプライアンス（Export Compliance）が設定済みであることを確認する（`app.json`の`ITSAppUsesNonExemptEncryption: false`と整合させる）
@@ -47,6 +59,12 @@ Guitar Loversをストア公開するための作業一覧。上から順に進�
 getCurrentTime / getDuration による再生位置の取得）だけを呼び出しています。動画のダウンロードや
 バックグラウンド再生は行わず、プレイヤーの標準コントロール・ブランディングも
 改変していません。
+
+アプリ内でWebを閲覧する機能はありません。アプリ内のWeb表示はYouTubeの埋め込みプレイヤー専用で、
+外部へのリンクはYouTubeアプリかブラウザで開きます。利用者が投稿・共有する機能もありません。
+
+初回の起動時に、YouTube利用規約とプライバシーポリシーへの同意画面が出ます。
+「同意して始める」を押すと練習タブが開きます。
 
 フレーズ作成の手順:
 1. 練習タブでサンプル動画を読み込み、再生を試す
@@ -64,6 +82,14 @@ getDuration (to read the playback position).
 It does not download videos or play audio in the background, and it does not
 modify the player's standard controls or branding.
 
+The app has no web browsing feature. Its only web view is the embedded YouTube
+player, and external links open in the YouTube app or the browser. Users cannot
+post or share content in the app.
+
+On first launch, the app asks the user to agree to the YouTube Terms of Service
+and the privacy policies. Tap the button at the bottom to continue to the
+Practice tab.
+
 Steps to create a practice phrase:
 1. On the Practice tab, load a sample video and try playback
 2. Set the A/B loop points and target BPM to verify the loop
@@ -75,7 +101,7 @@ Steps to create a practice phrase:
 - [ ] アイコン（512px）を用意する
 - [ ] フィーチャーグラフィック（1024x500）を用意する
 - [ ] Data safety（データセーフティ）フォームで「収集なし」を選択する
-- [ ] IARC（国際年齢レーティング連合）のコンテンツレーティング調査に回答する
+- [ ] IARC（国際年齢レーティング連合）のコンテンツレーティング調査に、(d)の年齢レーティングと同じ考え方で回答する（Webの閲覧・投稿・やりとりの機能は無い）
 - [ ] `targetSdkVersion`がExpo SDK 54既定値（36）を満たしているか確認する
 - [ ] 本番AABの権限一覧が次の想定どおりであることを確認する（`app.json`の`android.blockedPermissions`で外した重ね表示・ストレージ権限が出ていないこと）
   - アプリの機能に必要: `RECORD_AUDIO`（チューナー）、`POST_NOTIFICATIONS`（リマインド）、`INTERNET`（YouTube）、`VIBRATE`（メトロノーム）、`RECEIVE_BOOT_COMPLETED`（端末の再起動後に予約済みのリマインドを入れ直す。expo-notifications が追加）

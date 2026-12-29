@@ -1,8 +1,9 @@
 /**
- * YouTube埋め込みのorigin。WebViewのbaseUrlとplayerVars.originの両方に使う
+ * YouTube埋め込みのorigin。どのアプリからの再生かをYouTubeへ名乗る値で、WebViewのbaseUrlとplayerVars.originの両方に使う
+ * YouTubeの規約に従い、アプリのID（iOSのbundleIdentifier、Androidのpackage）をホスト名にしたURLにする。実在するサイトではない
  * （baseUrl無しだとWKWebViewのoriginがnullになり、YouTubeがError 153で埋め込みを拒否するため）
  */
-export const YOUTUBE_EMBED_ORIGIN = "https://shoma4646.github.io";
+export const YOUTUBE_EMBED_ORIGIN = "https://jp.shoma.guitarlovers";
 
 /** 再生中にアプリへ再生位置を送る間隔（シークバー表示用） */
 const TIME_POST_INTERVAL_MS = 200;
