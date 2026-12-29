@@ -51,6 +51,19 @@ export const MIN_ONE_SCREEN_BUDGET_WITH_VIDEO_PHRASES = 760;
 /** ScreenFrameの左右パディング。フルブリード表示したい要素はこの値ぶん逆マージンで打ち消す */
 export const SCREEN_HORIZONTAL_PADDING = 16;
 
+/** スマートフォンの縦向きの画面幅の上限。1画面に収めるための作業領域の高さは、この幅までの動画の高さを前提に決めている */
+export const PHONE_MAX_WIDTH = 440;
+
+/** 本文・シート・動画の最大幅。タブレットや開いた折りたたみ端末では、これを超えた分を左右の余白にする */
+export const CONTENT_MAX_WIDTH = 600;
+
+/** 本文の幅をCONTENT_MAX_WIDTHまでに抑え、広い画面では中央に寄せるスタイル */
+export const contentWidthStyle = {
+  width: "100%",
+  maxWidth: CONTENT_MAX_WIDTH,
+  alignSelf: "center",
+} as const;
+
 /** 1画面レイアウトを保てる文字サイズ倍率の上限。これを超える文字サイズ設定ではスクロールへ切り替える */
 export const MAX_ONE_SCREEN_FONT_SCALE = 1.15;
 

@@ -211,6 +211,14 @@ describe("BottomSheet", () => {
     });
   });
 
+  it("シートに幅の上限600と中央寄せを指定する", () => {
+    setup(true);
+    expect(StyleSheet.flatten(screen.getByTestId("bottom-sheet").props.style)).toMatchObject({
+      maxWidth: 600,
+      alignSelf: "center",
+    });
+  });
+
   describe("シートの高さの上限", () => {
     it("ウィンドウの高さ×既定の割合（0.9）の数値で上限を持つ", () => {
       setup(true);

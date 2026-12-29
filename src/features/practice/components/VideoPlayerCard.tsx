@@ -3,7 +3,7 @@
  *
  * WebViewのrefはPracticeTab側で所有し（sendToPlayerで使うため）、
  * このコンポーネントはforwardRefで受け渡し、内部では想定外の遷移を止めるためだけに参照する。
- * ScreenFrameの左右16pxパディングを打ち消し、画面幅いっぱいのフルブリードで表示する。
+ * ScreenFrameの左右16pxパディングを打ち消し、本文の幅いっぱいのフルブリードで表示する。
  */
 
 import { forwardRef, memo, useCallback, useRef, useState, type ForwardedRef } from "react";
@@ -20,7 +20,7 @@ import {
 import { PLAYER_LOAD_FAILED_CODE } from "@/features/practice/lib/playerError";
 import { buildYouTubeHtml, YOUTUBE_EMBED_ORIGIN } from "@/features/practice/lib/youtubeHtml";
 import type { PlaybackRate } from "@/shared/constants/playback";
-import { SCREEN_HORIZONTAL_PADDING } from "@/shared/constants/layout";
+import { CONTENT_MAX_WIDTH, SCREEN_HORIZONTAL_PADDING } from "@/shared/constants/layout";
 import { colors } from "@/shared/theme";
 
 type Props = {
@@ -33,6 +33,8 @@ type Props = {
   startsPaused?: boolean;
   /** 縦に余裕が無い画面で、下の操作が見えるように動画の高さを抑えるか */
   compact?: boolean;
+  /** 動画の高さの上限。プレイヤーの最小の高さは下回らない */
+  maxHeight?: number;
   /** プレイヤーの準備ができるまで。枠に読み込み中の表示を重ねる */
   isLoading: boolean;
   onTimeUpdate: (time: number) => void;
@@ -74,6 +76,7 @@ export const VideoPlayerCard = memo(
       initialRate = 1,
       startsPaused = false,
       compact = false,
+      maxHeight = Infinity,
       isLoading,
       onTimeUpdate,
       onPlayerReady,
@@ -88,8 +91,10 @@ export const VideoPlayerCard = memo(
     ref,
   ) {
     const { width: screenWidth, height: screenHeight } = useWindowDimensions();
-    const fullHeight = Math.round(screenWidth * (9 / 16));
-    const height = compact ? Math.min(fullHeight, Math.round(screenHeight * COMPACT_MAX_HEIGHT_RATIO)) : fullHeight;
+    const width = Math.min(screenWidth, CONTENT_MAX_WIDTH);
+    const fullHeight = Math.round(width * (9 / 16));
+    const compactHeight = compact ? Math.round(screenHeight * COMPACT_MAX_HEIGHT_RATIO) : Infinity;
+    const height = Math.min(fullHeight, compactHeight, maxHeight);
     // sourceが変わるとWebViewがページごと読み込み直すため、作り直しはkeyの変更（再マウント）だけに任せる
     const [source] = useState(() => ({
       html: buildYouTubeHtml(videoId, startSeconds, initialRate, startsPaused),
@@ -110,7 +115,7 @@ export const VideoPlayerCard = memo(
         testID="video-player-frame"
         className="bg-surface-container-highest overflow-hidden"
         style={{
-          width: screenWidth,
+          width,
           height: Math.max(YOUTUBE_MIN_PLAYER_SIZE, height),
           marginHorizontal: -SCREEN_HORIZONTAL_PADDING,
         }}

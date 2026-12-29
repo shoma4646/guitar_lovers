@@ -62,6 +62,7 @@ import { useSyncPlayerLoop } from "@/features/practice/hooks/useSyncPlayerLoop";
 import { useKeepAwakeWhileFocused } from "@/shared/hooks/useKeepAwakeWhileFocused";
 import { useHardwareBackWhileFocused } from "@/shared/hooks/useHardwareBackWhileFocused";
 import { useInactivityTimeout } from "@/shared/hooks/useInactivityTimeout";
+import { useWideScreenVideoMaxHeight } from "@/features/practice/hooks/useWideScreenVideoMaxHeight";
 import { useFitsOneScreen } from "@/shared/hooks/useFitsOneScreen";
 import { useIsShortScreen } from "@/shared/hooks/useIsShortScreen";
 import {
@@ -511,7 +512,9 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
     : todayMenu.filter((entry) => entry.phrase.videoId === loadedVideoId);
 
   const idleBudget = videoPhraseEntries.length > 0 ? MIN_ONE_SCREEN_BUDGET_WITH_VIDEO_PHRASES : MIN_ONE_SCREEN_BUDGET;
-  const fitsOneScreen = useFitsOneScreen(activePractice ? MIN_ONE_SCREEN_BUDGET_WHILE_PRACTICING : idleBudget);
+  const minBudget = activePractice ? MIN_ONE_SCREEN_BUDGET_WHILE_PRACTICING : idleBudget;
+  const fitsOneScreen = useFitsOneScreen(minBudget);
+  const videoMaxHeight = useWideScreenVideoMaxHeight(minBudget);
   // 練習中バーに押し出されてメトロノームの操作が隠れるほど低い画面だけ、動画と間隔を詰める
   const hasShortScreen = useIsShortScreen();
   const compact = activePractice !== null && hasShortScreen;
@@ -958,6 +961,7 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
                 ref={webViewRef}
                 videoId={loadedVideoId}
                 compact={compact}
+                maxHeight={videoMaxHeight}
                 startSeconds={videoStartSeconds}
                 initialRate={videoInitialRate}
                 startsPaused={videoStartsPaused}

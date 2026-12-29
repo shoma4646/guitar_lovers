@@ -15,7 +15,7 @@ import Constants from "expo-constants";
 import { IconButton } from "@/shared/components/atoms/IconButton";
 import { SectionLabel } from "@/shared/components/atoms/SectionLabel";
 import { colors, spacing } from "@/shared/theme";
-import { SCREEN_HORIZONTAL_PADDING } from "@/shared/constants/layout";
+import { SCREEN_HORIZONTAL_PADDING, contentWidthStyle } from "@/shared/constants/layout";
 import { Card } from "@/shared/components/molecules/Card";
 import { ErrorBoundary } from "@/shared/components/molecules/ErrorBoundary";
 import {
@@ -113,7 +113,7 @@ export function SettingsScreen() {
         <View
           testID="settings-header"
           className="flex-row items-center justify-between"
-          style={{ height: 44, paddingHorizontal: SCREEN_HORIZONTAL_PADDING }}
+          style={{ ...contentWidthStyle, height: 44, paddingHorizontal: SCREEN_HORIZONTAL_PADDING }}
         >
           <Text
             accessibilityRole="header"
@@ -134,6 +134,7 @@ export function SettingsScreen() {
 
         <ScrollView
           contentContainerStyle={{
+            ...contentWidthStyle,
             paddingHorizontal: SCREEN_HORIZONTAL_PADDING,
             paddingTop: spacing.md,
             paddingBottom: spacing["4xl"],

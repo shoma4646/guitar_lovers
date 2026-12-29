@@ -1,6 +1,7 @@
 import { Component, ReactNode } from "react";
 import { View, Text, ScrollView, Linking } from "react-native";
 import { colors } from "@/shared/theme/colors";
+import { contentWidthStyle } from "@/shared/constants/layout";
 import { SUPPORT_URL } from "@/shared/constants/links";
 import { Button } from "@/shared/components/atoms/Button";
 
@@ -46,6 +47,7 @@ export class ErrorBoundary extends Component<Props, State> {
       <ScrollView
         style={{ flex: 1, backgroundColor: colors.surface }}
         contentContainerStyle={{
+          ...contentWidthStyle,
           padding: 24,
           paddingTop: 80,
           alignItems: "center",
