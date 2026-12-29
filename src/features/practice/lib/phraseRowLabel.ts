@@ -1,9 +1,10 @@
 import type { AccessibilityActionEvent } from "react-native";
+import { spokenPlaybackRate } from "@/features/practice/lib/resultText";
 import type { TodayMenuEntry } from "@/features/practice/lib/progression";
 
 /**
  * 今日のフレーズ行・全件シート・メニュー集の行の読み上げラベルを作る
- * 例:「イントロ、前回112、今日の目標117BPM、今日完了120BPM」。卒業済みで今日未完了なら「卒業済み、イントロ、前回140BPM」
+ * 例:「イントロ、前回112、今日の目標117BPM、今日完了120BPM」。卒業済みで今日未完了なら「卒業済み、イントロ、前回140BPM」。等倍以外なら最後に再生速度を足す
  * @param entry - 今日の練習メニューの1行
  */
 export function buildPhraseRowLabel(entry: TodayMenuEntry): string {
@@ -15,6 +16,7 @@ export function buildPhraseRowLabel(entry: TodayMenuEntry): string {
       : [entry.phrase.name, `前回${today.reachedBeforeToday}`, `今日の目標${today.targetBeforeToday}BPM`];
   if (graduated) parts.unshift("卒業済み");
   if (today.reached && today.todayBestOkBpm !== undefined) parts.push(`今日完了${today.todayBestOkBpm}BPM`);
+  if (entry.playbackRate !== 1) parts.push(spokenPlaybackRate(entry.playbackRate));
   return parts.join("、");
 }
 

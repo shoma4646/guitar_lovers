@@ -27,7 +27,7 @@ export function buildPracticePhrase(params: {
   };
 }
 
-/** フレーズ練習の結果として保存する記録を組み立てる。弾いた回数が0なら reps を持たない */
+/** フレーズ練習の結果として保存する記録を組み立てる。弾いた回数が0なら reps を、練習時間が0秒か不明なら durationSec を持たない */
 export function buildPhraseAttempt(params: {
   id: string;
   phraseId: string;
@@ -39,8 +39,13 @@ export function buildPhraseAttempt(params: {
   rebased: boolean;
   /** 今日の目標BPM。記録を読めておらず分からなければundefined */
   goalBpm: number | undefined;
+  /** 練習した秒数。分からなければnull */
+  durationSec: number | null;
+  /** 記録するときに選んでいる再生速度 */
+  playbackRate: PlaybackRate;
 }): PhraseAttempt {
-  const { id, phraseId, date, bpm, result, completedReps, rebased, goalBpm } = params;
+  const { id, phraseId, date, bpm, result, completedReps, rebased, goalBpm, durationSec, playbackRate } =
+    params;
   return {
     id,
     phraseId,
@@ -51,5 +56,7 @@ export function buildPhraseAttempt(params: {
     ...(completedReps > 0 ? { reps: completedReps } : {}),
     // 置き直す前の目標を残すと、置き直したBPMより高い目標がその日の目標になる
     ...(rebased ? { rebased } : goalBpm !== undefined ? { goalBpm } : {}),
+    ...(durationSec !== null && durationSec > 0 ? { durationSec } : {}),
+    playbackRate,
   };
 }

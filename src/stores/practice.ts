@@ -164,8 +164,9 @@ interface PracticeState {
   /**
    * 今日の練習メニューからフレーズ練習を開始する
    * 動画・区間・再生速度・メトロノームBPM・練習中フレーズを一貫して設定し、回数0から始める
+   * @param playbackRate - 再生速度。省略するとフレーズを保存したときの速度
    */
-  startPhrasePractice: (phrase: PracticePhrase, goalBpm: TodayGoalBpm) => void;
+  startPhrasePractice: (phrase: PracticePhrase, goalBpm: TodayGoalBpm, playbackRate?: PlaybackRate) => void;
   /**
    * 読み込み済みの動画のまま、練習中のフレーズとメトロノームBPMだけを設定して回数0から始める
    * 動画・区間・ブックマークは作り直さない。フレーズの動画が読み込み中の動画と違えばstartPhrasePracticeと同じく読み込む
@@ -174,8 +175,9 @@ interface PracticeState {
   /**
    * 練習中のフレーズの区間・再生速度・メトロノームBPMだけをフレーズの設定に戻す
    * 弾き終えた回数と開始時刻は保つ。練習中のフレーズと別のフレーズを渡したときは何もしない
+   * @param playbackRate - 再生速度。省略するとフレーズを保存したときの速度
    */
-  restorePhraseSettings: (phrase: PracticePhrase, goalBpm: TodayGoalBpm) => void;
+  restorePhraseSettings: (phrase: PracticePhrase, goalBpm: TodayGoalBpm, playbackRate?: PlaybackRate) => void;
   /** プレイヤーの準備完了を記録する。長さが分からなければnullを渡し、分かっている長さは消さない */
   markPlayerReady: (duration: number | null) => void;
   /** 準備後に判明した動画の長さを記録する */
@@ -287,11 +289,11 @@ export function extractStartSeconds(input: string): number | null {
   return null;
 }
 
-/** フレーズの区間・再生速度でそのフレーズの動画を読み込むときのオプション */
-function phraseLoadOptions(phrase: PracticePhrase) {
+/** フレーズの区間と指定した再生速度で、そのフレーズの動画を読み込むときのオプション */
+function phraseLoadOptions(phrase: PracticePhrase, playbackRate: PlaybackRate) {
   return {
     abLoop: { pointA: phrase.startSec, pointB: phrase.endSec, enabled: true },
-    playbackRate: phrase.playbackRate,
+    playbackRate,
     phraseId: phrase.id,
   };
 }
@@ -410,8 +412,8 @@ export const usePracticeStore = create<PracticeState>((set, get) => ({
     });
   },
 
-  startPhrasePractice: (phrase, goalBpm) => {
-    get().loadVideo(phrase.videoId, phrase.videoTitle, phraseLoadOptions(phrase));
+  startPhrasePractice: (phrase, goalBpm, playbackRate = phrase.playbackRate) => {
+    get().loadVideo(phrase.videoId, phrase.videoTitle, phraseLoadOptions(phrase, playbackRate));
     set({
       activePhrasePractice: newActivePhrasePractice(phrase, goalBpm),
       metronomeBpm: clampBpm(goalBpm),
@@ -430,9 +432,9 @@ export const usePracticeStore = create<PracticeState>((set, get) => ({
     });
   },
 
-  restorePhraseSettings: (phrase, goalBpm) => {
+  restorePhraseSettings: (phrase, goalBpm, playbackRate = phrase.playbackRate) => {
     if (get().activePhrasePractice?.phrase.id !== phrase.id) return;
-    get().loadVideo(phrase.videoId, phrase.videoTitle, phraseLoadOptions(phrase));
+    get().loadVideo(phrase.videoId, phrase.videoTitle, phraseLoadOptions(phrase, playbackRate));
     set({ metronomeBpm: clampBpm(goalBpm) });
   },
 

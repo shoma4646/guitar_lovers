@@ -26,6 +26,8 @@ type Props = {
   graduated: GraduatedPhraseSummary[];
   /** 開いたときに表示するセグメント（画面側で選択中だった方を引き継ぐ） */
   initialKind: PhraseKind;
+  /** 行を押したときに呼ぶ */
+  onSelect: (summary: PhraseProgressSummary) => void;
   /** 卒業の行の「目標を上げる」を押したときに呼ぶ */
   onRaiseTarget: (phrase: PracticePhrase) => void;
   /** シートが閉じ終わった後に呼ぶ */
@@ -38,6 +40,7 @@ export function AllPhrasesProgressSheet({
   inProgress,
   graduated,
   initialKind,
+  onSelect,
   onRaiseTarget,
   onDismissed,
 }: Props) {
@@ -73,10 +76,11 @@ export function AllPhrasesProgressSheet({
         {kind === "active" ? (
           <PhraseProgressList
             items={inProgress}
+            onSelect={onSelect}
             emptyReason={graduated.length > 0 ? "allGraduated" : "noPhrases"}
           />
         ) : (
-          <GraduatedPhraseList items={graduated} onRaiseTarget={onRaiseTarget} />
+          <GraduatedPhraseList items={graduated} onSelect={onSelect} onRaiseTarget={onRaiseTarget} />
         )}
       </ScrollView>
     </BottomSheet>

@@ -105,7 +105,7 @@ function readCounts(active: PracticePhrase) {
     usePracticeStore.getState().setToolsSheetOpen(true);
   });
   render(<PracticeTab onOpenAddVideo={jest.fn()} />);
-  const subtitle = screen.getByText(/^今日の1本・残り/).props.children as string;
+  const subtitle = screen.getByText(/^残り\d+本・今日の1本$/).props.children as string;
   return {
     total,
     completed,
@@ -171,7 +171,7 @@ describe("フレーズを12本ためたとき", () => {
   });
 
   it.each([
-    ["今日の分が残っているあいだ", 0, "今日の分は残り3本"],
+    ["今日の分が残っているあいだ", 0, "残り3本・今日の分"],
     ["今日の分を終えたあと", 3, "今日の分は完了"],
   ])("今日の分の外のフレーズを%s練習すると、ヘッダーで今日の1本とは書かない", (_label, doneCount, subtitle) => {
     mockPhrases = many;
@@ -199,6 +199,6 @@ describe("今日の1本が無いとき", () => {
 
     act(() => usePracticeStore.getState().startPhrasePractice(graduated, todayGoalBpm(120)));
     render(<PracticeTab onOpenAddVideo={jest.fn()} />);
-    expect(screen.getByText("今日の1本・残り0本")).toBeTruthy();
+    expect(screen.getByText("残り0本・今日の1本")).toBeTruthy();
   });
 });

@@ -30,13 +30,14 @@ import { MetronomeControls } from "./MetronomeControls";
 import { PhraseMenuRow, needsLeadingIcon } from "./PhraseMenuRow";
 import { PracticeTimerText } from "./PracticeTimerText";
 import type { PhraseEditRequest } from "@/features/practice/lib/phraseEdit";
+import type { PlaybackRate } from "@/shared/constants/playback";
 import type { Bookmark, PracticePhrase, TodayGoalBpm } from "@/shared/types/models";
 
 type Props = {
   visible: boolean;
   onClose: () => void;
   activePhraseId: string | null;
-  onSelectPhrase: (phrase: PracticePhrase, startBpm: TodayGoalBpm) => void;
+  onSelectPhrase: (phrase: PracticePhrase, startBpm: TodayGoalBpm, playbackRate: PlaybackRate) => void;
   /** 整理メニューで編集を選んだときに呼ぶ */
   onEditPhrase: (request: PhraseEditRequest) => void;
   metronomeBpm: number;
@@ -117,7 +118,7 @@ export function PracticeMenuSheet({
       active={entry.phrase.id === activePhraseId}
       reserveLeadingSlot={hasLeadingIcon}
       onPress={() => {
-        onSelectPhrase(entry.phrase, entry.today.targetBeforeToday);
+        onSelectPhrase(entry.phrase, entry.today.targetBeforeToday, entry.playbackRate);
         onClose();
       }}
       onLongPress={() => handleLongPress(entry.phrase)}

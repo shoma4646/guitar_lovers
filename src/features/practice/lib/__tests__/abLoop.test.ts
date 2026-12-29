@@ -36,9 +36,14 @@ describe("applyPoint", () => {
     expect(result).toEqual({ pointA: 10, pointB: null, enabled: false });
   });
 
-  it("B点を設定する", () => {
-    const result = applyPoint(loop({ pointA: 10 }), "B", 30);
-    expect(result).toEqual({ pointA: 10, pointB: 30, enabled: false });
+  it("後から付けた点で初めて区間ができたら、ループを有効にする", () => {
+    expect(applyPoint(loop({ pointA: 10 }), "B", 30)).toEqual({ pointA: 10, pointB: 30, enabled: true });
+    expect(applyPoint(loop({ pointB: 30 }), "A", 10)).toEqual({ pointA: 10, pointB: 30, enabled: true });
+  });
+
+  it("できている区間の点を動かしたときは、利用者が選んだ有効・無効を保つ", () => {
+    expect(applyPoint(loop({ pointA: 10, pointB: 20 }), "B", 30).enabled).toBe(false);
+    expect(applyPoint(loop({ pointA: 10, pointB: 20, enabled: true }), "B", 30).enabled).toBe(true);
   });
 
   it("A点をB点以上に設定すると区間が逆転するため、B点をnullにしてループを無効化する", () => {
@@ -185,6 +190,13 @@ describe("pointSetAnnouncement", () => {
     const before = loop({ pointA: 10, pointB: 20, enabled: true });
     expect(pointSetAnnouncement(before, applyPoint(before, "B", 5), "B", "5秒")).toBe(
       "B点を5秒に設定。A点を解除し、ABループをオフにしました",
+    );
+  });
+
+  it("初めて区間ができてループが有効になったら、そのことを伝える", () => {
+    const before = loop({ pointA: 10 });
+    expect(pointSetAnnouncement(before, applyPoint(before, "B", 65), "B", "1分5秒")).toBe(
+      "B点を1分5秒に設定。ABループをオンにしました",
     );
   });
 

@@ -383,7 +383,7 @@ describe("PracticeTab: 動画ヘッダーの並び", () => {
     expect(labels.slice(0, 2)).toEqual([BACK_LABEL, "メニューを開く"]);
   });
 
-  it("幅320でも44ptのボタン4つと余白が題名を除いて収まり、題名は残りの幅で1行に省略する", () => {
+  it("幅320でも44ptのボタン3つと余白が題名を除いて収まり、題名は残りの幅で1行に省略する", () => {
     loadVideo();
     renderTab();
 
@@ -394,7 +394,8 @@ describe("PracticeTab: 動画ヘッダーの並び", () => {
     const titleBox = StyleSheet.flatten(title.parent?.parent?.props.style);
 
     expect(header.flexDirection).toBe("row");
-    expect(buttons).toHaveLength(4);
+    expect(buttons).toHaveLength(3);
+    expect(within(headerView).queryByLabelText("チューナーを開く")).toBeNull();
     for (const button of buttons) {
       expect(button.width).toBeGreaterThanOrEqual(44);
       expect(button.height).toBeGreaterThanOrEqual(44);
@@ -404,10 +405,10 @@ describe("PracticeTab: 動画ヘッダーの並び", () => {
     expect(title.props.numberOfLines).toBe(1);
     expect(titleBox.flex).toBe(1);
 
-    const childCount = buttons.length + 2;
+    const childCount = buttons.length + 1;
     const fixedWidth = buttons.reduce((sum, b) => sum + Number(b.width), 0) + Number(header.gap) * (childCount - 1);
-    const timerMaxWidth = 60;
-    expect(fixedWidth + timerMaxWidth).toBeLessThan(320 - SCREEN_HORIZONTAL_PADDING * 2);
+    // 15ptの題名が11文字以上（半角の幅を約8.5ptとみなす）入る幅を残す
+    expect(320 - SCREEN_HORIZONTAL_PADDING * 2 - fixedWidth).toBeGreaterThan(8.5 * 11);
   });
 });
 

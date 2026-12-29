@@ -39,7 +39,7 @@ export async function startPhrasePracticeFromReminder(phraseId: string): Promise
       return;
     }
     confirmPhraseSwitch(phrases, () =>
-      usePracticeStore.getState().startPhrasePractice(entry.phrase, entry.today.targetBeforeToday),
+      usePracticeStore.getState().startPhrasePractice(entry.phrase, entry.today.targetBeforeToday, entry.playbackRate),
     );
   } catch (e) {
     console.error("[reminder] 通知タップでの練習開始に失敗", e);

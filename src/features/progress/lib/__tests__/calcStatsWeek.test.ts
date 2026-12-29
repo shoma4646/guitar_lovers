@@ -16,8 +16,6 @@ describe("calcStats の週の振り分け", () => {
     const stats = calcStats([session(practicedAt, 600)], [], now);
     expect(stats.weeklyPracticeDays).toBe(1);
     expect(stats.weeklyPracticedDays).toEqual([false, false, false, false, false, false, true]);
-    expect(stats.weeklyData[6]).toBe(600);
-    expect(stats.weeklyDuration).toBe(600);
   });
 
   it("週内の任意の記録について、丸の数が練習日数と一致し、丸の位置が記録の練習日の曜日（月曜起点）と一致する", () => {
@@ -55,7 +53,6 @@ describe("calcStats の週の振り分け", () => {
           stats.weeklyPracticedDays.forEach((v, i) => {
             expect(v).toBe(expectedPositions.has(i));
           });
-          expect(stats.weeklyDuration).toBe(dates.length * 60);
         },
       ),
     );

@@ -73,7 +73,7 @@ describe("planAfterResult: 次の1本", () => {
     const next = makePhrase({ id: "next", initialBpm: 100 });
     const attempts = [makeAttempt({ id: "n1", phraseId: "next", bpm: 100, date: sep(19, 20) })];
     const result = plan(self, attempts, [self, next]);
-    expect(result.next).toEqual({ phrase: next, startBpm: 105 });
+    expect(result.next).toEqual({ phrase: next, startBpm: 105, playbackRate: 1 });
   });
 
   it("開始BPMはbuildTodayMenuの今日の目標と常に一致する（性質テスト）", () => {

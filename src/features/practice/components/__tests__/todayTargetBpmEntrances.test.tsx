@@ -84,7 +84,7 @@ describe("練習タブの入口から始めるときのメトロノームのBPM"
     fireEvent.press(screen.getByRole("button", { name: "この1本から始める" }));
 
     expect(onStartPhrase).toHaveBeenCalledTimes(1);
-    expect(onStartPhrase).toHaveBeenCalledWith(expect.objectContaining({ id: "p1" }), TODAY_TARGET_BPM);
+    expect(onStartPhrase).toHaveBeenCalledWith(expect.objectContaining({ id: "p1" }), TODAY_TARGET_BPM, 1);
   });
 
   it("今日のフレーズの行は、到達BPMではなく今日の目標BPMで始める", () => {
@@ -94,7 +94,7 @@ describe("練習タブの入口から始めるときのメトロノームのBPM"
     fireEvent.press(phraseRow("サビのリフ"));
 
     expect(onStartPhrase).toHaveBeenCalledTimes(1);
-    expect(onStartPhrase).toHaveBeenCalledWith(expect.objectContaining({ id: "p2" }), TODAY_TARGET_BPM);
+    expect(onStartPhrase).toHaveBeenCalledWith(expect.objectContaining({ id: "p2" }), TODAY_TARGET_BPM, 1);
   });
 
   it("すべてのフレーズのシートの行は、到達BPMではなく今日の目標BPMで始める", () => {
@@ -104,7 +104,7 @@ describe("練習タブの入口から始めるときのメトロノームのBPM"
     fireEvent.press(phraseRow("サビのリフ"));
 
     expect(onStartPhrase).toHaveBeenCalledTimes(1);
-    expect(onStartPhrase).toHaveBeenCalledWith(expect.objectContaining({ id: "p2" }), TODAY_TARGET_BPM);
+    expect(onStartPhrase).toHaveBeenCalledWith(expect.objectContaining({ id: "p2" }), TODAY_TARGET_BPM, 1);
   });
 
   it("メニューと道具のシートの行は、到達BPMではなく今日の目標BPMで始める", () => {
@@ -139,7 +139,7 @@ describe("練習タブの入口から始めるときのメトロノームのBPM"
     fireEvent.press(phraseRow("サビのリフ"));
 
     expect(onSelectPhrase).toHaveBeenCalledTimes(1);
-    expect(onSelectPhrase).toHaveBeenCalledWith(expect.objectContaining({ id: "p2" }), TODAY_TARGET_BPM);
+    expect(onSelectPhrase).toHaveBeenCalledWith(expect.objectContaining({ id: "p2" }), TODAY_TARGET_BPM, 1);
   });
 });
 

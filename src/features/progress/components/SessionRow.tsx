@@ -18,13 +18,10 @@ import {
 } from "react-native";
 import { shallow } from "zustand/shallow";
 import { colors, spacing } from "@/shared/theme";
-import { practiceDateOf, practiceDayToDate, type PracticeDay } from "@/shared/lib/practiceDay";
+import type { PracticeDay } from "@/shared/lib/practiceDay";
 import type { PracticeSession } from "@/shared/types/models";
-import {
-  formatDateShort,
-  formatDurationLong,
-} from "@/features/progress/lib/formatters";
-import { formatRelativeDay } from "@/features/progress/lib/relativeDay";
+import { formatDurationLong } from "@/features/progress/lib/formatters";
+import { describeRecordDay } from "@/features/progress/lib/recordDay";
 
 const DELETE_ACTION = "delete";
 const DELETE_HINT = "長押し、または操作メニューで削除";
@@ -36,12 +33,10 @@ function buildAccessibilityHint(hasNotes: boolean, expanded: boolean): string {
 
 function buildAccessibilityLabel(
   session: PracticeSession,
-  namedDay: string | null,
+  spokenDay: string,
 ): string {
-  const date = practiceDateOf(new Date(session.date));
-  const dateLabel = `${date.getMonth() + 1}月${date.getDate()}日`;
   return [
-    namedDay ? `${dateLabel}（${namedDay}）` : dateLabel,
+    spokenDay,
     `練習${formatDurationLong(session.duration)}`,
     session.notes ? `メモ ${session.notes}` : null,
   ]
@@ -79,9 +74,7 @@ export const SessionRow = memo(function SessionRow({
   notesExpanded,
   onToggleNotes,
 }: Props) {
-  const dateShort = formatDateShort(session.date);
-  const relativeDay = formatRelativeDay(session.date, practiceDayToDate(today));
-  const namedDay = relativeDay === dateShort ? null : relativeDay;
+  const { short: dateShort, named: namedDay, spoken: spokenDay } = describeRecordDay(session.date, today);
   const hasNotes = Boolean(session.notes);
   const toggleNotes = useCallback(() => onToggleNotes(session.id), [session.id, onToggleNotes]);
 
@@ -113,7 +106,7 @@ export const SessionRow = memo(function SessionRow({
       accessible
       accessibilityRole={hasNotes ? "button" : undefined}
       accessibilityState={hasNotes ? { expanded: notesExpanded } : undefined}
-      accessibilityLabel={buildAccessibilityLabel(session, namedDay)}
+      accessibilityLabel={buildAccessibilityLabel(session, spokenDay)}
       accessibilityHint={buildAccessibilityHint(hasNotes, notesExpanded)}
       accessibilityActions={[{ name: DELETE_ACTION, label: "削除" }]}
       onAccessibilityAction={handleAccessibilityAction}

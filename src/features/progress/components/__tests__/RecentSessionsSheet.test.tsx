@@ -16,7 +16,7 @@ jest.mock("@/features/progress/lib/relativeDay", () => {
 
 function renderSheet(sessions: PracticeSession[]) {
   render(
-    <RecentSessionsSheet
+    <RecentSessionsSheet attempts={[]} phrases={[]}
       visible
       onClose={jest.fn()}
       sessions={sessions}
@@ -29,13 +29,13 @@ function renderSheet(sessions: PracticeSession[]) {
 describe("RecentSessionsSheet", () => {
   it("記録が1件以上あるとき「長押しで削除」を表示する", () => {
     renderSheet([{ id: "s1", date: new Date(2026, 9, 20, 9).toISOString(), duration: 54000 }]);
-    expect(screen.getByText("長押しで削除")).toBeTruthy();
+    expect(screen.getByText("タイマーと手動の記録は長押しで削除")).toBeTruthy();
   });
 
   it("記録が0件のとき「長押しで削除」を出さない", () => {
     renderSheet([]);
     expect(screen.getByText("練習記録がありません")).toBeTruthy();
-    expect(screen.queryByText("長押しで削除")).toBeNull();
+    expect(screen.queryByText(/長押しで削除/)).toBeNull();
   });
 });
 
@@ -43,7 +43,7 @@ describe("RecentSessionsSheet のスクロール", () => {
   it("記録の一覧は自前のスクロール1つの中に描き、シートのスクロールと二重にしない", () => {
     renderSheet([{ id: "s1", date: new Date(2026, 9, 20, 9).toISOString(), duration: 54000 }]);
 
-    expect(isInsideVerticalScroll(screen.getByText("長押しで削除"))).toBe(false);
+    expect(isInsideVerticalScroll(screen.getByText("タイマーと手動の記録は長押しで削除"))).toBe(false);
     expect(countNestedVerticalScrolls()).toBe(0);
   });
 });
@@ -153,7 +153,7 @@ describe("RecentSessionsSheet の大量の記録", () => {
 
   function sheet(sessions: PracticeSession[], overrides: { visible?: boolean; onDelete?: (id: string) => void } = {}) {
     return (
-      <RecentSessionsSheet
+      <RecentSessionsSheet attempts={[]} phrases={[]}
         visible={overrides.visible ?? true}
         onClose={noop}
         sessions={sessions}

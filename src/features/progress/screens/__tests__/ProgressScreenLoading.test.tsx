@@ -147,6 +147,6 @@ describe("ProgressScreen: 記録を読み込んでいる間", () => {
     await waitFor(() => expect(screen.queryByTestId("progress-loading")).toBeNull());
     expect(screen.getByLabelText(/^今週の練習日数 [1-7]日/)).toBeTruthy();
     expect(screen.getByRole("button", { name: /今日の1本を開く/ })).toBeTruthy();
-    expect(screen.getByLabelText("最近の記録 1件")).toBeTruthy();
+    expect(screen.getByLabelText("最近の記録 2件")).toBeTruthy();
   });
 });

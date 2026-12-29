@@ -1,7 +1,7 @@
 import { act, render, screen } from "@testing-library/react-native";
 import { AccessibilityInfo, Alert } from "react-native";
 import { usePracticeStore } from "@/stores/practice";
-import type { PracticePhrase } from "@/shared/types/models";
+import type { PhraseAttempt, PracticePhrase } from "@/shared/types/models";
 import { PracticeTab } from "../PracticeTab";
 import { todayGoalBpm } from "@/features/practice/testing/todayGoalBpm";
 
@@ -76,6 +76,7 @@ jest.mock("../PracticeSessionBar", () => ({
 type ResultSheetProps = {
   visible: boolean;
   hasNextPhrase: boolean;
+  phraseElapsedSeconds: number | null;
   onSubmit: (input: { result: "ok" | "partial" | "ng" }, action: "next" | "finish") => Promise<void>;
 };
 const mockResultSheet: { props: ResultSheetProps | null } = { props: null };
@@ -128,6 +129,29 @@ function startAndRender() {
   if (!props?.visible) throw new Error("結果シートが開いていない");
   return props;
 }
+
+describe("PracticeTab の結果の記録に残すもの", () => {
+  it.each([
+    { label: "シートに出した練習時間と、選んでいる再生速度を残す", elapsedSec: 905, durationSec: 905 },
+    { label: "3時間以上なら休んだ時間が混ざっているとみなし、練習時間は出さず残さない", elapsedSec: 3 * 60 * 60, durationSec: null },
+  ])("$label", async ({ elapsedSec, durationSec }) => {
+    const now = jest.spyOn(Date, "now").mockReturnValue(new Date(2026, 9, 21, 12).getTime());
+    act(() => usePracticeStore.getState().startPhrasePractice(PHRASE, todayGoalBpm(85), 0.75));
+    render(<PracticeTab onOpenAddVideo={jest.fn()} />);
+    now.mockReturnValue(new Date(2026, 9, 21, 12).getTime() + elapsedSec * 1000);
+    act(() => mockSessionBar.onFinish?.());
+    now.mockRestore();
+
+    expect(mockResultSheet.props?.phraseElapsedSeconds).toBe(durationSec);
+    await act(async () => {
+      await mockResultSheet.props?.onSubmit({ result: "ok" }, "finish");
+    });
+
+    const [attempt] = mockRecordResult.mock.calls[0] as unknown as [PhraseAttempt];
+    expect(attempt.playbackRate).toBe(0.75);
+    expect(attempt.durationSec).toBe(durationSec ?? undefined);
+  });
+});
 
 describe("PracticeTab の「記録して今日は終わる」の着地", () => {
   it("低い画面でもスクロールせずに「元に戻す」が見えるよう、知らせを今日の1本より先に出す", async () => {

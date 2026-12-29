@@ -6,7 +6,7 @@
  */
 
 import { useState } from "react";
-import { View, Text, StyleSheet, type LayoutChangeEvent } from "react-native";
+import { Pressable, View, Text, StyleSheet, type LayoutChangeEvent } from "react-native";
 import { colors, textStyles } from "@/shared/theme";
 import { ProgressBar } from "@/shared/components/atoms/ProgressBar";
 import type { PhraseProgressSummary } from "@/features/progress/lib/phraseProgress";
@@ -27,6 +27,8 @@ const EMPTY_MESSAGES: Record<PhraseProgressEmptyReason, string> = {
 
 type Props = {
   items: PhraseProgressSummary[];
+  /** 行を押したときに呼ぶ */
+  onSelect: (summary: PhraseProgressSummary) => void;
   /** 一覧が空のときに出す案内の種類。未指定ならフレーズが無い人向けの案内にする */
   emptyReason?: PhraseProgressEmptyReason;
   /** 表示する最大件数。未指定なら全件表示する（全件シート用） */
@@ -37,6 +39,7 @@ type Props = {
 
 export function PhraseProgressList({
   items,
+  onSelect,
   emptyReason = "noPhrases",
   maxItems,
   onRowLayout,
@@ -69,6 +72,7 @@ export function PhraseProgressList({
         <PhraseProgressRow
           key={summary.phrase.id}
           summary={summary}
+          onPress={() => onSelect(summary)}
           delay={index * 70}
           rangeMinWidth={rangeMinWidth}
           onLayout={
@@ -84,11 +88,13 @@ export function PhraseProgressList({
 
 function PhraseProgressRow({
   summary,
+  onPress,
   delay,
   rangeMinWidth,
   onLayout,
 }: {
   summary: PhraseProgressSummary;
+  onPress: () => void;
   delay: number;
   rangeMinWidth: number | undefined;
   onLayout?: (event: LayoutChangeEvent) => void;
@@ -96,11 +102,14 @@ function PhraseProgressRow({
   const { phrase, startBpm, currentBpm, targetBpm, progressRatio } = summary;
 
   return (
-    <View
+    <Pressable
       testID="phrase-progress-row"
+      className="active:opacity-80"
       style={styles.row}
       onLayout={onLayout}
-      accessible
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityHint="記録を見る"
       accessibilityLabel={`${phrase.name}、開始${startBpm}、現在${currentBpm}、目標${targetBpm}BPM`}
     >
       <View style={styles.nameRow}>
@@ -120,7 +129,7 @@ function PhraseProgressRow({
           minWidth={rangeMinWidth}
         />
       </View>
-    </View>
+    </Pressable>
   );
 }
 
