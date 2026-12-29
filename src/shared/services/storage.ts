@@ -53,6 +53,7 @@ export const STORAGE_KEYS = {
   TUNER_SETTINGS: "@guitar_lovers/tuner_settings",
   PRACTICE_SETTINGS: "@guitar_lovers/practice_settings",
   MIC_PERMISSION_REQUESTED_AT: "@guitar_lovers/mic_permission_requested_at",
+  STORE_REVIEW_REQUESTED_AT: "@guitar_lovers/store_review_requested_at",
   SCHEMA_VERSION: "@guitar_lovers/schema_version",
 } as const;
 
@@ -414,8 +415,9 @@ async function writeObject(key: string, value: unknown): Promise<void> {
  * 11: 練習結果に、練習した秒数（durationSec、任意）と再生速度（playbackRate、任意）を足した。既存のデータは変換しない
  * 12: 練習設定（practice_settings）の保存先を足した。既存のデータは変換しない
  * 13: 練習フレーズに拍子（beatsPerBar、任意）を足した。既存のデータは変換しない
+ * 14: ストア評価のお願いを最後に出した日時（store_review_requested_at）の保存先を足した。既存のデータは変換しない
  */
-export const SCHEMA_VERSION = 13;
+export const SCHEMA_VERSION = 14;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -781,14 +783,14 @@ export function updatePracticeSettings(patch: Partial<PracticeSettings>): Promis
   });
 }
 
-const micPermissionRequestedAtSchema = z.iso.datetime().nullable();
+const requestedAtSchema = z.iso.datetime().nullable();
 
 /**
  * チューナーでマイクの許可をOSへ依頼し、まだ許可を確認できていない場合にその日時を返す。それ以外はnull
  */
 export function getMicPermissionRequestedAt(): Promise<string | null> {
   return serialized(() =>
-    readObject(STORAGE_KEYS.MIC_PERMISSION_REQUESTED_AT, micPermissionRequestedAtSchema, null)
+    readObject(STORAGE_KEYS.MIC_PERMISSION_REQUESTED_AT, requestedAtSchema, null)
   );
 }
 
@@ -806,6 +808,16 @@ export function markMicPermissionRequested(): Promise<void> {
  */
 export function clearMicPermissionRequested(): Promise<void> {
   return serialized(() => AsyncStorage.removeItem(STORAGE_KEYS.MIC_PERMISSION_REQUESTED_AT));
+}
+
+/** ストア評価のお願いを最後に出した日時を返す。出したことが無ければnull */
+export function getStoreReviewRequestedAt(): Promise<string | null> {
+  return serialized(() => readObject(STORAGE_KEYS.STORE_REVIEW_REQUESTED_AT, requestedAtSchema, null));
+}
+
+/** ストア評価のお願いを出したことを記録する */
+export function markStoreReviewRequested(): Promise<void> {
+  return serialized(() => writeObject(STORAGE_KEYS.STORE_REVIEW_REQUESTED_AT, new Date().toISOString()));
 }
 
 // ============================================================

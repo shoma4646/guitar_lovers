@@ -13,6 +13,7 @@ import {
   getPracticeSettings,
   getPracticeSessions,
   getRecentVideos,
+  getStoreReviewRequestedAt,
   getReminderSettings,
   getTunerSettings,
   phraseAttemptsKey,
@@ -46,6 +47,7 @@ const READERS: Record<FixtureField, () => Promise<unknown>> = {
   tunerSettings: getTunerSettings,
   practiceSettings: getPracticeSettings,
   micPermissionRequestedAt: getMicPermissionRequestedAt,
+  storeReviewRequestedAt: getStoreReviewRequestedAt,
 };
 
 function toFixtureField(keyName: DataKeyName): FixtureField {
@@ -68,7 +70,10 @@ const fixtures = fs
   });
 
 /** 途中の版から増えた保存データと、増えた版。それより前の見本には無い */
-const ADDED_IN_VERSION: Partial<Record<FixtureField, number>> = { practiceSettings: 12 };
+const ADDED_IN_VERSION: Partial<Record<FixtureField, number>> = {
+  practiceSettings: 12,
+  storeReviewRequestedAt: 14,
+};
 
 /** 練習結果を月ごとの枠に分けて保存するようになった版 */
 const MONTHLY_ATTEMPTS_VERSION = 9;

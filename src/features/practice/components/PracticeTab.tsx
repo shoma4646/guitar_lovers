@@ -465,12 +465,16 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
     if (isResultUndoable) return;
     setShownResult((current) => (current === shownResult ? null : current));
   }, [isResultUndoable, shownResult]);
+  const setPendingReviewGraduation = usePracticeStore((s) => s.setPendingReviewGraduation);
   const handleResultUndone = useCallback(
     (undone: RecordedResult) => {
       setShownResult((current) => (current?.recorded === undone ? null : current));
+      if (usePracticeStore.getState().pendingReviewGraduation?.attemptId === undone.attempt.id) {
+        setPendingReviewGraduation(null);
+      }
       showNotice(`「${truncatePhraseName(undone.phraseName)}」の記録を取り消しました`);
     },
-    [showNotice],
+    [showNotice, setPendingReviewGraduation],
   );
 
   const restoredNoticePending = usePracticeStore((s) => s.restoredNoticePending);
@@ -603,6 +607,7 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
           proceed();
           return;
         }
+        setPendingReviewGraduation({ attemptId: attempt.id, recordedAt: Date.now() });
         const practiced = [...activePhraseAttempts, attempt];
         const close = () => setGraduation((current) => current && { ...current, visible: false });
         runAfterGraduationDismissed(proceed);
@@ -658,6 +663,7 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
       runAfterGraduationDismissed,
       handleGraduationDismissed,
       requestGraduatedList,
+      setPendingReviewGraduation,
       router,
       onOpenAddVideo,
     ],

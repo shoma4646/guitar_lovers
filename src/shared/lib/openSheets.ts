@@ -30,6 +30,11 @@ export function registerOpenSheet(sheet: OpenSheet): () => void {
   };
 }
 
+/** 画面に出ているシートがあるか */
+export function hasOpenSheet(): boolean {
+  return openSheets.size > 0;
+}
+
 /**
  * 開いているシートを閉じ、全て閉じ終わってから action を行う（開いていなければすぐ行う）
  * 手を付けた入力があるシートは閉じず、利用者が閉じるまで待つ。待っている間に呼ばれたら、後の action だけを行う
