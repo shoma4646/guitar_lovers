@@ -5,8 +5,7 @@
  *
  * - 色（`colors`）と Typography（`textStyles`）は Stitch トークン名で展開しており、
  *   StyleSheet からも NativeWind 経由でも同じ命名で使える。
- * - `spacing` / `radius` の StyleSheet 用キーは旧名を維持。
- *   Stitch 名（`base`, `margin-mobile` 等）は `tailwind.config.js` 側にのみ展開される。
+ * - `spacing` / `radius` も、StyleSheet と NativeWind のクラスで同じ名前が同じ値になる。
  */
 
 export { colors, type ColorKey } from "./colors";

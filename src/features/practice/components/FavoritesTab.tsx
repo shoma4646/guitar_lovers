@@ -201,7 +201,7 @@ export function FavoritesTab() {
           ) : readStatus(favoritesQuery) === "pending" ? (
             <SectionLoading testID="favorites-loading" />
           ) : favorites.length === 0 ? (
-            <Text className="text-on-surface-variant text-body-md text-center py-lg">
+            <Text className="text-on-surface-variant text-body-md text-center py-2xl">
               最近見た動画の☆を押すとここに追加されます
             </Text>
           ) : (
@@ -226,7 +226,7 @@ export function FavoritesTab() {
           ) : readStatus(recentsQuery) === "pending" ? (
             <SectionLoading testID="recents-loading" />
           ) : otherRecents.length === 0 ? (
-            <Text className="text-on-surface-variant text-body-md text-center py-lg">
+            <Text className="text-on-surface-variant text-body-md text-center py-2xl">
               {recents.length === 0
                 ? "最近視聴した動画はありません"
                 : "最近見た動画は、すべてお気に入りに入っています"}
@@ -300,7 +300,7 @@ function VideoCard({ title, videoId, dateLabel, isFavorite, onPress, onToggleFav
         resizeMode="cover"
         style={[styles.thumb, metrics.thumb]}
       />
-      <View className="flex-1 min-w-0 pr-xl">
+      <View className="flex-1 min-w-0 pr-3xl">
         <Text className="text-on-surface" style={metrics.title} numberOfLines={2}>
           {title}
         </Text>
@@ -335,7 +335,7 @@ function VideoCard({ title, videoId, dateLabel, isFavorite, onPress, onToggleFav
 /** 一覧を読み込んでいる間、空状態の文言と同じ余白で出す読み込み表示 */
 function SectionLoading({ testID }: { testID: string }) {
   return (
-    <View testID={testID} className="py-lg items-center" accessible accessibilityLabel="読み込み中">
+    <View testID={testID} className="py-2xl items-center" accessible accessibilityLabel="読み込み中">
       <ActivityIndicator color={colors.primary} />
     </View>
   );
