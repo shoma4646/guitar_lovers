@@ -123,6 +123,8 @@ interface PracticeState {
    * afterSheetDismissed は開いていたシートが閉じ終わるのを待っている状態（iOSはモーダルを重ねて出せないため）
    */
   resultEntryRequest: "ready" | "afterSheetDismissed" | null;
+  /** 起動時に、端末に保存した練習の続きの読み出しが終わったか */
+  isPracticeDraftSettled: boolean;
   /** 進捗タブを卒業一覧で開くよう頼んでいるか */
   graduatedListRequested: boolean;
 
@@ -220,6 +222,8 @@ interface PracticeState {
    * 既に動画を開いている・タイマーを使っている場合、その部分は今の状態を優先して戻さない
    */
   restorePracticeDraft: (draft: PracticeDraft) => void;
+  /** 端末に保存した練習の続きの読み出しが、戻すものの有無や失敗によらず終わったと記録する */
+  markPracticeDraftSettled: () => void;
   /** 練習の続きを戻したことを知らせ終えたと記録する */
   markRestoredNoticeShown: () => void;
 }
@@ -365,6 +369,7 @@ export const usePracticeStore = create<PracticeState>((set, get) => ({
   toolsSheetOpen: false,
   addVideoSheetOpen: false,
   resultEntryRequest: null,
+  isPracticeDraftSettled: false,
   graduatedListRequested: false,
 
   // アクション実装
@@ -576,6 +581,7 @@ export const usePracticeStore = create<PracticeState>((set, get) => ({
         restoredNoticePending: true,
       };
     }),
+  markPracticeDraftSettled: () => set({ isPracticeDraftSettled: true }),
   markRestoredNoticeShown: () => set({ restoredNoticePending: false }),
 }));
 

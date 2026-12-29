@@ -31,58 +31,66 @@ export type PhraseSwitchOptions = {
 };
 
 /**
- * 失うものがあれば確認してから切り替える関数を返す
- * 返す関数の proceed は切り替えるとき、onCancel は確認で「キャンセル」を選んだときに呼ぶ。
+ * 失うものがあれば確認してから切り替える
+ * proceed は切り替えるとき、onCancel は確認で「キャンセル」を選んだときに呼ぶ。
  * 未記録の回数があるか、一定時間以上練習していれば「記録する」も出し、選ぶと切り替えをやめて練習タブに記録シートを開く（proceed・onCancelは呼ばない）
+ * @param savedPhrases - 保存済みの全フレーズ（今の区間が保存済みかの判定に使う）
  */
+export function confirmPhraseSwitch(
+  savedPhrases: PracticePhrase[],
+  proceed: () => void,
+  onCancel?: () => void,
+  options?: PhraseSwitchOptions,
+): void {
+  const { activePhrasePractice, abLoop, bookmarks, loadedVideoId, playerError, requestResultEntry } =
+    usePracticeStore.getState();
+  const ignoresElapsed = options?.keepsLoopAndBookmarks === true || playerError !== null;
+  const confirmation = buildSwitchConfirmation({
+    practiceRecord: activePhrasePractice
+      ? {
+          phraseName: activePhrasePractice.phrase.name,
+          completedReps: activePhrasePractice.completedReps,
+          elapsedSeconds: ignoresElapsed
+            ? 0
+            : Math.floor((Date.now() - activePhrasePractice.startedAt) / 1000),
+        }
+      : null,
+    unsaved: options?.keepsLoopAndBookmarks
+      ? { unsavedRange: null, bookmarkCount: 0 }
+      : findUnsavedWork({ abLoop, bookmarks, loadedVideoId, savedPhrases }),
+    action: options?.action,
+  });
+  if (!confirmation) {
+    proceed();
+    return;
+  }
+  const buttons: Record<SwitchChoice, AlertButton> = {
+    record: {
+      text: "記録する",
+      onPress: () => {
+        options?.onRecordChosen?.();
+        requestResultEntry();
+      },
+    },
+    cancel: { text: "キャンセル", style: "cancel", onPress: onCancel },
+    proceed: { text: confirmation.proceedLabel, style: "destructive", onPress: proceed },
+  };
+  Alert.alert(
+    confirmation.title,
+    confirmation.message,
+    orderSwitchChoices(confirmation.offersRecord, Platform.OS).map((choice) => buttons[choice]),
+  );
+}
+
+/** 保存済みフレーズの一覧を渡した状態の confirmPhraseSwitch を返す */
 export function useConfirmPhraseSwitch(): (
   proceed: () => void,
   onCancel?: () => void,
   options?: PhraseSwitchOptions,
 ) => void {
   const savedPhrases = usePracticePhrases().data ?? NO_PHRASES;
-  const requestResultEntry = usePracticeStore((s) => s.requestResultEntry);
-
   return useCallback(
-    (proceed: () => void, onCancel?: () => void, options?: PhraseSwitchOptions) => {
-      const { activePhrasePractice, abLoop, bookmarks, loadedVideoId, playerError } = usePracticeStore.getState();
-      const ignoresElapsed = options?.keepsLoopAndBookmarks === true || playerError !== null;
-      const confirmation = buildSwitchConfirmation({
-        practiceRecord: activePhrasePractice
-          ? {
-              phraseName: activePhrasePractice.phrase.name,
-              completedReps: activePhrasePractice.completedReps,
-              elapsedSeconds: ignoresElapsed
-                ? 0
-                : Math.floor((Date.now() - activePhrasePractice.startedAt) / 1000),
-            }
-          : null,
-        unsaved: options?.keepsLoopAndBookmarks
-          ? { unsavedRange: null, bookmarkCount: 0 }
-          : findUnsavedWork({ abLoop, bookmarks, loadedVideoId, savedPhrases }),
-        action: options?.action,
-      });
-      if (!confirmation) {
-        proceed();
-        return;
-      }
-      const buttons: Record<SwitchChoice, AlertButton> = {
-        record: {
-          text: "記録する",
-          onPress: () => {
-            options?.onRecordChosen?.();
-            requestResultEntry();
-          },
-        },
-        cancel: { text: "キャンセル", style: "cancel", onPress: onCancel },
-        proceed: { text: confirmation.proceedLabel, style: "destructive", onPress: proceed },
-      };
-      Alert.alert(
-        confirmation.title,
-        confirmation.message,
-        orderSwitchChoices(confirmation.offersRecord, Platform.OS).map((choice) => buttons[choice]),
-      );
-    },
-    [savedPhrases, requestResultEntry],
+    (proceed, onCancel, options) => confirmPhraseSwitch(savedPhrases, proceed, onCancel, options),
+    [savedPhrases],
   );
 }

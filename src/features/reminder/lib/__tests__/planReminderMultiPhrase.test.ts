@@ -1,8 +1,11 @@
 import * as fc from "fast-check";
-import { planReminder } from "../planReminder";
+import { planReminders } from "../planReminder";
 import { buildTodayMenu } from "@/features/practice/lib/progression";
 import { DEFAULT_REMINDER_SETTINGS } from "@/shared/lib/schemas/reminderSettings";
 import type { PhraseAttempt, PracticePhrase } from "@/shared/types/models";
+
+/** 次に届くリマインド */
+const planReminder = (input: Parameters<typeof planReminders>[0]) => planReminders(input)[0] ?? null;
 
 const now = new Date(2026, 8, 16, 10);
 const settings = { ...DEFAULT_REMINDER_SETTINGS, enabled: true };

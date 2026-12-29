@@ -36,6 +36,29 @@ export function pickReminderPhrase(
 }
 
 /**
+ * 練習もアプリの起動も無いまま届くフォローアップの文面を作る
+ * 休んだことを責めず、続きから気軽に戻れることを伝える
+ * @param params.index - 何通目のフォローアップか（0から）
+ */
+export function buildFollowUpMessage({
+  phrase,
+  phraseAttempts,
+  fireAt,
+  index,
+}: {
+  phrase: PracticePhrase;
+  phraseAttempts: PhraseAttempt[];
+  fireAt: Date;
+  index: number;
+}): { title: string; body: string } {
+  const name = truncatePhraseName(phrase.name);
+  const { targetBeforeToday } = resolveTodayProgress(phrase, phraseAttempts, fireAt);
+  return index === 0
+    ? { title: "1回だけでも大丈夫", body: `『${name}』を${targetBeforeToday}で1回、弾いてみませんか` }
+    : { title: "続きからいつでも", body: `間が空いても記録は残っています。『${name}』は${targetBeforeToday}から始められます` };
+}
+
+/**
  * フレーズの記録からリマインド通知の文面を作る
  *
  * 目標BPMは今日の練習メニューと同じ計算で求める。「昨日」は通知が届く日から見て判定する

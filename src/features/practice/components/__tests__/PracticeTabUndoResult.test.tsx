@@ -71,6 +71,7 @@ jest.mock("../PracticeSessionBar", () => ({
   },
 }));
 type ResultSheetProps = {
+  visible: boolean;
   graduation: Graduation | null;
   onClose: () => void;
   onSubmit: (input: { result: "ok" | "partial" | "ng"; rebased: boolean }, action: "next" | "finish") => Promise<void>;
@@ -379,5 +380,20 @@ describe("PracticeTab の卒業の知らせ", () => {
     await submitResult("next");
     act(() => resultSheet().graduation?.onDismissed());
     expect(usePracticeStore.getState().activePhrasePractice?.phrase.id).toBe("p2");
+  });
+});
+
+describe("記録シートを開いたまま別のフレーズが始まったとき", () => {
+  it("前のフレーズのつもりで記録しないよう、シートを閉じる", async () => {
+    await openWithPhrase();
+    act(() => sessionBar().onFinish());
+    expect(resultSheet().visible).toBe(true);
+
+    act(() => usePracticeStore.getState().startPhrasePractice(SECOND, todayGoalBpm(80)));
+
+    expect(resultSheet().visible).toBe(false);
+    expect(await attemptIds()).toEqual(["earlier"]);
+    act(() => sessionBar().onFinish());
+    expect(resultSheet().visible).toBe(true);
   });
 });

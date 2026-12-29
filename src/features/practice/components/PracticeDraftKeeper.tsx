@@ -51,6 +51,7 @@ export function PracticeDraftKeeper() {
     void loadTodayDraft().then((draft) => {
       if (isUnmounted) return;
       if (draft !== null) usePracticeStore.getState().restorePracticeDraft(draft);
+      usePracticeStore.getState().markPracticeDraftSettled();
       // 読み出し前に保存を始めると、戻す前の空の状態で前回の続きを消してしまう
       unsubscribe = usePracticeStore.subscribe((state, prev) => {
         if (hasDraftSourceChanged(state, prev)) void saveDraft();

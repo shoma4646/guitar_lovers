@@ -28,7 +28,7 @@ import { useRetryReminderSync } from "@/features/reminder/api/useRetryReminderSy
 import { useUpdateReminderSettings } from "@/features/reminder/api/useUpdateReminderSettings";
 import { ReminderBridge } from "@/features/reminder/components/ReminderBridge";
 import { useReminderPermissionPrompt } from "@/features/reminder/hooks/useReminderPermissionPrompt";
-import { loadNextReminderPlan } from "@/features/reminder/services/reminderScheduler";
+import { loadReminderPlans } from "@/features/reminder/services/reminderScheduler";
 import { useSaveTunerSettings } from "@/features/tuner/api/useSaveTunerSettings";
 import type { PracticePhrase } from "@/shared/types/models";
 
@@ -50,6 +50,10 @@ jest.mock("expo-router", () => ({ useRouter: () => ({ navigate: jest.fn() }) }))
 
 const schedule = Notifications.scheduleNotificationAsync as jest.Mock;
 const cancel = Notifications.cancelScheduledNotificationAsync as jest.Mock;
+
+/** 次のリマインドの予約だけを古い順に返す（フォローアップを除く） */
+const nextRequests = () =>
+  schedule.mock.calls.map(([request]) => request).filter((request) => request.identifier === "practice-reminder");
 
 const NOW = new Date(2026, 8, 16, 9, 0);
 const PRACTICE_DATA_KEYS: string[] = [
@@ -87,10 +91,10 @@ async function fillCache(queryClient: QueryClient) {
 
 /** 端末の保存値だけから計算した、予約されるべき内容 */
 async function expectedFromStorage() {
-  const plan = await loadNextReminderPlan(
+  const [plan] = await loadReminderPlans(
     createCachedReminderInputsLoader(createTestQueryClient()),
   );
-  return plan && { date: plan.fireAt, body: plan.body, phraseId: plan.data.phraseId };
+  return plan === undefined ? null : { date: plan.fireAt, body: plan.body, phraseId: plan.data.phraseId };
 }
 
 /** 最後に取り消した後の予約の内容（予約が無ければnull） */
@@ -98,7 +102,7 @@ function currentReservation() {
   const lastCancel = cancel.mock.invocationCallOrder.at(-1) ?? 0;
   const lastSchedule = schedule.mock.invocationCallOrder.at(-1) ?? 0;
   if (lastSchedule < lastCancel) return null;
-  const request = schedule.mock.calls.at(-1)?.[0];
+  const request = nextRequests().at(-1);
   return (
     request && {
       date: request.trigger.date,
@@ -282,7 +286,7 @@ describe("通知許可の直後の予約の作り直し", () => {
     await act(() => prompt());
     const buttons = (Alert.alert as jest.Mock).mock.calls.at(-1)?.[2] as AlertButton[];
     act(() => buttons.find((b) => b.text === "通知を受け取る")?.onPress?.());
-    await waitFor(() => expect(schedule).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(nextRequests()).toHaveLength(1));
   }
 
   it("キャッシュ済みなら練習データを端末から読まずに予約する", async () => {

@@ -10,18 +10,25 @@ import { reminderQueryKeys } from "@/features/reminder/api/useReminderSettings";
 import { createCachedReminderInputsLoader } from "@/features/reminder/api/cachedReminderInputs";
 import { getPhraseAttempts, getPracticePhrases } from "@/shared/services/storage";
 import { buildTodayMenu } from "@/features/practice/lib/progression";
+import { confirmPhraseSwitch } from "@/features/practice/hooks/useConfirmPhraseSwitch";
 import { usePracticeStore } from "@/stores/practice";
 
 /**
  * 通知が名指ししたフレーズの練習を開始する
- * 削除済み・アーカイブ済みなら練習タブを開くだけにする
+ * 既に同じフレーズを練習中なら回数と練習時間を保ち、別の練習の記録などが失われるなら確認してから始める。
+ * 削除済み・アーカイブ済みなら何もしない
  */
 export async function startPhrasePracticeFromReminder(phraseId: string): Promise<void> {
   try {
     const [phrases, attempts] = await Promise.all([getPracticePhrases(), getPhraseAttempts()]);
     const entry = buildTodayMenu(phrases, attempts, new Date()).find((e) => e.phrase.id === phraseId);
     if (!entry) return;
-    usePracticeStore.getState().startPhrasePractice(entry.phrase, entry.today.targetBeforeToday);
+    const { activePhrasePractice, setPracticeSubTab, startPhrasePractice } = usePracticeStore.getState();
+    if (activePhrasePractice?.phrase.id === phraseId) {
+      setPracticeSubTab("practice");
+      return;
+    }
+    confirmPhraseSwitch(phrases, () => startPhrasePractice(entry.phrase, entry.today.targetBeforeToday));
   } catch (e) {
     console.error("[reminder] 通知タップでの練習開始に失敗", e);
   }
@@ -37,6 +44,7 @@ export function ReminderBridge() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const lastResponse = Notifications.useLastNotificationResponse();
+  const isPracticeDraftSettled = usePracticeStore((s) => s.isPracticeDraftSettled);
   const handledResponseKey = useRef<string | null>(null);
 
   useEffect(() => {
@@ -60,7 +68,8 @@ export function ReminderBridge() {
   }, [queryClient]);
 
   useEffect(() => {
-    if (!lastResponse) return;
+    // 練習の続きが戻る前に始めると、前回数えた回数が確認なしに失われる
+    if (!lastResponse || !isPracticeDraftSettled) return;
     if (lastResponse.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER) return;
     const { request, date } = lastResponse.notification;
     if (!isReminderNotificationData(request.content.data)) return;
@@ -73,7 +82,7 @@ export function ReminderBridge() {
     Notifications.clearLastNotificationResponse();
     void startPhrasePracticeFromReminder(request.content.data.phraseId);
     router.navigate("/(tabs)/practice");
-  }, [lastResponse, router]);
+  }, [lastResponse, isPracticeDraftSettled, router]);
 
   return null;
 }
