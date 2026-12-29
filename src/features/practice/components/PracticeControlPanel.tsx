@@ -32,6 +32,11 @@ type Props = {
   currentTimeShared: SharedValue<number>;
   /** 動画の総時間（秒）。分からない間はnullで、シークバーを操作できない */
   duration: number | null;
+  /** 動画が再生中か。ループの休みの間も再生中とみなす */
+  isPlaying: boolean;
+  onTogglePlaying: () => void;
+  /** A点から再生する */
+  onPlayFromA: () => void;
   onToggleLoop: () => void;
   onClearLoop: () => void;
   /** 練習中フレーズの区間のままか。そのままの間は解除ボタンを出さない（誤タップで区間を失わないため） */
@@ -68,6 +73,9 @@ export function PracticeControlPanel({
   isPlayerReady,
   currentTimeShared,
   duration,
+  isPlaying,
+  onTogglePlaying,
+  onPlayFromA,
   onToggleLoop,
   onClearLoop,
   isAtActivePhraseRange,
@@ -92,6 +100,7 @@ export function PracticeControlPanel({
   const canSavePhrase = isPlayerReady && isValidLoopRange(abLoop);
   const showSavePhraseLabel = hasNoPhrases && isValidLoopRange(abLoop);
   const canToggleLoop = isValidLoopRange(abLoop);
+  const canPlayFromA = isPlayerReady && abLoop.pointA !== null;
   const showClearLoop = !isAtActivePhraseRange && (abLoop.pointA !== null || abLoop.pointB !== null);
 
   return (
@@ -109,6 +118,29 @@ export function PracticeControlPanel({
         <Text accessibilityRole="header" style={{ fontSize: 13, fontWeight: "700", color: colors.onSurface }}>
           ABループ
         </Text>
+        <Pressable
+          onPress={onPlayFromA}
+          disabled={!canPlayFromA}
+          accessibilityRole="button"
+          accessibilityState={{ disabled: !canPlayFromA }}
+          accessibilityLabel="A点から再生"
+          style={{
+            flexShrink: 1,
+            height: 44,
+            marginLeft: "auto",
+            paddingHorizontal: 8,
+            justifyContent: "center",
+            opacity: canPlayFromA ? 1 : 0.4,
+          }}
+        >
+          <Text
+            numberOfLines={1}
+            maxFontSizeMultiplier={1.3}
+            style={{ fontSize: 13, fontWeight: "700", color: colors.primary }}
+          >
+            A点から再生
+          </Text>
+        </Pressable>
         <View testID="ab-loop-header-actions" style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
           {showClearLoop && (
             <IconButton name="close" size={18} accessibilityLabel="ABループを解除" onPress={onClearLoop} />
@@ -123,15 +155,39 @@ export function PracticeControlPanel({
         </View>
       </View>
 
-      <PracticeSeekBar
-        currentTimeShared={currentTimeShared}
-        duration={duration ?? 0}
-        abLoop={abLoop}
-        onScrubStart={onScrubStart}
-        onScrubEnd={onScrubEnd}
-        onScrubCancel={onScrubCancel}
-        disabled={!isPlayerReady || duration === null}
-      />
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 16 }}>
+        <Pressable
+          testID="play-toggle"
+          onPress={onTogglePlaying}
+          disabled={!isPlayerReady}
+          accessibilityRole="button"
+          accessibilityState={{ disabled: !isPlayerReady }}
+          accessibilityLabel={isPlaying ? "一時停止" : "再生"}
+          style={{
+            width: 48,
+            height: 48,
+            borderRadius: 24,
+            alignItems: "center",
+            justifyContent: "center",
+            opacity: isPlayerReady ? 1 : 0.4,
+            backgroundColor: colors.primary,
+          }}
+        >
+          <Icon name={isPlaying ? "pause" : "play_arrow"} size={26} color={colors.onPrimary} />
+        </Pressable>
+        {/* 端まで動かしたつまみがカードの外へ出ないよう、右に半径ぶんの余白を取る */}
+        <View style={{ flex: 1, marginRight: 8 }}>
+          <PracticeSeekBar
+            currentTimeShared={currentTimeShared}
+            duration={duration ?? 0}
+            abLoop={abLoop}
+            onScrubStart={onScrubStart}
+            onScrubEnd={onScrubEnd}
+            onScrubCancel={onScrubCancel}
+            disabled={!isPlayerReady || duration === null}
+          />
+        </View>
+      </View>
 
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
         <PointButton

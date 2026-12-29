@@ -43,6 +43,9 @@ jest.mock("@/features/practice/components/AddVideoSheet", () => ({ AddVideoSheet
 jest.mock("@/features/practice/api/usePracticePhrases", () => ({
   usePracticePhrases: () => ({ data: [PHRASE] }),
 }));
+jest.mock("@/features/practice/api/usePracticeSettings", () => ({
+  usePracticeSettings: () => ({ settings: { loopGapSec: 0, countsLoops: true }, updateSettings: jest.fn() }),
+}));
 jest.mock("@/features/practice/api/useVideoPresets", () => ({
   useVideoPresets: () => ({
     data: [{ id: "preset-1", videoId: "zyx987wvu65", title: "コードチェンジ練習", category: "chord" }],

@@ -64,6 +64,7 @@ function renderCard({ isLoading = false, compact }: { isLoading?: boolean; compa
       onProcessGone={onProcessGone}
       onPlayingChange={onPlayingChange}
       onRateChange={onRateChange}
+      onLoopCompleted={jest.fn()}
     />,
   );
   return {

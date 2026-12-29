@@ -58,6 +58,27 @@ export function applyPoint(abLoop: ABLoop, point: "A" | "B", time: number): ABLo
   return withLoopEnabled(abLoop, { pointA: invalidatesA ? null : abLoop.pointA, pointB: time });
 }
 
+/** 微調整ボタン1回で動かす秒数 */
+export const NUDGE_SEC = POINT_STEP_SEC;
+
+/**
+ * A点・B点を前後にずらした新しいABループを返す。時刻は0.1秒単位にそろえる
+ * 動かすと0秒より前・動画の長さより後・A点とB点の逆転になる場合や、区間ができていない場合はnull
+ * @param abLoop - 現在のABループ設定
+ * @param point - 動かす点
+ * @param deltaSec - 動かす秒数（負なら前へ）
+ * @param duration - 動画の総時間（秒）。分からなければnull
+ */
+export function nudgePoint(abLoop: ABLoop, point: "A" | "B", deltaSec: number, duration: number | null): ABLoop | null {
+  const current = point === "A" ? abLoop.pointA : abLoop.pointB;
+  if (current === null || !isValidLoopRange(abLoop)) return null;
+  // 0.1の足し算を重ねると12.399999…のような値になるため、整数の刻みに直してから割る
+  const time = Math.round((current + deltaSec) * 10) / 10;
+  if (time < 0 || (duration !== null && time > duration)) return null;
+  const next = { ...abLoop, ...(point === "A" ? { pointA: time } : { pointB: time }) };
+  return isValidLoopRange(next) ? next : null;
+}
+
 function withLoopEnabled(before: ABLoop, range: Pick<ABLoop, "pointA" | "pointB">): ABLoop {
   return { ...range, enabled: isValidLoopRange(range) && (before.enabled || !isValidLoopRange(before)) };
 }

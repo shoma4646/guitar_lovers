@@ -50,6 +50,8 @@ type Props = {
   onPlayingChange: (playing: boolean) => void;
   /** 再生速度が、アプリで選べる別の速度に変わったとき。プレイヤーの設定メニューで変えた場合も含む */
   onRateChange: (rate: PlaybackRate) => void;
+  /** ABループの区間を、A点からB点までシークせずに弾き終えてA点へ戻ったとき */
+  onLoopCompleted: () => void;
 };
 
 /** YouTube API の Required Minimum Functionality が定める埋め込みプレイヤーの最小の縦横（200×200） */
@@ -81,6 +83,7 @@ export const VideoPlayerCard = memo(
       onProcessGone,
       onPlayingChange,
       onRateChange,
+      onLoopCompleted,
     },
     ref,
   ) {
@@ -147,6 +150,8 @@ export const VideoPlayerCard = memo(
               onPlayingChange(message.playing);
             } else if (message?.type === "rate") {
               onRateChange(message.rate);
+            } else if (message?.type === "loopCompleted") {
+              onLoopCompleted();
             } else if (message?.type === "error") {
               onPlayerError(message.code);
             }

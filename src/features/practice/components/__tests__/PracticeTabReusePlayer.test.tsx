@@ -40,6 +40,9 @@ jest.mock("@/features/practice/api/usePhraseAttempts", () => ({
 jest.mock("@/features/practice/api/usePracticePhrases", () => ({
   usePracticePhrases: () => ({ data: [PHRASE] }),
 }));
+jest.mock("@/features/practice/api/usePracticeSettings", () => ({
+  usePracticeSettings: () => ({ settings: { loopGapSec: 0, countsLoops: true }, updateSettings: jest.fn() }),
+}));
 jest.mock("@/features/practice/api/useVideoPresets", () => ({
   useVideoPresets: () => ({ data: [] }),
 }));
@@ -129,7 +132,7 @@ describe("PracticeTab のプレイヤー再利用", () => {
 
     expect(usePracticeStore.getState().videoLoadNonce).toBe(nonce);
     expect(mockPlayer.mounts).toBe(1);
-    expect(mockPlayer.posted).toContainEqual({ action: "setLoop", enabled: true, pointA: 30.9, pointB: 40 });
+    expect(mockPlayer.posted).toContainEqual({ action: "setLoop", enabled: true, pointA: 30.9, pointB: 40, gapSec: 0 });
     expect(mockPlayer.posted).toContainEqual({ action: "seek", time: 30.9 });
     expect(mockPlayer.posted).toContainEqual({ action: "setRate", rate: 0.75 });
     expect(mockPlayer.posted).toContainEqual({ action: "play" });
@@ -181,7 +184,7 @@ describe("PracticeTab のプレイヤー再利用", () => {
       mockPlayer.onPlayerReady?.(200);
     });
 
-    expect(mockPlayer.posted).toContainEqual({ action: "setLoop", enabled: true, pointA: 10, pointB: 20 });
+    expect(mockPlayer.posted).toContainEqual({ action: "setLoop", enabled: true, pointA: 10, pointB: 20, gapSec: 0 });
     expect(mockPlayer.posted).toContainEqual({ action: "seek", time: 10 });
   });
 });

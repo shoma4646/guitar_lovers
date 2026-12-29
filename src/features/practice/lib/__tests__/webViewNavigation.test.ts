@@ -450,6 +450,9 @@ describe("parsePlayerMessage", () => {
   it("再生速度の知らせは、アプリで選べる速度だけを取り出す", () => {
     expect(parsePlayerMessage({ data: '{"type":"rate","rate":0.75}', url })).toEqual({ type: "rate", rate: 0.75 });
     expect(parsePlayerMessage({ data: '{"type":"rate","rate":1.75}', url })).toBeNull();
+    expect(parsePlayerMessage({ data: '{"type":"loopCompleted"}', url })).toEqual({ type: "loopCompleted" });
+    expect(parsePlayerMessage({ data: '{"type":"loopCompleted"}', url: "https://example.com/" })).toBeNull();
+    expect(parsePlayerMessage({ data: '["loopCompleted"]', url })).toBeNull();
     expect(parsePlayerMessage({ data: '{"type":"rate","rate":"1"}', url })).toBeNull();
   });
 

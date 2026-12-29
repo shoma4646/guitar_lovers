@@ -21,7 +21,7 @@ import {
 } from "@/features/practice/lib/parsePhraseDraft";
 import { DUPLICATE_PHRASE_NAME_MESSAGE, findDuplicatePhraseName } from "@/features/practice/lib/phraseName";
 import type { PracticePhrase } from "@/shared/types/models";
-import { PhraseRangeLabel } from "./PhraseRangeLabel";
+import { PhraseRangeEditor } from "./PhraseRangeEditor";
 
 export type { SavePhraseInput };
 
@@ -34,6 +34,10 @@ type Props = {
   defaultBpm: number;
   /** 保存する区間（秒）。A点・B点のどちらかが未設定ならnull */
   range: { pointA: number; pointB: number } | null;
+  /** 区間の点をその秒数だけ動かせるか */
+  canNudge: (point: "A" | "B", deltaSec: number) => boolean;
+  /** 区間の点を前後にずらす */
+  onNudge: (point: "A" | "B", deltaSec: number) => void;
   /** 保存済みのフレーズ。同じ名前を付けようとしたときの注意に使う */
   existingPhrases: readonly Pick<PracticePhrase, "name" | "archivedAt">[];
   /** 保存処理。失敗時はrejectする（失敗の通知は呼び出し側が行う） */
@@ -48,6 +52,8 @@ export function SavePhraseSheet({
   onDismissed,
   defaultBpm,
   range,
+  canNudge,
+  onNudge,
   existingPhrases,
   onSave,
 }: Props) {
@@ -116,7 +122,14 @@ export function SavePhraseSheet({
       hasUnsavedInput={hasUnsavedInput}
     >
       <View style={{ gap: 12, paddingTop: 8, paddingBottom: 8 }}>
-        {range !== null && <PhraseRangeLabel pointA={range.pointA} pointB={range.pointB} />}
+        {range !== null && (
+          <PhraseRangeEditor
+            pointA={range.pointA}
+            pointB={range.pointB}
+            canNudge={(point, deltaSec) => !isSaving && canNudge(point, deltaSec)}
+            onNudge={onNudge}
+          />
+        )}
 
         <View style={{ gap: 4 }}>
           <Text style={{ fontSize: 12, fontWeight: "600", color: colors.onSurfaceVariant }}>名前</Text>

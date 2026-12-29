@@ -31,9 +31,9 @@ type Props = {
   abLoop: ABLoop;
   /** ドラッグ開始時に呼ぶ（呼び出し側で一時停止する） */
   onScrubStart: () => void;
-  /** ドラッグ終了時に呼ぶ（呼び出し側でシーク後に再生する） */
+  /** ドラッグ終了時に呼ぶ（呼び出し側でシークし、ドラッグ前に再生中だったなら再生に戻す） */
   onScrubEnd: (time: number) => void;
-  /** ドラッグが中断されたとき（onPanResponderTerminate）に呼ぶ。シークはせず再生だけ再開する */
+  /** ドラッグが中断されたとき（onPanResponderTerminate）に呼ぶ。シークはせず、ドラッグ前の再生状態に戻す */
   onScrubCancel: () => void;
   /** 操作を受け付けないか。プレイヤーの準備前はシークできないため */
   disabled?: boolean;

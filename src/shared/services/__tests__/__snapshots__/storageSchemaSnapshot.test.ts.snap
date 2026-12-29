@@ -1,8 +1,8 @@
 // Jest Snapshot v1, https://goo.gl/fbAQLP
 
-exports[`保存データの形式とスキーマバージョン 形式を変えたときはスキーマバージョンも上がっている: schema v11 1`] = `
+exports[`保存データの形式とスキーマバージョン 形式を変えたときはスキーマバージョンも上がっている: schema v12 1`] = `
 {
-  "SCHEMA_VERSION": 11,
+  "SCHEMA_VERSION": 12,
   "schemas": {
     "favoriteVideo": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -242,6 +242,29 @@ exports[`保存データの形式とスキーマバージョン 形式を変え�
         "id",
         "date",
         "duration",
+      ],
+      "type": "object",
+    },
+    "practiceSettings": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "countsLoops": {
+          "type": "boolean",
+        },
+        "loopGapSec": {
+          "enum": [
+            0,
+            1,
+            2,
+            3,
+          ],
+          "type": "number",
+        },
+      },
+      "required": [
+        "loopGapSec",
+        "countsLoops",
       ],
       "type": "object",
     },

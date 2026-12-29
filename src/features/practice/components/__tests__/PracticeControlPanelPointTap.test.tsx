@@ -4,7 +4,7 @@ import { PracticeControlPanel } from "../PracticeControlPanel";
 jest.mock("../PracticeSeekBar", () => ({ PracticeSeekBar: () => null }));
 jest.mock("../MetronomeControls", () => ({ MetronomeControls: () => null }));
 
-function renderPanel() {
+function renderPanel(overrides: Partial<React.ComponentProps<typeof PracticeControlPanel>> = {}) {
   const onTapPoint = jest.fn();
   const onSetPoint = jest.fn();
   render(
@@ -13,6 +13,9 @@ function renderPanel() {
       isPlayerReady
       currentTimeShared={{ value: 0 } as never}
       duration={120}
+      isPlaying={false}
+      onTogglePlaying={jest.fn()}
+      onPlayFromA={jest.fn()}
       onToggleLoop={jest.fn()}
       onClearLoop={jest.fn()}
       isAtActivePhraseRange={false}
@@ -32,6 +35,7 @@ function renderPanel() {
       onStepMetronomeBpm={jest.fn()}
       onToggleMetronome={jest.fn()}
       phraseProgress={null}
+      {...overrides}
     />,
   );
   return { onTapPoint, onSetPoint };
@@ -46,5 +50,35 @@ describe("PracticeControlPanel のA点・B点ボタンのタップ", () => {
     expect(onTapPoint).toHaveBeenCalledTimes(1);
     expect(onTapPoint).toHaveBeenCalledWith(point);
     expect(onSetPoint).not.toHaveBeenCalled();
+  });
+});
+
+describe("PracticeControlPanel の再生ボタン", () => {
+  it("止まっていれば「再生」、再生中なら「一時停止」と読まれ、押すと切り替えを呼ぶ", () => {
+    const onTogglePlaying = jest.fn();
+    renderPanel({ onTogglePlaying });
+    fireEvent.press(screen.getByRole("button", { name: "再生" }));
+    expect(onTogglePlaying).toHaveBeenCalledTimes(1);
+    screen.unmount();
+
+    renderPanel({ isPlaying: true });
+    expect(screen.getByRole("button", { name: "一時停止" })).toBeTruthy();
+  });
+
+  it("「A点から再生」は、A点が無ければ押せない", () => {
+    const onPlayFromA = jest.fn();
+    renderPanel({ onPlayFromA });
+    fireEvent.press(screen.getByRole("button", { name: "A点から再生" }));
+    expect(onPlayFromA).toHaveBeenCalledTimes(1);
+    screen.unmount();
+
+    renderPanel({ abLoop: { pointA: null, pointB: 20, enabled: false } });
+    expect(screen.getByRole("button", { name: "A点から再生" })).toBeDisabled();
+  });
+
+  it("プレイヤーの準備ができるまで、どちらも押せない", () => {
+    renderPanel({ isPlayerReady: false });
+    expect(screen.getByRole("button", { name: "再生" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "A点から再生" })).toBeDisabled();
   });
 });

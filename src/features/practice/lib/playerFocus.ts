@@ -6,7 +6,7 @@ import type { PlaybackRate } from "@/shared/constants/playback";
 
 /** アプリからプレイヤーHTMLへ送るコマンド。プレイヤー側は知らない action やキーを黙って無視する */
 export type PlayerCommand =
-  | { action: "setLoop"; enabled: boolean; pointA: number | null; pointB: number | null }
+  | { action: "setLoop"; enabled: boolean; pointA: number | null; pointB: number | null; gapSec: number }
   | { action: "play" }
   | { action: "pause" }
   | { action: "seek"; time: number }

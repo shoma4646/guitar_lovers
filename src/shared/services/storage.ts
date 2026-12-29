@@ -28,6 +28,11 @@ import {
   tunerSettingsSchema,
   type TunerSettings,
 } from "@/shared/lib/schemas/tunerSettings";
+import {
+  DEFAULT_PRACTICE_SETTINGS,
+  practiceSettingsSchema,
+  type PracticeSettings,
+} from "@/shared/lib/schemas/practiceSettings";
 import { isYouTubeVideoId } from "@/shared/lib/schemas/youtubeVideoId";
 import { clampBpm } from "@/shared/constants/bpm";
 import { PLAYBACK_RATES } from "@/shared/constants/playback";
@@ -43,6 +48,7 @@ export const STORAGE_KEYS = {
   PRACTICE_DRAFT: "@guitar_lovers/practice_draft",
   REMINDER_SETTINGS: "@guitar_lovers/reminder_settings",
   TUNER_SETTINGS: "@guitar_lovers/tuner_settings",
+  PRACTICE_SETTINGS: "@guitar_lovers/practice_settings",
   MIC_PERMISSION_REQUESTED_AT: "@guitar_lovers/mic_permission_requested_at",
   SCHEMA_VERSION: "@guitar_lovers/schema_version",
 } as const;
@@ -367,8 +373,9 @@ async function writeObject(key: string, value: unknown): Promise<void> {
  * 9: 練習結果を月ごとの枠に分けた（Androidでは1つの枠を約2MBまでしか読めないため）。既存のデータは練習結果を読むときに分ける
  * 10: 練習セッションに、日付だけが正しく時刻は仮のものである印（timeUnknown、任意）を足した。既存のデータは変換しない
  * 11: 練習結果に、練習した秒数（durationSec、任意）と再生速度（playbackRate、任意）を足した。既存のデータは変換しない
+ * 12: 練習設定（practice_settings）の保存先を足した。既存のデータは変換しない
  */
-export const SCHEMA_VERSION = 11;
+export const SCHEMA_VERSION = 12;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -706,6 +713,30 @@ export function saveTunerSettings(settings: TunerSettings): Promise<TunerSetting
   return serialized(async () => {
     const valid = parseForWrite(STORAGE_KEYS.TUNER_SETTINGS, tunerSettingsSchema, settings);
     await writeObject(STORAGE_KEYS.TUNER_SETTINGS, valid);
+    return valid;
+  });
+}
+
+/** 練習設定を取得する。未保存・内容が壊れているときは既定値を返す */
+export function getPracticeSettings(): Promise<PracticeSettings> {
+  return serialized(() =>
+    readObject(STORAGE_KEYS.PRACTICE_SETTINGS, practiceSettingsSchema, DEFAULT_PRACTICE_SETTINGS)
+  );
+}
+
+/**
+ * 練習設定の一部を更新し、更新後の設定を返す
+ * @param patch - 更新するフィールドの差分
+ */
+export function updatePracticeSettings(patch: Partial<PracticeSettings>): Promise<PracticeSettings> {
+  return serialized(async () => {
+    const stored = await readObject(
+      STORAGE_KEYS.PRACTICE_SETTINGS,
+      practiceSettingsSchema,
+      DEFAULT_PRACTICE_SETTINGS
+    );
+    const valid = parseForWrite(STORAGE_KEYS.PRACTICE_SETTINGS, practiceSettingsSchema, { ...stored, ...patch });
+    await writeObject(STORAGE_KEYS.PRACTICE_SETTINGS, valid);
     return valid;
   });
 }

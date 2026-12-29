@@ -14,6 +14,8 @@ import { UndoToast } from "@/shared/components/molecules/UndoToast";
 import { readStatus, refetchAll } from "@/shared/lib/readFailure";
 import { Button } from "@/shared/components/atoms/Button";
 import { RoundToggleButton } from "@/shared/components/atoms/RoundToggleButton";
+import { SegmentedControl } from "@/shared/components/atoms/SegmentedControl";
+import { Toggle } from "@/shared/components/atoms/Toggle";
 import { SectionLabel } from "@/shared/components/atoms/SectionLabel";
 import { IconButton } from "@/shared/components/atoms/IconButton";
 import { Icon } from "@/shared/components/atoms/Icon";
@@ -30,6 +32,7 @@ import { MetronomeControls } from "./MetronomeControls";
 import { PhraseMenuRow, needsLeadingIcon } from "./PhraseMenuRow";
 import { PracticeTimerText } from "./PracticeTimerText";
 import type { PhraseEditRequest } from "@/features/practice/lib/phraseEdit";
+import { LOOP_GAP_SECONDS, type PracticeSettings } from "@/shared/lib/schemas/practiceSettings";
 import type { PlaybackRate } from "@/shared/constants/playback";
 import type { Bookmark, PracticePhrase, TodayGoalBpm } from "@/shared/types/models";
 
@@ -45,6 +48,8 @@ type Props = {
   metronomeBeatsPerBar: number;
   onStepMetronomeBpm: (delta: number) => void;
   onToggleMetronome: () => void;
+  practiceSettings: PracticeSettings;
+  onChangePracticeSettings: (patch: Partial<PracticeSettings>) => void;
   isTimerRunning: boolean;
   onToggleTimer: () => void;
   onSaveSession: () => void;
@@ -68,6 +73,11 @@ type Props = {
   onDismissed?: () => void;
 };
 
+const LOOP_GAP_ITEMS = LOOP_GAP_SECONDS.map((seconds) => ({
+  value: String(seconds),
+  label: seconds === 0 ? "なし" : `${seconds}秒`,
+}));
+
 export function PracticeMenuSheet({
   visible,
   onClose,
@@ -79,6 +89,8 @@ export function PracticeMenuSheet({
   metronomeBeatsPerBar,
   onStepMetronomeBpm,
   onToggleMetronome,
+  practiceSettings,
+  onChangePracticeSettings,
   isTimerRunning,
   onToggleTimer,
   onSaveSession,
@@ -211,6 +223,31 @@ export function PracticeMenuSheet({
                 )}
               </>
             )}
+          </View>
+
+          <Divider />
+
+          <View style={{ gap: 8 }}>
+            <SectionLabel>ABループ</SectionLabel>
+            <Text style={{ fontSize: 13, color: colors.onSurface }}>1周ごとの休み</Text>
+            <SegmentedControl
+              role="radio"
+              accessibilityLabel="1周ごとの休み"
+              items={LOOP_GAP_ITEMS}
+              value={String(practiceSettings.loopGapSec)}
+              onChange={(value) => {
+                const loopGapSec = LOOP_GAP_SECONDS.find((seconds) => String(seconds) === value);
+                if (loopGapSec !== undefined) onChangePracticeSettings({ loopGapSec });
+              }}
+            />
+            <View style={{ minHeight: 44, flexDirection: "row", alignItems: "center", gap: 12 }}>
+              <Text style={{ flex: 1, fontSize: 13, color: colors.onSurface }}>1周弾いたら回数を1増やす</Text>
+              <Toggle
+                value={practiceSettings.countsLoops}
+                onValueChange={(countsLoops) => onChangePracticeSettings({ countsLoops })}
+                accessibilityLabel="1周弾いたら回数を1増やす"
+              />
+            </View>
           </View>
 
           {hasVideo && (

@@ -2,7 +2,8 @@ import { useState } from "react";
 import { AccessibilityInfo, Pressable, Text } from "react-native";
 import { fireEvent, render, screen } from "@testing-library/react-native";
 import * as Haptics from "expo-haptics";
-import type { ActivePhrasePractice } from "@/stores/practice";
+import { usePracticeStore, type ActivePhrasePractice } from "@/stores/practice";
+import { useCountRep } from "@/features/practice/hooks/useCountRep";
 import { PracticeSessionBar } from "../PracticeSessionBar";
 
 jest.mock("expo-haptics", () => ({
@@ -14,27 +15,32 @@ jest.mock("expo-haptics", () => ({
 const REACHED_MESSAGE = "目安の3回に達しました。終了で記録できます";
 
 function Harness({ initialReps = 0, startedAt = 1000 }: { initialReps?: number; startedAt?: number }) {
-  const [practice, setPractice] = useState({
-    goalBpm: 100,
-    targetReps: 3,
-    completedReps: initialReps,
-    startedAt,
-  } as ActivePhrasePractice);
-  const step = (delta: number) => {
-    const completedReps = Math.max(0, practice.completedReps + delta);
-    setPractice({ ...practice, completedReps });
-    return completedReps;
-  };
+  const [isPrepared, setIsPrepared] = useState(false);
+  const practice = usePracticeStore((s) => s.activePhrasePractice);
+  const countRep = useCountRep();
+  if (!isPrepared) {
+    usePracticeStore.setState({
+      activePhrasePractice: { goalBpm: 100, targetReps: 3, completedReps: initialReps, startedAt } as ActivePhrasePractice,
+    });
+    setIsPrepared(true);
+  }
+  if (!practice) return null;
   return (
     <>
       <PracticeSessionBar
         practice={practice}
         metronomeBpm={100}
-        onIncrement={() => step(1)}
-        onDecrement={() => step(-1)}
+        onIncrement={countRep}
+        onDecrement={usePracticeStore.getState().decrementCompletedReps}
         onFinish={jest.fn()}
       />
-      <TestRestart onRestart={() => setPractice({ ...practice, completedReps: 0, startedAt: practice.startedAt + 1 })} />
+      <TestRestart
+        onRestart={() =>
+          usePracticeStore.setState({
+            activePhrasePractice: { ...practice, completedReps: 0, startedAt: practice.startedAt + 1 },
+          })
+        }
+      />
     </>
   );
 }

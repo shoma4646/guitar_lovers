@@ -10,6 +10,7 @@ import { favoriteVideoSchema } from "@/shared/lib/schemas/favoriteVideo";
 import { recentVideoSchema } from "@/shared/lib/schemas/recentVideo";
 import { reminderSettingsSchema } from "@/shared/lib/schemas/reminderSettings";
 import { tunerSettingsSchema } from "@/shared/lib/schemas/tunerSettings";
+import { practiceSettingsSchema } from "@/shared/lib/schemas/practiceSettings";
 import { PRACTICE_DRAFT_VERSION, practiceDraftSchema } from "@/shared/lib/schemas/practiceDraft";
 
 jest.mock("@react-native-async-storage/async-storage", () => mockAsyncStorage);
@@ -24,6 +25,7 @@ describe("保存データの形式とスキーマバージョン", () => {
       recentVideo: z.toJSONSchema(recentVideoSchema),
       reminderSettings: z.toJSONSchema(reminderSettingsSchema),
       tunerSettings: z.toJSONSchema(tunerSettingsSchema),
+      practiceSettings: z.toJSONSchema(practiceSettingsSchema),
     };
 
     expect({ SCHEMA_VERSION, schemas }).toMatchSnapshot(`schema v${SCHEMA_VERSION}`);

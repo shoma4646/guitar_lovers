@@ -38,6 +38,8 @@ function renderSheet(isSavingSession: boolean, overrides: Partial<React.Componen
       metronomeBeatsPerBar={4}
       onStepMetronomeBpm={jest.fn()}
       onToggleMetronome={jest.fn()}
+      practiceSettings={{ loopGapSec: 0, countsLoops: true }}
+      onChangePracticeSettings={jest.fn()}
       isTimerRunning={false}
       onToggleTimer={jest.fn()}
       onSaveSession={jest.fn()}
@@ -188,14 +190,15 @@ describe("PracticeMenuSheet のスクロール領域", () => {
 });
 
 describe("PracticeMenuSheet の見出し", () => {
-  it("シートのタイトルと4つのセクション名だけが見出しとして読まれる", () => {
+  it("シートのタイトルと5つのセクション名だけが見出しとして読まれる", () => {
     renderSheet(false, { hasVideo: true });
 
     expect(screen.getByRole("header", { name: "メトロノーム" })).toBeTruthy();
     expect(screen.getByRole("header", { name: "練習タイマー" })).toBeTruthy();
+    expect(screen.getByRole("header", { name: "ABループ" })).toBeTruthy();
     expect(screen.getByRole("header", { name: "今日のメニュー" })).toBeTruthy();
     expect(screen.getByRole("header", { name: /^ブックマーク/ })).toBeTruthy();
-    expect(screen.getAllByRole("header")).toHaveLength(5);
+    expect(screen.getAllByRole("header")).toHaveLength(6);
     const { fontSize, fontWeight, letterSpacing } = textStyles.labelSm;
     for (const label of screen.getAllByRole("header").filter((h) => h.props.children !== "メニューと道具")) {
       expect(label).toHaveStyle({ fontSize, fontWeight, letterSpacing });
@@ -209,5 +212,29 @@ describe("PracticeMenuSheet のスクロール", () => {
 
     expect(isInsideVerticalScroll(screen.getByRole("button", { name: "記録" }))).toBe(true);
     expect(countNestedVerticalScrolls()).toBe(0);
+  });
+});
+
+describe("PracticeMenuSheet のABループの設定", () => {
+  it("休みの秒数は選択中の値が読み上げで分かり、選ぶと秒数だけを変える", () => {
+    const onChangePracticeSettings = jest.fn();
+    renderSheet(false, { practiceSettings: { loopGapSec: 1, countsLoops: true }, onChangePracticeSettings });
+
+    expect(screen.getByRole("radio", { name: "1秒" })).toBeChecked();
+    expect(screen.getByRole("radio", { name: "なし" })).not.toBeChecked();
+    fireEvent.press(screen.getByRole("radio", { name: "3秒" }));
+
+    expect(onChangePracticeSettings).toHaveBeenCalledWith({ loopGapSec: 3 });
+  });
+
+  it("1周ごとに数えるかを切り替えられる", () => {
+    const onChangePracticeSettings = jest.fn();
+    renderSheet(false, { onChangePracticeSettings });
+    const toggle = screen.getByRole("switch", { name: "1周弾いたら回数を1増やす" });
+    expect(toggle).toBeChecked();
+
+    fireEvent.press(toggle);
+
+    expect(onChangePracticeSettings).toHaveBeenCalledWith({ countsLoops: false });
   });
 });

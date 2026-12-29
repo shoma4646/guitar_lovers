@@ -10,6 +10,7 @@ import {
   getPhraseAttempts,
   getPracticeDraft,
   getPracticePhrases,
+  getPracticeSettings,
   getPracticeSessions,
   getRecentVideos,
   getReminderSettings,
@@ -43,6 +44,7 @@ const READERS: Record<FixtureField, () => Promise<unknown>> = {
   practiceDraft: getPracticeDraft,
   reminderSettings: getReminderSettings,
   tunerSettings: getTunerSettings,
+  practiceSettings: getPracticeSettings,
   micPermissionRequestedAt: getMicPermissionRequestedAt,
 };
 
@@ -64,6 +66,9 @@ const fixtures = fs
     const fixture = JSON.parse(fs.readFileSync(path.join(FIXTURE_DIR, name), "utf8")) as StorageFixture;
     return { name, fixture };
   });
+
+/** 途中の版から増えた保存データと、増えた版。それより前の見本には無い */
+const ADDED_IN_VERSION: Partial<Record<FixtureField, number>> = { practiceSettings: 12 };
 
 /** 練習結果を月ごとの枠に分けて保存するようになった版 */
 const MONTHLY_ATTEMPTS_VERSION = 9;
@@ -110,9 +115,9 @@ describe("過去の版で保存されたデータの見本を今の読み出し�
     expect(Object.keys(READERS).sort()).toEqual(DATA_KEYS.map(({ field }) => field).sort());
   });
 
-  it.each(fixtures)("$name に保存キーの全種類の値がある", ({ fixture }) => {
+  it.each(fixtures)("$name に保存キーの全種類の値がある（後の版で増えたものを除く）", ({ fixture }) => {
     const missing = DATA_KEYS.map(({ field }) => field).filter(
-      (field) => fixture[field] === undefined || fixture[field] === null,
+      (field) => fixture.schemaVersion >= (ADDED_IN_VERSION[field] ?? 0) && (fixture[field] === undefined || fixture[field] === null),
     );
     expect(missing).toEqual([]);
   });
