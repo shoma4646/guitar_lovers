@@ -15,6 +15,7 @@ import {
   Image,
   ActivityIndicator,
   AccessibilityInfo,
+  Alert,
   StyleSheet,
   type AccessibilityActionEvent,
 } from "react-native";
@@ -30,6 +31,7 @@ import { colors, radius, shadows } from "@/shared/theme";
 import type { FavoriteVideo, RecentVideo } from "@/shared/types/models";
 import { usePracticeStore } from "@/stores/practice";
 import { useFavoriteVideos } from "@/features/practice/api/useFavoriteVideos";
+import { useEditRecentVideos } from "@/features/practice/api/useEditRecentVideos";
 import { useRecentVideos } from "@/features/practice/api/useRecentVideos";
 import { useToggleFavoriteVideo } from "@/features/practice/api/useToggleFavoriteVideo";
 import { useConfirmPhraseSwitch } from "@/features/practice/hooks/useConfirmPhraseSwitch";
@@ -46,16 +48,33 @@ const VISIBLE_RECENTS = 3;
 
 const TOGGLE_FAVORITE_ACTION = "toggleFavorite";
 
-/** カードの読み上げ用カスタムアクション（お気に入りの追加・削除） */
-function favoriteActions(isFav: boolean) {
-  return [{ name: TOGGLE_FAVORITE_ACTION, label: isFav ? "お気に入りから削除" : "お気に入りに追加" }];
+const REMOVE_RECENT_ACTION = "removeRecent";
+
+/** カードの読み上げ用カスタムアクション（お気に入りの追加・削除、履歴からの削除） */
+function cardActions(isFav: boolean, canRemove: boolean) {
+  return [
+    { name: TOGGLE_FAVORITE_ACTION, label: isFav ? "お気に入りから削除" : "お気に入りに追加" },
+    ...(canRemove ? [{ name: REMOVE_RECENT_ACTION, label: "履歴から消す" }] : []),
+  ];
 }
 
-/** カードのカスタムアクションのうち、お気に入りの切り替えだけを onToggle へ渡す */
-function onFavoriteAction(onToggle: () => void) {
+/** 選ばれたカードのカスタムアクションに応じた操作を呼ぶ */
+function onCardAction(onToggle: () => void, onRemove: (() => void) | undefined) {
   return (event: AccessibilityActionEvent) => {
     if (event.nativeEvent.actionName === TOGGLE_FAVORITE_ACTION) onToggle();
+    if (event.nativeEvent.actionName === REMOVE_RECENT_ACTION) onRemove?.();
   };
+}
+
+/** 取り消しを受け付けている、直前に消した動画 */
+type Removed =
+  | { from: "favorites"; video: FavoriteVideo; index: number }
+  | { from: "recents"; video: RecentVideo };
+
+function removedMessage({ from, video }: Removed): string {
+  return from === "favorites"
+    ? `「${video.title}」をお気に入りから外しました`
+    : `「${video.title}」を履歴から消しました`;
 }
 
 export function FavoritesTab() {
@@ -68,7 +87,8 @@ export function FavoritesTab() {
   const confirmSwitch = useConfirmPhraseSwitch();
   const practiceDay = usePracticeDay();
   const today = useMemo(() => practiceDayToDate(practiceDay), [practiceDay]);
-  const [removed, setRemoved] = useState<{ video: FavoriteVideo; index: number } | null>(null);
+  const { mutate: editRecents } = useEditRecentVideos();
+  const [removed, setRemoved] = useState<Removed | null>(null);
 
   const clearRemoved = useCallback(() => setRemoved(null), []);
   useUndoExpiry(removed, clearRemoved);
@@ -78,16 +98,39 @@ export function FavoritesTab() {
       const index = favorites.findIndex((f) => f.videoId === videoId);
       if (index === -1) return;
       toggleFavorite({ type: "remove", videoId });
-      setRemoved({ video: favorites[index], index });
+      setRemoved({ from: "favorites", video: favorites[index], index });
     },
     [favorites, toggleFavorite],
   );
 
   const undoRemove = useCallback(() => {
     if (!removed) return;
-    toggleFavorite({ type: "add", video: removed.video, index: removed.index });
+    if (removed.from === "favorites") {
+      toggleFavorite({ type: "add", video: removed.video, index: removed.index });
+    } else {
+      editRecents({ type: "restore", video: removed.video });
+    }
     setRemoved(null);
-  }, [removed, toggleFavorite]);
+  }, [removed, toggleFavorite, editRecents]);
+
+  const removeRecent = (video: RecentVideo) => {
+    editRecents({ type: "remove", videoId: video.videoId });
+    setRemoved({ from: "recents", video });
+  };
+
+  const confirmClearRecents = () =>
+    Alert.alert("最近見た動画の履歴を消しますか？", "お気に入りとフレーズは残ります。元に戻せません。", [
+      { text: "キャンセル", style: "cancel" },
+      {
+        text: "履歴を消す",
+        style: "destructive",
+        onPress: () => {
+          editRecents({ type: "clear" });
+          // 消した後に1件だけ戻せると、消したはずの履歴が残る
+          setRemoved((current) => (current?.from === "recents" ? null : current));
+        },
+      },
+    ]);
 
   const addFavorite = useCallback(
     (video: RecentVideo) =>
@@ -136,6 +179,10 @@ export function FavoritesTab() {
       }}
       onToggleFavorite={() => {
         addFavorite(video);
+        if (otherRecents.length === 1) setShowAllRecents(false);
+      }}
+      onRemove={() => {
+        removeRecent(video);
         if (otherRecents.length === 1) setShowAllRecents(false);
       }}
     />
@@ -187,28 +234,35 @@ export function FavoritesTab() {
           ) : (
             otherRecents.slice(0, VISIBLE_RECENTS).map(renderRecent)
           )}
-          {otherRecents.length > VISIBLE_RECENTS && (
-            <Button
-              label="もっと見る"
-              accessibilityLabel={`最近見た動画をもっと見る。全${otherRecents.length}件`}
-              variant="ghost"
-              onPress={() => setShowAllRecents(true)}
-            />
+          {recents.length > 0 && (
+            <View style={styles.recentActions}>
+              {otherRecents.length > VISIBLE_RECENTS && (
+                <Button
+                  label="もっと見る"
+                  accessibilityLabel={`最近見た動画をもっと見る。全${otherRecents.length}件`}
+                  variant="ghost"
+                  onPress={() => setShowAllRecents(true)}
+                />
+              )}
+              <Button
+                label="履歴を消す"
+                accessibilityLabel="最近見た動画の履歴を消す"
+                variant="ghost"
+                onPress={confirmClearRecents}
+              />
+            </View>
           )}
         </View>
       </ScrollView>
-      {removed ? (
-        <UndoToast
-          message={`「${removed.video.title}」をお気に入りから外しました`}
-          onUndo={undoRemove}
-          style={styles.toast}
-        />
+      {removed && !showAllRecents ? (
+        <UndoToast message={removedMessage(removed)} onUndo={undoRemove} style={styles.toast} />
       ) : null}
       <BottomSheet
         visible={showAllRecents}
         onClose={() => setShowAllRecents(false)}
         onDismissed={flushAfterRecentsDismissed}
         title="最近見た動画"
+        footer={removed ? <UndoToast message={removedMessage(removed)} onUndo={undoRemove} /> : null}
       >
         <View style={{ gap: 16, paddingVertical: 8 }}>{otherRecents.map(renderRecent)}</View>
       </BottomSheet>
@@ -223,19 +277,23 @@ type VideoCardProps = {
   isFavorite: boolean;
   onPress: () => void;
   onToggleFavorite: () => void;
+  /** 一覧から消す操作。渡すと長押しと読み上げの操作で使える */
+  onRemove?: () => void;
 };
 
-function VideoCard({ title, videoId, dateLabel, isFavorite, onPress, onToggleFavorite }: VideoCardProps) {
+function VideoCard({ title, videoId, dateLabel, isFavorite, onPress, onToggleFavorite, onRemove }: VideoCardProps) {
   const metrics = useVideoCardMetrics();
   return (
     <Pressable
       onPress={onPress}
+      onLongPress={onRemove}
       className="bg-surface-container-lowest active:opacity-90"
       style={[styles.songCard, metrics.card, shadowStyle]}
       accessibilityRole="button"
       accessibilityLabel={`${title}を再生、${dateLabel}`}
-      accessibilityActions={favoriteActions(isFavorite)}
-      onAccessibilityAction={onFavoriteAction(onToggleFavorite)}
+      accessibilityHint={onRemove && "長押しで履歴から消す"}
+      accessibilityActions={cardActions(isFavorite, onRemove !== undefined)}
+      onAccessibilityAction={onCardAction(onToggleFavorite, onRemove)}
     >
       <Image
         source={{ uri: youtubeThumbnail(videoId) }}
@@ -306,6 +364,11 @@ const styles = StyleSheet.create({
   thumb: {
     borderRadius: 12,
     backgroundColor: colors.surfaceContainer,
+  },
+  recentActions: {
+    flexDirection: "row",
+    justifyContent: "center",
+    flexWrap: "wrap",
   },
   toast: {
     position: "absolute",

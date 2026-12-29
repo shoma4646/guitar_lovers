@@ -17,6 +17,9 @@ jest.mock("@/features/practice/api/useRecentVideos", () => ({
     data: [{ videoId: "rec1", title: "最近の動画", lastWatchedAt: new Date().toISOString() }],
   }),
 }));
+jest.mock("@/features/practice/api/useEditRecentVideos", () => ({
+  useEditRecentVideos: () => ({ mutate: jest.fn() }),
+}));
 jest.mock("@/features/practice/api/useToggleFavoriteVideo", () => ({
   useToggleFavoriteVideo: () => ({ mutate: mockToggleFavorite }),
 }));

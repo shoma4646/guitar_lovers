@@ -236,6 +236,10 @@ interface PracticeState {
   restorePracticeDraft: (draft: PracticeDraft) => void;
   /** 端末に保存した練習の続きの読み出しが、戻すものの有無や失敗によらず終わったと記録する */
   markPracticeDraftSettled: () => void;
+  /** 端末のデータを全て消した回数。各タブの画面を作り直して、画面内だけで持つ選択も捨てるために使う */
+  dataResetCount: number;
+  /** 端末のデータを全て消した後、開いている動画・練習・タイマーも含めて起動直後の状態に戻す */
+  resetAll: () => void;
   /** 練習の続きを戻したことを知らせ終えたと記録する */
   markRestoredNoticeShown: () => void;
 }
@@ -370,7 +374,7 @@ function restoredVideoState(video: NonNullable<PracticeDraft["video"]>, current:
 /**
  * 練習画面グローバルストア
  */
-export const usePracticeStore = create<PracticeState>((set, get) => ({
+export const usePracticeStore = create<PracticeState>((set, get, store) => ({
   // 初期状態
   urlInput: "",
   loadedVideoId: null,
@@ -382,6 +386,7 @@ export const usePracticeStore = create<PracticeState>((set, get) => ({
   videoInitialRate: 1.0,
   videoLoadNonce: 0,
   videoRetargetNonce: 0,
+  dataResetCount: 0,
   videoStartsPaused: false,
   restoredNoticePending: false,
   practiceSubTab: "practice",
@@ -617,6 +622,14 @@ export const usePracticeStore = create<PracticeState>((set, get) => ({
       };
     }),
   markPracticeDraftSettled: () => set({ isPracticeDraftSettled: true }),
+  resetAll: () =>
+    set((state) => ({
+      ...store.getInitialState(),
+      dataResetCount: state.dataResetCount + 1,
+      isPracticeDraftSettled: state.isPracticeDraftSettled,
+      videoLoadNonce: state.videoLoadNonce,
+      videoRetargetNonce: state.videoRetargetNonce,
+    })),
   markRestoredNoticeShown: () => set({ restoredNoticePending: false }),
 }));
 

@@ -12,12 +12,23 @@ jest.mock("expo-router", () => ({ useRouter: () => ({ back: mockBack }) }));
 jest.mock("react-native-safe-area-context", () => ({
   SafeAreaView: jest.requireActual("react-native").View,
 }));
+jest.mock("../../components/DeleteAllDataRow", () => ({
+  DeleteAllDataRow: () => {
+    const { Text: MockText } = jest.requireActual<typeof import("react-native")>("react-native");
+    return <MockText>全削除の行</MockText>;
+  },
+}));
 jest.mock("../../components/ReminderSettingsSection", () => ({
   ReminderSettingsSection: () => null,
 }));
 
 beforeEach(() => {
   mockBack.mockReset();
+});
+
+it("すべてのデータを削除する行を出す", () => {
+  render(<SettingsScreen />);
+  expect(screen.getByText("全削除の行")).toBeOnTheScreen();
 });
 
 describe("SettingsScreen: 閉じる操作", () => {
@@ -51,7 +62,7 @@ describe("SettingsScreen: 見出し", () => {
     render(<SettingsScreen />);
 
     const headers = screen.getAllByRole("header").map((h) => h.props.children);
-    expect(headers).toEqual(["設定", "リマインド", "アプリについて", "プライバシーとサポート", "利用しているサービス"]);
+    expect(headers).toEqual(["設定", "リマインド", "データ", "アプリについて", "プライバシーとサポート", "利用しているサービス"]);
   });
 });
 
@@ -60,7 +71,7 @@ describe("SettingsScreen: タブ画面とそろえた見た目", () => {
     render(<SettingsScreen />);
 
     const cards = screen.UNSAFE_getAllByType(Card);
-    expect(cards).toHaveLength(4);
+    expect(cards).toHaveLength(5);
     for (const card of cards) {
       expect(card.props.elevation ?? "low").toBe("low");
       expect(card.props.padding).toBe(0);

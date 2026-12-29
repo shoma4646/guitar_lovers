@@ -19,6 +19,9 @@ jest.mock("@/features/practice/api/useRecentVideos", () => ({
     ],
   }),
 }));
+jest.mock("@/features/practice/api/useEditRecentVideos", () => ({
+  useEditRecentVideos: () => ({ mutate: jest.fn() }),
+}));
 jest.mock("@/features/practice/api/useToggleFavoriteVideo", () => ({
   useToggleFavoriteVideo: () => ({ mutate: jest.fn() }),
 }));

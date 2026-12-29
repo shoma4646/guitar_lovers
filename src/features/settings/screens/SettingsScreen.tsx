@@ -24,6 +24,7 @@ import {
   YOUTUBE_TERMS_URL,
   GOOGLE_PRIVACY_URL,
 } from "@/shared/constants/links";
+import { DeleteAllDataRow } from "../components/DeleteAllDataRow";
 import { ReminderSettingsSection } from "../components/ReminderSettingsSection";
 
 type SectionProps = {
@@ -141,6 +142,10 @@ export function SettingsScreen() {
         >
           <Section title="リマインド">
             <ReminderSettingsSection />
+          </Section>
+
+          <Section title="データ">
+            <DeleteAllDataRow />
           </Section>
 
           <Section title="アプリについて">

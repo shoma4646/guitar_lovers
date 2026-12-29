@@ -27,6 +27,7 @@ jest.mock("expo-constants", () => {
   };
 });
 jest.mock("../../global.css", () => ({}));
+jest.mock("@/shared/services/storage", () => ({ removeExpiredBackups: async () => {} }));
 jest.mock("@/features/practice/screens/PracticeScreen", () => ({
   PracticeScreen: mockScreen("練習画面"),
 }));

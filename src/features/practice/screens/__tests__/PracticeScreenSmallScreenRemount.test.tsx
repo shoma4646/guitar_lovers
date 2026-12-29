@@ -156,6 +156,15 @@ describe.each([
     expect(mockTabLifecycle.mounts).toBe(1);
   });
 
+  it("お気に入りタブだけは画面ごとスクロールさせず、下端の知らせを見える位置に保つ", () => {
+    render(<PracticeScreen />);
+    expect(screen.getByTestId("screen-frame-scroll")).toHaveProp("scrollEnabled", true);
+
+    act(() => usePracticeStore.setState({ practiceSubTab: "favorites" }));
+
+    expect(screen.getByTestId("screen-frame-scroll")).toHaveProp("scrollEnabled", false);
+  });
+
   it("「記録して今日は終わる」で動画を閉じた後も、完了の表示が出る", async () => {
     render(<PracticeScreen />);
     startPractice();
