@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react-native";
 import { MIN_TOUCH_TARGET, minTouchTargetSize } from "@/shared/testing/touchTarget";
 import { SettingsScreen } from "../SettingsScreen";
-import { ScrollView, StyleSheet } from "react-native";
+import { Linking, ScrollView, StyleSheet } from "react-native";
 import { Card } from "@/shared/components/molecules/Card";
 import { SCREEN_HORIZONTAL_PADDING, contentWidthStyle } from "@/shared/constants/layout";
 import { colors, textStyles } from "@/shared/theme";
@@ -29,6 +29,16 @@ beforeEach(() => {
 it("すべてのデータを削除する行を出す", () => {
   render(<SettingsScreen />);
   expect(screen.getByText("全削除の行")).toBeOnTheScreen();
+});
+
+it("「ご意見・不具合を送る」でメールの作成画面を開く", () => {
+  const openURL = jest.spyOn(Linking, "openURL").mockResolvedValue(true);
+  render(<SettingsScreen />);
+
+  fireEvent.press(screen.getByText("ご意見・不具合を送る"));
+
+  expect(openURL).toHaveBeenCalledWith(expect.stringMatching(/^mailto:/));
+  openURL.mockRestore();
 });
 
 describe("SettingsScreen: 閉じる操作", () => {

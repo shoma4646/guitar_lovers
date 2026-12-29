@@ -48,6 +48,7 @@ jest.mock("@/features/reminder/components/ReminderBridge", () => ({ ReminderBrid
 jest.mock("@/features/practice/components/RecentVideoRecorder", () => ({
   RecentVideoRecorder: () => null,
 }));
+jest.mock("@/features/practice/components/VideoTitleResolver", () => ({ VideoTitleResolver: () => null }));
 jest.mock("@/features/practice/components/PracticeDraftKeeper", () => ({
   PracticeDraftKeeper: () => null,
 }));

@@ -34,6 +34,7 @@ import {
   type PracticeSettings,
 } from "@/shared/lib/schemas/practiceSettings";
 import { isYouTubeVideoId } from "@/shared/lib/schemas/youtubeVideoId";
+import { isProvisionalVideoTitle } from "@/shared/lib/videoTitle";
 import { clampBpm } from "@/shared/constants/bpm";
 import { PLAYBACK_RATES } from "@/shared/constants/playback";
 
@@ -1053,6 +1054,36 @@ export function updatePracticePhrase(
  */
 export function archivePracticePhrase(id: string): Promise<void> {
   return updatePracticePhrase(id, { archivedAt: new Date().toISOString() });
+}
+
+/** 最近見た動画・お気に入り・練習フレーズに残っている、指定した動画の仮の名前を置き換える */
+export function replaceProvisionalVideoTitles(videoId: string, title: string): Promise<void> {
+  return serialized(async () => {
+    const needsTitle = (id: string, current: string) =>
+      id === videoId && isProvisionalVideoTitle(current, id);
+
+    const recents = await loadRecentVideos();
+    if (recents.some((r) => needsTitle(r.videoId, r.title))) {
+      await writeList(
+        STORAGE_KEYS.RECENT_VIDEOS,
+        recents.map((r) => (needsTitle(r.videoId, r.title) ? { ...r, title } : r))
+      );
+    }
+    const favorites = await loadFavoriteVideos();
+    if (favorites.some((f) => needsTitle(f.videoId, f.title))) {
+      await writeList(
+        STORAGE_KEYS.FAVORITE_VIDEOS,
+        favorites.map((f) => (needsTitle(f.videoId, f.title) ? { ...f, title } : f))
+      );
+    }
+    const phrases = await loadPracticePhrases();
+    if (phrases.some((p) => needsTitle(p.videoId, p.videoTitle))) {
+      await writeList(
+        STORAGE_KEYS.PRACTICE_PHRASES,
+        phrases.map((p) => (needsTitle(p.videoId, p.videoTitle) ? { ...p, videoTitle: title } : p))
+      );
+    }
+  });
 }
 
 /**

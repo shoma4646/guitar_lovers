@@ -161,6 +161,8 @@ interface PracticeState {
     },
   ) => void;
   clearVideo: () => void;
+  /** 開いている動画の名前を置き換える。指定した動画を開いていなければ何もしない */
+  setVideoTitle: (videoId: string, title: string) => void;
   /** 読み込み済みの動画を読み込み直す。練習中のフレーズ・区間・再生速度は保ち、プレイヤーのエラーを消す */
   reloadVideo: () => void;
   /**
@@ -493,6 +495,10 @@ export const usePracticeStore = create<PracticeState>((set, get, store) => ({
       pendingAttemptId: null,
       playerError: null,
     }),
+
+  setVideoTitle: (videoId, title) => {
+    if (get().loadedVideoId === videoId) set({ videoTitle: title });
+  },
 
   reloadVideo: () =>
     set((state) =>

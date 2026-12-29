@@ -1,5 +1,6 @@
 import type { BeatsPerBar } from "@/shared/constants/meter";
 import type { PlaybackRate } from "@/shared/constants/playback";
+import { provisionalVideoTitle } from "@/shared/lib/videoTitle";
 import type { PhraseAttempt, PracticePhrase } from "@/shared/types/models";
 import type { SavePhraseInput } from "./parsePhraseDraft";
 
@@ -16,7 +17,7 @@ export function buildPracticePhrase(params: {
   return {
     id,
     videoId: video.videoId,
-    videoTitle: video.title || `YouTube動画 (${video.videoId})`,
+    videoTitle: video.title || provisionalVideoTitle(video.videoId),
     name: input.name,
     startSec: range.pointA,
     endSec: range.pointB,

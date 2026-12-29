@@ -9,17 +9,18 @@ export const rowDividerStyle = { borderBottomWidth: 1, borderBottomColor: colors
 
 type LinkRowProps = {
   label: string;
-  url: string;
   isLast?: boolean;
-};
+} & ({ url: string } | { onPress: () => void });
 
-/** カードの中に並べ、押すとURLをブラウザで開く行 */
-export function LinkRow({ label, url, isLast }: LinkRowProps) {
-  const handlePress = () => {
-    Linking.openURL(url).catch(() => {
-      // URLを開けない場合は何もしない(端末側の制約等)
-    });
-  };
+function openUrl(url: string) {
+  Linking.openURL(url).catch(() => {
+    // URLを開けない場合は何もしない(端末側の制約等)
+  });
+}
+
+/** カードの中に並べ、押すとURLをブラウザで開く行。アプリの外へ別の方法で移るときはonPressを渡す */
+export function LinkRow({ label, isLast, ...target }: LinkRowProps) {
+  const handlePress = "url" in target ? () => openUrl(target.url) : target.onPress;
 
   return (
     <Pressable

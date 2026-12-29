@@ -15,6 +15,7 @@ import { Icon } from "@/shared/components/atoms/Icon";
 import { SectionLabel } from "@/shared/components/atoms/SectionLabel";
 import { TextField } from "@/shared/components/atoms/TextField";
 import { colors, radius } from "@/shared/theme";
+import { provisionalVideoTitle } from "@/shared/lib/videoTitle";
 import { useAnnounceOnChange } from "@/shared/hooks/useAnnounceOnChange";
 import { usePracticeStore, extractStartSeconds, extractVideoId } from "@/stores/practice";
 import { useRecentVideos } from "@/features/practice/api/useRecentVideos";
@@ -89,7 +90,7 @@ export function AddVideoSheet({ visible, onClose, onDismissed }: Props) {
     }
     // openVideoはconfirmSwitch経由のAlertを挟むことがあり、Alert表示中はネイティブモーダルが
     // 入力を遮るため、ここで別途「送信中」の無効化状態を持つ必要はない
-    openVideo(videoId, `YouTube動画 (${videoId})`, extractStartSeconds(trimmed) ?? undefined);
+    openVideo(videoId, provisionalVideoTitle(videoId), extractStartSeconds(trimmed) ?? undefined);
   };
 
   const handlePastedText = (text: string) => {
