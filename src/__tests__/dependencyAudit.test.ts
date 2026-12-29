@@ -30,12 +30,19 @@ function lockedVersions(lock: Lockfile, name: string): string[] {
 }
 
 describe("依存パッケージの既知脆弱性に気付く仕組み", () => {
-  it("Renovate が共通presetで npm と GitHub Actions の更新を見ている", () => {
+  it("Renovate が公開のpresetだけで npm と GitHub Actions の更新を見ている", () => {
     const config = JSON.parse(fs.readFileSync(path.join(ROOT, "renovate.json"), "utf8")) as RenovateConfig;
-    expect(config.extends).toContain("local>shoma4646/renovate-config");
+    // 別のリポジトリのpresetは、Renovateから読めないと更新が全て止まる
+    expect(config.extends).toEqual(["config:recommended"]);
     if (config.enabledManagers) {
       expect(config.enabledManagers).toEqual(expect.arrayContaining(["npm", "github-actions"]));
     }
+  });
+
+  it("Renovate は自動でマージせず、隠れやすいパッチの更新も別に出す", () => {
+    const text = fs.readFileSync(path.join(ROOT, "renovate.json"), "utf8");
+    expect(text).not.toMatch(/"automerge":\s*true/);
+    expect(JSON.parse(text).separateMinorPatch).toBe(true);
   });
 
   it("Renovate と重複する Dependabot の version updates を置かない", () => {
