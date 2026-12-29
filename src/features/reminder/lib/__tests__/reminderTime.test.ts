@@ -1,4 +1,5 @@
 import * as fc from "fast-check";
+import { practiceDateOf, toPracticeDay } from "@/shared/lib/practiceDay";
 import type { ReminderTime } from "@/shared/lib/schemas/reminderSettings";
 import {
   clampReminderTime,
@@ -29,16 +30,16 @@ describe("resolveReminderTime", () => {
     });
   });
 
-  it("同じ曜日の記録が2件以上あれば、その曜日の中央値の30分前にする", () => {
+  it("同じ曜日の練習日が2日以上あれば、その曜日の中央値（2日なら早い方）の30分前にする", () => {
     const practiceDates = [sep(10, 21, 10), sep(3, 21, 50), sep(15, 8)];
 
     expect(resolveReminderTime({ practiceDates, targetDay: tomorrow, now })).toEqual({
-      hour: 21,
-      minute: 0,
+      hour: 20,
+      minute: 30,
     });
   });
 
-  it("同じ曜日の記録が1件なら全曜日の中央値を使う", () => {
+  it("同じ曜日の練習日が1日なら全曜日の中央値を使う", () => {
     const practiceDates = [sep(10, 21, 10), sep(15, 19), sep(14, 19, 20)];
 
     expect(resolveReminderTime({ practiceDates, targetDay: tomorrow, now })).toEqual({
@@ -88,7 +89,7 @@ describe("resolveReminderTime", () => {
   });
 
   it("0時をまたぐ記録（23:50と0:20）は22:00にする", () => {
-    const practiceDates = [sep(14, 23, 50), sep(15, 0, 20)];
+    const practiceDates = [sep(14, 23, 50), sep(16, 0, 20)];
 
     expect(resolveReminderTime({ practiceDates, targetDay: tomorrow, now })).toEqual({
       hour: 22,
@@ -112,9 +113,36 @@ describe("resolveReminderTime", () => {
 
     expect(resolveReminderTime({ ...params, targetDay: monday })).toEqual({ hour: 22, minute: 0 });
     expect(resolveReminderTime({ ...params, targetDay: sepDate(22) })).toEqual({
-      hour: 21,
-      minute: 15,
+      hour: 18,
+      minute: 30,
     });
+  });
+
+  it("夜21時に3週練習したあと、1回の朝練で何本記録しても夜のままにする", () => {
+    // 2026-09-07 は月曜
+    const nights = [7, 14, 21].map((day) => sep(day, 21));
+    const morning = [40, 45, 50, 55].map((minute) => sep(28, 7, minute));
+    const params = { targetDay: sepDate(35), now: sepDate(28, 12) };
+
+    expect(resolveReminderTime({ ...params, practiceDates: [...nights, ...morning] })).toEqual({ hour: 20, minute: 30 });
+    expect(resolveReminderTime({ ...params, practiceDates: [...nights, morning[0]] })).toEqual({ hour: 20, minute: 30 });
+  });
+
+  it("朝と夜の両方で弾く人にも、弾いたことのない昼の時刻を出さない", () => {
+    // 2026-09-12 は土曜。4週間毎日21時に弾き、この土曜だけ朝にも2本記録した
+    const nights = Array.from({ length: 27 }, (_, i) => sep(3 + i, 21));
+    const practiceDates = [...nights, sep(12, 23), sep(12, 10), sep(12, 10, 5)];
+
+    expect(resolveReminderTime({ practiceDates, targetDay: sepDate(33), now: sepDate(30, 10) })).toEqual({
+      hour: 20,
+      minute: 30,
+    });
+  });
+
+  it("同じ夜に何件記録しても1日分として数え、曜日の傾向にも全体の傾向にもしない", () => {
+    const practiceDates = [0, 10, 20, 30, 40, 50].map((minute) => sep(10, 21, minute));
+
+    expect(resolveReminderTime({ practiceDates, targetDay: tomorrow, now })).toEqual({ hour: 20, minute: 0 });
   });
 
   it("4時以降の記録は当日の朝として扱う", () => {
@@ -133,6 +161,7 @@ describe("resolveReminderTime の性質", () => {
     fc
       .tuple(fc.integer({ min: 1, max: 15 }), fc.integer({ min: 0, max: spanMinutes - 1 }))
       .map(([day, offset]) => new Date(2026, 8, day, 0, startMinutes + offset).toISOString());
+  const countPracticeDays = (dates: string[]) => new Set(dates.map((d) => toPracticeDay(new Date(d)))).size;
   const anySample = sampleFrom(0, 24 * 60);
   const targetDayArb = fc.integer({ min: 16, max: 22 }).map((day) => sepDate(day));
 
@@ -142,6 +171,7 @@ describe("resolveReminderTime の性質", () => {
         fc.array(sampleFrom(22 * 60 + 30, 330), { minLength: 2, maxLength: 20 }),
         targetDayArb,
         (practiceDates, targetDay) => {
+          fc.pre(countPracticeDays(practiceDates) >= 2);
           const time = resolveReminderTime({ practiceDates, targetDay, now });
           return time.hour === 22 && time.minute === 0;
         },
@@ -155,6 +185,7 @@ describe("resolveReminderTime の性質", () => {
         fc.array(sampleFrom(21 * 60, 300), { minLength: 2, maxLength: 20 }),
         targetDayArb,
         (practiceDates, targetDay) => {
+          fc.pre(countPracticeDays(practiceDates) >= 2);
           const { hour, minute } = resolveReminderTime({ practiceDates, targetDay, now });
           const minutes = hour * 60 + minute;
           return minutes >= 20 * 60 + 30 && minutes <= 22 * 60;
@@ -228,7 +259,22 @@ describe("computeNextFireAt", () => {
 
     expect(
       computeNextFireAt({ practiceDates, override: null, now: sepDate(16, 22, 30) }),
-    ).toEqual(sepDate(17, 21));
+    ).toEqual(sepDate(17, 20, 30));
+  });
+
+  it("月曜の夜に始めて火曜0:20に記録した人には、火曜の夜に送る", () => {
+    // 2026-09-15 は火曜
+    const practiceDates = [sep(15, 0, 20), sep(14, 0, 20)];
+
+    expect(computeNextFireAt({ practiceDates, override: null, now: sepDate(15, 0, 21) })).toEqual(sepDate(15, 22));
+    expect(computeNextFireAt({ practiceDates, override: null, now: sepDate(15, 14) })).toEqual(sepDate(15, 22));
+  });
+
+  it("3:59の記録は前の日、4:00の記録はその日の練習として扱う", () => {
+    const override = { hour: 20, minute: 0 } as const;
+
+    expect(computeNextFireAt({ practiceDates: [sep(16, 3, 59)], override, now })).toEqual(sepDate(16, 20));
+    expect(computeNextFireAt({ practiceDates: [sep(16, 4)], override, now })).toEqual(sepDate(17, 20));
   });
 });
 
@@ -300,13 +346,14 @@ describe("computeNextFireAt の性質", () => {
       .array(fc.integer({ min: 0, max: 40 * DAY_MS }), { maxLength })
       .map((offsets) => offsets.map((offset) => new Date(now.getTime() - offset).toISOString()));
 
-  /** 今日の0時から現在までの日時を、半分の確率で練習記録か活動のどちらかに1件足す */
+  /** 今日の練習日の始まりから現在までの日時を、半分の確率で練習記録か活動のどちらかに1件足す */
   const todayEntryArb = (now: Date) => {
-    const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    const today = practiceDateOf(now);
+    const dayStart = new Date(today.getFullYear(), today.getMonth(), today.getDate(), 4).getTime();
     return fc.option(
       fc.record({
         kind: fc.constantFrom("practice" as const, "activity" as const),
-        date: fc.integer({ min: midnight, max: now.getTime() }).map((t) => new Date(t).toISOString()),
+        date: fc.integer({ min: dayStart, max: now.getTime() }).map((t) => new Date(t).toISOString()),
       }),
       { nil: null, freq: 2 },
     );
@@ -327,7 +374,10 @@ describe("computeNextFireAt の性質", () => {
 
   const sameLocalDay = (a: Date, b: Date) =>
     a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
-  const tomorrowOf = (now: Date) => new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  const tomorrowOf = (now: Date) => {
+    const today = practiceDateOf(now);
+    return new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
+  };
 
   it("次回日時は必ず現在より後になる", () => {
     fc.assert(
@@ -338,11 +388,11 @@ describe("computeNextFireAt の性質", () => {
     );
   });
 
-  it("次回日時の暦日は今日か明日になる", () => {
+  it("次回日時は今日か明日の練習日になる", () => {
     fc.assert(
       fc.property(inputArb, (input) => {
         const next = computeNextFireAt(input);
-        expect(sameLocalDay(next, input.now) || sameLocalDay(next, tomorrowOf(input.now))).toBe(true);
+        expect(sameLocalDay(next, practiceDateOf(input.now)) || sameLocalDay(next, tomorrowOf(input.now))).toBe(true);
       }),
       FC_PARAMS,
     );
@@ -352,7 +402,7 @@ describe("computeNextFireAt の性質", () => {
     fc.assert(
       fc.property(inputArb, (input) => {
         const practicedToday = [...input.practiceDates, ...input.activityDates].some((date) =>
-          sameLocalDay(new Date(date), input.now),
+          toPracticeDay(new Date(date)) === toPracticeDay(input.now),
         );
         fc.pre(practicedToday);
         expect(sameLocalDay(computeNextFireAt(input), tomorrowOf(input.now))).toBe(true);

@@ -1,14 +1,21 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { View, Text, StyleSheet, Alert } from "react-native";
 import { randomUUID } from "expo-crypto";
 import { BottomSheet } from "@/shared/components/molecules/BottomSheet";
 import { Button } from "@/shared/components/atoms/Button";
+import { Chip } from "@/shared/components/atoms/Chip";
 import { TextField } from "@/shared/components/atoms/TextField";
 import { colors } from "@/shared/theme/colors";
 import { fontSize, fontWeight, spacing } from "@/shared/theme";
 import { useAnnounceOnChange } from "@/shared/hooks/useAnnounceOnChange";
 import { useRunAfterDismiss } from "@/shared/hooks/useRunAfterDismiss";
 import { LONG_SESSION_MINUTES, parseManualMinutes } from "@/features/progress/lib/manualSessionMinutes";
+import {
+  MANUAL_SESSION_DAYS,
+  resolveManualSessionDate,
+  type ManualSessionDaysAgo,
+} from "@/features/progress/lib/manualSessionDate";
+import { toPracticeDay } from "@/shared/lib/practiceDay";
 import type { PracticeSession } from "@/shared/types/models";
 
 type Props = {
@@ -24,15 +31,21 @@ const LONG_SESSION_CONFIRM = `練習時間が${LONG_SESSION_MINUTES / 60}時間�
 export function AddSessionModal({ visible, onClose, onSave }: Props) {
   const [durationMinutes, setDurationMinutes] = useState("");
   const [notes, setNotes] = useState("");
+  const [daysAgo, setDaysAgo] = useState<ManualSessionDaysAgo>(0);
+  const [openedDay, setOpenedDay] = useState(() => toPracticeDay(new Date()));
   const [error, setError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   // 再描画でボタンが無効化される前の連打も弾くため、stateとは別に同期的なフラグを持つ
   const isSavingRef = useRef(false);
+  useEffect(() => {
+    if (visible) setOpenedDay(toPracticeDay(new Date()));
+  }, [visible]);
   useAnnounceOnChange(visible ? error : null);
 
   const resetForm = useCallback(() => {
     setDurationMinutes("");
     setNotes("");
+    setDaysAgo(0);
     setError(null);
   }, []);
 
@@ -47,7 +60,7 @@ export function AddSessionModal({ visible, onClose, onSave }: Props) {
       try {
         await onSave({
           id: randomUUID(),
-          date: new Date().toISOString(),
+          ...resolveManualSessionDate(openedDay, daysAgo, new Date()),
           duration: minutes * 60,
           notes: notes.trim() || undefined,
         });
@@ -58,14 +71,16 @@ export function AddSessionModal({ visible, onClose, onSave }: Props) {
         isSavingRef.current = false;
         setIsSaving(false);
       }
-      const notifySaved = () => Alert.alert("記録完了", `練習を記録しました（${minutes}分）`);
+      const dayLabel = MANUAL_SESSION_DAYS.find((day) => day.daysAgo === daysAgo)?.label;
+      const subject = daysAgo === 0 ? "練習" : `${dayLabel}の練習`;
+      const notifySaved = () => Alert.alert("記録完了", `${subject}を記録しました（${minutes}分）`);
       // 保存中に閉じられていたら閉じ終わりの通知はもう来ないため、予約せずすぐ知らせる
       if (visibleRef.current) runAfterDismissed(notifySaved);
       else notifySaved();
       resetForm();
       onClose();
     },
-    [notes, onSave, onClose, resetForm, runAfterDismissed],
+    [daysAgo, notes, openedDay, onSave, onClose, resetForm, runAfterDismissed],
   );
 
   const handleSave = useCallback(async () => {
@@ -106,6 +121,21 @@ export function AddSessionModal({ visible, onClose, onSave }: Props) {
     >
       <View style={styles.body}>
         <View style={styles.field}>
+          <Text style={styles.inputLabel}>練習した日</Text>
+          <View accessibilityRole="radiogroup" accessibilityLabel="練習した日" style={styles.dayChips}>
+            {MANUAL_SESSION_DAYS.map((day) => (
+              <Chip
+                key={day.daysAgo}
+                label={day.label}
+                selected={daysAgo === day.daysAgo}
+                onPress={() => setDaysAgo(day.daysAgo)}
+                grow
+              />
+            ))}
+          </View>
+        </View>
+
+        <View style={styles.field}>
           <Text style={styles.inputLabel}>練習時間（分）</Text>
           <TextField
             style={styles.input}
@@ -131,7 +161,7 @@ export function AddSessionModal({ visible, onClose, onSave }: Props) {
             style={[styles.input, styles.textarea]}
             value={notes}
             onChangeText={setNotes}
-            placeholder="今日の練習について..."
+            placeholder="練習した内容など"
             multiline
             numberOfLines={3}
             accessibilityLabel="メモ入力"
@@ -158,6 +188,10 @@ const styles = StyleSheet.create({
   },
   field: {
     gap: spacing.xs,
+  },
+  dayChips: {
+    flexDirection: "row",
+    gap: spacing.sm,
   },
   inputLabel: {
     color: colors.onSurfaceVariant,

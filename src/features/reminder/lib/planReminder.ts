@@ -51,8 +51,14 @@ export function planReminder({
   if (!phrase) return null;
 
   const fireAt = computeNextFireAt({
-    practiceDates: [...attempts.map((a) => a.date), ...sessions.map((s) => s.date)],
-    activityDates: phrases.map((p) => p.createdAt),
+    practiceDates: [
+      ...attempts.map((a) => a.date),
+      ...sessions.filter((s) => !s.timeUnknown).map((s) => s.date),
+    ],
+    activityDates: [
+      ...phrases.map((p) => p.createdAt),
+      ...sessions.filter((s) => s.timeUnknown).map((s) => s.date),
+    ],
     override: settings.timeOverride,
     now,
   });

@@ -28,8 +28,8 @@ describe("FavoritesTab の相対日付", () => {
     jest.useRealTimers();
   });
 
-  it("開いたままローカル0:00をまたぐと「今日」が「昨日」に更新される", () => {
-    jest.useFakeTimers({ now: new Date(2026, 9, 26, 23, 30) });
+  it("開いたまま朝4:00をまたぐと「今日」が「昨日」に更新される", () => {
+    jest.useFakeTimers({ now: new Date(2026, 9, 27, 3, 30) });
     render(<FavoritesTab />);
     expect(screen.getByText("今日")).toBeTruthy();
 

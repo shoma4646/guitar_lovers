@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react-native";
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import { getPracticeSessions } from "@/shared/services/storage";
 import { createTestQueryClient } from "@/shared/testing/createTestQueryClient";
-import { localDayToDate, toLocalDay } from "@/shared/lib/localDay";
+import { practiceDayToDate, toPracticeDay } from "@/shared/lib/practiceDay";
 import { ProgressScreen } from "../ProgressScreen";
 
 jest.mock("react-native-safe-area-context", () => ({
@@ -27,10 +27,10 @@ const WEEK_DAYS_LONG = ["月曜", "火曜", "水曜", "木曜", "金曜", "土�
 
 // 端末時計と異なる曜日を基準日にし、週バーの「今日」が集計と同じ基準日から来ることを確かめる
 const realNow = new Date();
-const mockBaseDay = toLocalDay(
+const mockBaseDay = toPracticeDay(
   new Date(realNow.getFullYear(), realNow.getMonth(), realNow.getDate() - 3, 12),
 );
-jest.mock("@/shared/hooks/useLocalDay", () => ({ useLocalDay: () => mockBaseDay }));
+jest.mock("@/shared/hooks/usePracticeDay", () => ({ usePracticeDay: () => mockBaseDay }));
 
 let client: QueryClient | undefined;
 
@@ -50,7 +50,7 @@ function renderScreen() {
 
 describe("ProgressScreen: 今週の練習日数と週バー", () => {
   it("今週の練習日数は1要素で「今週の練習日数 N日」として読まれる", async () => {
-    const base = localDayToDate(mockBaseDay);
+    const base = practiceDayToDate(mockBaseDay);
     jest.mocked(getPracticeSessions).mockResolvedValueOnce([
       { id: "s1", date: base.toISOString(), duration: 600 },
     ]);
@@ -62,9 +62,20 @@ describe("ProgressScreen: 今週の練習日数と週バー", () => {
 
   it("週バーの「今日」は集計と同じ基準日の曜日になる", async () => {
     renderScreen();
-    const todayIdx = (localDayToDate(mockBaseDay).getDay() + 6) % 7;
+    const todayIdx = (practiceDayToDate(mockBaseDay).getDay() + 6) % 7;
 
     const chart = await screen.findByRole("image");
     expect(chart.props.accessibilityLabel).toContain(`${WEEK_DAYS_LONG[todayIdx]}（今日）`);
+  });
+
+  it("昨日まで続けて練習していれば、今日まだ練習していなくても連続日数を出す", async () => {
+    const base = practiceDayToDate(mockBaseDay);
+    const daysBefore = (n: number) => new Date(base.getFullYear(), base.getMonth(), base.getDate() - n, 21);
+    jest.mocked(getPracticeSessions).mockResolvedValueOnce(
+      [1, 2, 3].map((n) => ({ id: `s${n}`, date: daysBefore(n).toISOString(), duration: 600 })),
+    );
+    renderScreen();
+
+    expect(await screen.findByText(/3日連続/)).toBeTruthy();
   });
 });

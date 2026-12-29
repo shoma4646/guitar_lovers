@@ -202,11 +202,11 @@ describe("終了した後の起動で練習の続きを戻す", () => {
 
 describe("日付をまたいだ保存データ", () => {
   it.each([
-    ["同じ日の終わり際", new Date(2026, 8, 20, 0, 0, 1), new Date(2026, 8, 20, 23, 59, 59), true],
-    ["2分後でも翌日", new Date(2026, 8, 20, 23, 59), new Date(2026, 8, 21, 0, 1), false],
+    ["同じ日の終わり際", new Date(2026, 8, 20, 4, 0, 1), new Date(2026, 8, 21, 3, 59, 58), true],
+    ["2分後でも翌日", new Date(2026, 8, 21, 3, 59), new Date(2026, 8, 21, 4, 1), false],
     ["1年後の同じ日付", new Date(2026, 8, 20, 12, 0), new Date(2027, 8, 20, 12, 0), false],
-    ["欧州の夏時間が終わる25時間の日", new Date(2026, 9, 25, 0, 30), new Date(2026, 9, 25, 23, 30), true],
-    ["米国の夏時間が始まる23時間の日の翌日", new Date(2026, 2, 8, 12, 0), new Date(2026, 2, 9, 0, 30), false],
+    ["欧州の夏時間が終わる25時間の日", new Date(2026, 9, 24, 4, 30), new Date(2026, 9, 25, 3, 30), true],
+    ["米国の夏時間が始まる23時間の日の翌日", new Date(2026, 2, 7, 12, 0), new Date(2026, 2, 8, 4, 30), false],
   ])("%s", async (_label, savedAt, launchedAt, restored) => {
     setNow(savedAt);
     await practiceThenKill(practiceFully);

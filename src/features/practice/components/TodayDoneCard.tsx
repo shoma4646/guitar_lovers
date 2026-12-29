@@ -3,8 +3,8 @@ import { Text, View } from "react-native";
 import { Button } from "@/shared/components/atoms/Button";
 import { Icon } from "@/shared/components/atoms/Icon";
 import { Card } from "@/shared/components/molecules/Card";
-import { useLocalDay } from "@/shared/hooks/useLocalDay";
-import { localDayToDate } from "@/shared/lib/localDay";
+import { usePracticeDay } from "@/shared/hooks/usePracticeDay";
+import { practiceDayToDate } from "@/shared/lib/practiceDay";
 import { colors, fontSize } from "@/shared/theme";
 import { usePhraseAttempts } from "@/features/practice/api/usePhraseAttempts";
 import { usePracticeSessions } from "@/features/progress/api/usePracticeSessions";
@@ -21,15 +21,15 @@ type Props = {
 export function TodayDoneCard({ onStartExtra }: Props) {
   const { data: sessions } = usePracticeSessions();
   const { data: attempts } = usePhraseAttempts();
-  const localDay = useLocalDay();
+  const practiceDay = usePracticeDay();
   const fireAt = useNextReminderPlan().data?.fireAt;
 
   const weeklyPracticeDays = useMemo(
     () =>
       sessions && attempts
-        ? calcStats(sessions, attempts, localDayToDate(localDay)).weeklyPracticeDays
+        ? calcStats(sessions, attempts, practiceDayToDate(practiceDay)).weeklyPracticeDays
         : undefined,
-    [sessions, attempts, localDay],
+    [sessions, attempts, practiceDay],
   );
 
   const details = [

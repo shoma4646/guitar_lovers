@@ -25,8 +25,8 @@ import { FavoritesTab } from "@/features/practice/components/FavoritesTab";
 import { AddVideoSheet } from "@/features/practice/components/AddVideoSheet";
 import { MetronomeEngine } from "@/features/practice/components/MetronomeEngine";
 import { PracticeTimerIndicator } from "@/features/practice/components/PracticeTimerIndicator";
-import { useLocalDay } from "@/shared/hooks/useLocalDay";
-import { localDayToDate } from "@/shared/lib/localDay";
+import { usePracticeDay } from "@/shared/hooks/usePracticeDay";
+import { practiceDayToDate } from "@/shared/lib/practiceDay";
 
 const TABS: { key: PracticeSubTab; label: string }[] = [
   { key: "practice", label: "今日" },
@@ -52,7 +52,7 @@ export function PracticeScreen() {
   const addVideoVisible = usePracticeStore((s) => s.addVideoSheetOpen);
   const setAddVideoVisible = usePracticeStore((s) => s.setAddVideoSheetOpen);
   const notifySheetDismissed = usePracticeStore((s) => s.notifySheetDismissed);
-  const localDay = useLocalDay();
+  const practiceDay = usePracticeDay();
 
   // 道具シート（メトロノーム・タイマー）はpracticeサブタブのPracticeTabが持つため、
   // 他のサブタブから開いても表示できるようpracticeへ切り替えてから開く
@@ -76,7 +76,7 @@ export function PracticeScreen() {
                   style={{ fontSize: 12, fontWeight: "600", color: colors.onSurfaceVariant }}
                   maxFontSizeMultiplier={1.3}
                 >
-                  {formatHeaderDate(localDayToDate(localDay))}
+                  {formatHeaderDate(practiceDayToDate(practiceDay))}
                 </Text>
                 <Text
                   accessibilityRole="header"

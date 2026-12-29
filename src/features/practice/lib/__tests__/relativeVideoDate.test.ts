@@ -11,11 +11,12 @@ describe("formatRelativeVideoDate", () => {
     expect(formatRelativeVideoDate(new Date(2026, 9, 25, 23, 0).toISOString(), morning)).toBe("2日前");
   });
 
-  it("同じ日の0:01なら「今日」", () => {
-    expect(formatRelativeVideoDate(new Date(2026, 9, 27, 0, 1).toISOString(), morning)).toBe("今日");
+  it("同じ日の4:00なら「今日」、3:59なら「昨日」", () => {
+    expect(formatRelativeVideoDate(new Date(2026, 9, 27, 4, 0).toISOString(), morning)).toBe("今日");
+    expect(formatRelativeVideoDate(new Date(2026, 9, 27, 3, 59).toISOString(), morning)).toBe("昨日");
   });
 
-  it("週・月の単位は暦日の差で決める", () => {
+  it("週・月の単位は練習日の差で決める", () => {
     expect(formatRelativeVideoDate(new Date(2026, 9, 20, 23, 0).toISOString(), morning)).toBe("1週前");
     expect(formatRelativeVideoDate(new Date(2026, 8, 27, 9, 0).toISOString(), morning)).toBe("1ヶ月前");
   });

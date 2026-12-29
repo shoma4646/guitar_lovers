@@ -117,11 +117,11 @@ const WRITE_CASES: WriteCase[] = [
     after: true,
   },
   {
-    name: "フレーズ削除: フレーズの一覧とそのフレーズの結果から消える",
+    name: "フレーズ削除: フレーズの一覧から消え、練習した日の結果は残る",
     write: (h) => h.deletePhrase.mutateAsync("p1"),
     read: (h) => ({ phrases: phraseIds(h), attempts: attemptIds(h) }),
     before: { phrases: ["p2", "p1"], attempts: ["a2", "a1"] },
-    after: { phrases: ["p2"], attempts: ["a2"] },
+    after: { phrases: ["p2"], attempts: ["a2", "a1"] },
   },
   {
     name: "フレーズ更新: 変更した名前になる",

@@ -1,8 +1,8 @@
 // Jest Snapshot v1, https://goo.gl/fbAQLP
 
-exports[`保存データの形式とスキーマバージョン 形式を変えたときはスキーマバージョンも上がっている: schema v9 1`] = `
+exports[`保存データの形式とスキーマバージョン 形式を変えたときはスキーマバージョンも上がっている: schema v10 1`] = `
 {
-  "SCHEMA_VERSION": 9,
+  "SCHEMA_VERSION": 10,
   "schemas": {
     "favoriteVideo": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -195,6 +195,10 @@ exports[`保存データの形式とスキーマバージョン 形式を変え�
         },
         "notes": {
           "type": "string",
+        },
+        "timeUnknown": {
+          "const": true,
+          "type": "boolean",
         },
         "videoId": {
           "pattern": "^[A-Za-z0-9_-]{11}$",

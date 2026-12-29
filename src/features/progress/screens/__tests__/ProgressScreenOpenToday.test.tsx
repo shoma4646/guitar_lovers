@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import { practiceDateOf } from "@/shared/lib/practiceDay";
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import { Profiler } from "react";
 import { Alert } from "react-native";
@@ -19,7 +20,7 @@ const mockPush = jest.fn();
 jest.mock("expo-router", () => ({ useRouter: () => ({ push: mockPush }) }));
 
 function yesterdayNoon(): Date {
-  const today = new Date();
+  const today = practiceDateOf(new Date());
   return new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1, 12);
 }
 

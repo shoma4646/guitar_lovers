@@ -1,4 +1,4 @@
-import { toLocalDay } from "@/shared/lib/localDay";
+import { toPracticeDay } from "@/shared/lib/practiceDay";
 import { PRACTICE_DRAFT_VERSION, type PracticeDraft } from "@/shared/lib/schemas/practiceDraft";
 import type { usePracticeStore } from "@/stores/practice";
 
@@ -46,7 +46,7 @@ export function buildPracticeDraft(state: DraftSource, now: Date): PracticeDraft
   return { version: PRACTICE_DRAFT_VERSION, savedAt: now.toISOString(), video, timer };
 }
 
-/** 保存した日と同じ端末ローカルの日のうちか。日付をまたいだ続きは、今日の目標の再計算と食い違うため戻さない */
+/** 保存したのと同じ練習日のうちか。日をまたいだ続きは、今日の目標の再計算と食い違うため戻さない */
 export function isDraftFromToday(draft: Pick<PracticeDraft, "savedAt">, now: Date): boolean {
-  return toLocalDay(new Date(draft.savedAt)) === toLocalDay(now);
+  return toPracticeDay(new Date(draft.savedAt)) === toPracticeDay(now);
 }

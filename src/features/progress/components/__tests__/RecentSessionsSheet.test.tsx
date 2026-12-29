@@ -265,7 +265,7 @@ describe("RecentSessionsSheet の大量の記録", () => {
   });
 
   it("シートを開いたまま日付が変わると、「今日」が「昨日」に変わる", () => {
-    jest.setSystemTime(new Date(2026, 9, 20, 23, 59));
+    jest.setSystemTime(new Date(2026, 9, 21, 3, 59));
     render(sheet(makeSessions(1)));
     expect(screen.getByText("今日")).toBeTruthy();
 
@@ -275,6 +275,16 @@ describe("RecentSessionsSheet の大量の記録", () => {
 
     expect(screen.queryByText("今日")).toBeNull();
     expect(screen.getByText("昨日")).toBeTruthy();
+  });
+
+  it("後から足した過去の日付の記録は、日時の新しい順の位置に並ぶ", () => {
+    jest.setSystemTime(new Date(2026, 9, 20, 21));
+    const [today, , twoDaysAgo] = makeSessions(3);
+    const yesterday = { id: "added", date: new Date(2026, 9, 19, 12).toISOString(), duration: 900 };
+    render(sheet([yesterday, today, twoDaysAgo]));
+
+    const labels = screen.getAllByText(/^(今日|昨日|10\/18)$/).map((node) => node.props.children);
+    expect(labels).toEqual(["今日", "昨日", "10/18"]);
   });
 });
 

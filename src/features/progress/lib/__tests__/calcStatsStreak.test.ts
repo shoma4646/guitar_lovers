@@ -1,4 +1,5 @@
 import * as fc from "fast-check";
+import { practiceDateOf } from "@/shared/lib/practiceDay";
 import { calcStats } from "../calcStats";
 import type { PracticeSession } from "@/shared/types/models";
 
@@ -11,12 +12,12 @@ describe("calcStats の連続日数", () => {
     [
       "Europe/Berlin の夏時間が始まる日（23時間）",
       new Date(2026, 2, 29, 21, 0),
-      new Date(2026, 2, 30, 0, 30),
+      new Date(2026, 2, 30, 4, 30),
     ],
     [
       "America/New_York の夏時間が始まる日（23時間）",
       new Date(2026, 2, 8, 21, 0),
-      new Date(2026, 2, 9, 0, 30),
+      new Date(2026, 2, 9, 4, 30),
     ],
   ])(
     "%s をまたいでも前日の練習で連続日数が繋がる",
@@ -25,7 +26,7 @@ describe("calcStats の連続日数", () => {
         [
           session(previousDay),
           session(
-            new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 10),
+            new Date(now.getFullYear(), now.getMonth(), now.getDate(), 4, 10),
           ),
         ],
         [],
@@ -60,7 +61,7 @@ describe("calcStats の連続日数", () => {
     expect(stats.streakDays).toBe(2);
   });
 
-  it("今日から遡って、記録のある暦日が途切れるまでの日数と一致する", () => {
+  it("今日（未練習なら昨日）から遡って記録のある練習日が途切れるまでの日数と一致し、記録の並び順では変わらない", () => {
     const anyDate = fc.date({
       min: new Date(2000, 0, 1),
       max: new Date(2099, 11, 31),
@@ -88,7 +89,8 @@ describe("calcStats の連続日数", () => {
             minute % 60,
           ),
       );
-    const minuteOfDay = fc.integer({ min: 0, max: 24 * 60 - 1 });
+    // 練習日の4:00から翌3:59まで
+    const minuteOfDay = fc.integer({ min: 4 * 60, max: 28 * 60 - 1 });
 
     fc.assert(
       fc.property(
@@ -96,6 +98,8 @@ describe("calcStats の連続日数", () => {
         fc.integer({ min: 0, max: 21 }).chain((streak) =>
           fc.record({
             streak: fc.constant(streak),
+            // 記録が無いときは、今日と昨日のどちらから数えても0日
+            startOffset: fc.constantFrom(...(streak === 0 ? [1] : [0, 1])),
             records: fc.tuple(
               fc.array(fc.array(minuteOfDay, { minLength: 1, maxLength: 3 }), {
                 minLength: streak,
@@ -111,12 +115,13 @@ describe("calcStats の連続日数", () => {
             ),
           }),
         ),
-        (now, { streak, records: [streakMinutes, olderRecords] }) => {
+        (now, { streak, startOffset, records: [streakMinutes, olderRecords] }) => {
+          const today = practiceDateOf(now);
           const atOffset = (dayOffset: number, minute: number) =>
             new Date(
-              now.getFullYear(),
-              now.getMonth(),
-              now.getDate() - dayOffset,
+              today.getFullYear(),
+              today.getMonth(),
+              today.getDate() - startOffset - dayOffset,
               Math.floor(minute / 60),
               minute % 60,
             );
@@ -126,9 +131,9 @@ describe("calcStats の連続日数", () => {
             ),
             ...olderRecords.map((r) => atOffset(r.dayOffset, r.minute)),
           ];
-          expect(calcStats(dates.map(session), [], now).streakDays).toBe(
-            streak,
-          );
+          const sessions = dates.map(session);
+          expect(calcStats(sessions, [], now).streakDays).toBe(streak);
+          expect(calcStats(sessions.reverse(), [], now).streakDays).toBe(streak);
         },
       ),
     );

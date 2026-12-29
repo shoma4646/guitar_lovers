@@ -366,7 +366,7 @@ async function writeObject(key: string, value: unknown): Promise<void> {
  * 8: 練習結果に、到達BPMの基準を置き直した印（rebased、任意）と、記録したときの今日の目標BPM（goalBpm、任意）を足した。既存のデータは変換しない
  * 9: 練習結果を月ごとの枠に分けた（Androidでは1つの枠を約2MBまでしか読めないため）。既存のデータは練習結果を読むときに分ける
  */
-export const SCHEMA_VERSION = 9;
+export const SCHEMA_VERSION = 10;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -919,14 +919,11 @@ export function archivePracticePhrase(id: string): Promise<void> {
 }
 
 /**
- * 指定IDの練習フレーズを削除する。関連するフレーズ練習結果も併せて削除する
- * 結果を先に消すため、途中で失敗してもフレーズは一覧に残り再実行で完了できる
+ * 指定IDの練習フレーズを削除する。練習した日と連続日数がさかのぼって減らないよう、練習結果は残す
  * @param id - 削除するフレーズのID
  */
 export function deletePracticePhrase(id: string): Promise<void> {
   return serialized(async () => {
-    await removePhraseAttempts(await loadAttemptMonths(), (a) => a.phraseId === id);
-
     const phrases = await loadPracticePhrases();
     await writeList(
       STORAGE_KEYS.PRACTICE_PHRASES,

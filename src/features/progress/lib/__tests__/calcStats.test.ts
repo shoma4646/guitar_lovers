@@ -1,8 +1,11 @@
 import { calcStats } from "../calcStats";
 import type { PhraseAttempt, PracticeSession } from "@/shared/types/models";
 
+/** 水曜の夜 */
+const NOW = new Date(2026, 9, 21, 22, 30);
+
 function daysAgoIso(n: number, hour = 12): string {
-  const d = new Date();
+  const d = new Date(NOW);
   d.setDate(d.getDate() - n);
   d.setHours(hour, 0, 0, 0);
   return d.toISOString();
@@ -18,12 +21,12 @@ function makeAttempt(date: string): PhraseAttempt {
 
 /** 今日を含めて当週（月曜起点）に収まる経過日数の上限 */
 function daysSinceMonday(): number {
-  return (new Date().getDay() + 6) % 7;
+  return (NOW.getDay() + 6) % 7;
 }
 
 describe("calcStats", () => {
   it("空配列のときは初期値を返す", () => {
-    const stats = calcStats([], [], new Date());
+    const stats = calcStats([], [], NOW);
     expect(stats.totalDuration).toBe(0);
     expect(stats.totalSessions).toBe(0);
     expect(stats.weeklyDuration).toBe(0);
@@ -37,7 +40,7 @@ describe("calcStats", () => {
     const stats = calcStats(
       [makeSession(daysAgoIso(1), 600), makeSession(daysAgoIso(40), 1200)],
       [],
-      new Date(),
+      NOW,
     );
     expect(stats.totalDuration).toBe(1800);
     expect(stats.totalSessions).toBe(2);
@@ -47,22 +50,27 @@ describe("calcStats", () => {
     const stats = calcStats(
       [makeSession(daysAgoIso(0), 60), makeSession(daysAgoIso(1), 60)],
       [],
-      new Date(),
+      NOW,
     );
     expect(stats.streakDays).toBe(2);
   });
 
-  it("当日にセッションが無ければ streakDays は 0", () => {
+  it("今日まだ練習していなくても、昨日までの連続日数を返す", () => {
+    const sessions = [makeSession(daysAgoIso(1), 60), makeSession(daysAgoIso(2), 60)];
+    expect(calcStats(sessions, [], NOW).streakDays).toBe(2);
+  });
+
+  it("最後の練習が一昨日以前なら streakDays は 0", () => {
     const stats = calcStats(
       [makeSession(daysAgoIso(2), 60), makeSession(daysAgoIso(3), 60)],
       [],
-      new Date(),
+      NOW,
     );
     expect(stats.streakDays).toBe(0);
   });
 
   it("結果記録だけの日も今週の練習日数と連続日数に数える", () => {
-    const stats = calcStats([], [makeAttempt(daysAgoIso(0))], new Date());
+    const stats = calcStats([], [makeAttempt(daysAgoIso(0))], NOW);
     expect(stats.weeklyPracticeDays).toBe(1);
     expect(stats.streakDays).toBe(1);
   });
@@ -71,7 +79,7 @@ describe("calcStats", () => {
     const stats = calcStats(
       [makeSession(daysAgoIso(1), 60)],
       [makeAttempt(daysAgoIso(0))],
-      new Date(),
+      NOW,
     );
     expect(stats.streakDays).toBe(2);
   });
@@ -80,14 +88,14 @@ describe("calcStats", () => {
     const stats = calcStats(
       [makeSession(daysAgoIso(0, 9), 60)],
       [makeAttempt(daysAgoIso(0, 21)), makeAttempt(daysAgoIso(0, 22))],
-      new Date(),
+      NOW,
     );
     expect(stats.weeklyPracticeDays).toBe(1);
   });
 
   it("当週内の異なる日を数える", () => {
     const days = Array.from({ length: daysSinceMonday() + 1 }, (_, i) => i);
-    const stats = calcStats([], days.map((n) => makeAttempt(daysAgoIso(n))), new Date());
+    const stats = calcStats([], days.map((n) => makeAttempt(daysAgoIso(n))), NOW);
     expect(stats.weeklyPracticeDays).toBe(days.length);
   });
 
@@ -96,14 +104,14 @@ describe("calcStats", () => {
     const stats = calcStats(
       [makeSession(daysAgoIso(lastWeek), 60)],
       [makeAttempt(daysAgoIso(lastWeek + 1))],
-      new Date(),
+      NOW,
     );
     expect(stats.weeklyPracticeDays).toBe(0);
   });
 
   it("結果記録だけの日もバーに立つ", () => {
     const todayIdx = daysSinceMonday();
-    const stats = calcStats([], [makeAttempt(daysAgoIso(0))], new Date());
+    const stats = calcStats([], [makeAttempt(daysAgoIso(0))], NOW);
     expect(stats.weeklyPracticedDays[todayIdx]).toBe(true);
     expect(stats.weeklyPracticedDays.filter(Boolean)).toHaveLength(1);
   });
@@ -112,14 +120,14 @@ describe("calcStats", () => {
     const stats = calcStats(
       [makeSession(daysAgoIso(0), 300)],
       [makeAttempt(daysAgoIso(0)), makeAttempt(daysAgoIso(1))],
-      new Date(),
+      NOW,
     );
     expect(stats.totalDuration).toBe(300);
     expect(stats.totalSessions).toBe(1);
     expect(stats.weeklyDuration).toBe(300);
   });
 
-  it("渡した now の暦日を今日として週と連続日数を決める", () => {
+  it("渡した now の練習日を今日として週と連続日数を決める", () => {
     const sundayEvening = new Date(2026, 9, 18, 21, 0).toISOString();
     const sessions = [makeSession(sundayEvening, 600)];
 
@@ -128,10 +136,24 @@ describe("calcStats", () => {
     expect(onSunday.weeklyDuration).toBe(600);
     expect(onSunday.streakDays).toBe(1);
 
-    const onMonday = calcStats(sessions, [], new Date(2026, 9, 19, 0, 5));
+    const lateNight = calcStats(sessions, [], new Date(2026, 9, 19, 3, 59));
+    expect(lateNight).toEqual(onSunday);
+
+    const onMonday = calcStats(sessions, [], new Date(2026, 9, 19, 4, 0));
     expect(onMonday.weeklyPracticeDays).toBe(0);
     expect(onMonday.weeklyDuration).toBe(0);
     expect(onMonday.weeklyPracticedDays).toEqual([false, false, false, false, false, false, false]);
+  });
+
+  it("月曜の夜に始めて火曜0:20に付けた記録は、月曜の練習として数える", () => {
+    const stats = calcStats(
+      [makeSession(new Date(2026, 9, 20, 0, 20).toISOString(), 600)],
+      [],
+      new Date(2026, 9, 20, 23, 0),
+    );
+    expect(stats.weeklyPracticedDays).toEqual([true, false, false, false, false, false, false]);
+    expect(stats.weeklyData[0]).toBe(600);
+    expect(stats.streakDays).toBe(1);
   });
 
   it("基準日の曜日を月曜起点の番号で返す", () => {

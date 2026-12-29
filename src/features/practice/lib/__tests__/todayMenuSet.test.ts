@@ -97,11 +97,22 @@ describe("今日の分", () => {
     expect(pickTodayPick(buildTodayMenu(phrases, attempts, new Date(2026, 8, 21, 20)))?.phrase.id).toBe("A");
   });
 
+  it("深夜0:20に終えたフレーズは、次の夜には残りの本数と次の1本の候補に入る", () => {
+    const attempts = [
+      { ...record("A", 21, 0, 100, "ok"), date: new Date(2026, 8, 21, 0, 20).toISOString() },
+    ];
+    const menuAt = (hour: number) => buildTodayMenu([phraseOf("A", 0)], attempts, new Date(2026, 8, 21, hour));
+
+    expect(todayMenuCounts(menuAt(3)).remaining).toBe(0);
+    expect(todayMenuCounts(menuAt(23)).remaining).toBe(1);
+    expect(filterOpenMenuEntries(menuAt(23)).map((entry) => entry.phrase.id)).toEqual(["A"]);
+  });
+
   const bpm = fc.integer({ min: 40, max: 240 });
   const recordArb = fc.record({
     phrase: fc.nat({ max: 5 }),
     day: fc.integer({ min: 10, max: 20 }),
-    hour: fc.integer({ min: 0, max: 20 }),
+    hour: fc.integer({ min: 4, max: 20 }),
     bpm,
     result: fc.constantFrom<PhraseAttempt["result"]>("ok", "partial", "ng"),
   });

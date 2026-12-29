@@ -1,4 +1,5 @@
 import { fireEvent, isHiddenFromAccessibility, render, screen, within } from "@testing-library/react-native";
+import { practiceDateOf } from "@/shared/lib/practiceDay";
 import { StyleSheet } from "react-native";
 import { fontSize, textStyles } from "@/shared/theme";
 import { NUMERIC_MAX_FONT_SIZE_MULTIPLIER } from "@/shared/constants/layout";
@@ -379,7 +380,8 @@ describe("TodayPickCard（当日に今日の目標より遅いテンポで弾け
       },
     ];
     const now = new Date();
-    const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1, 12).toISOString();
+    const today = practiceDateOf(now);
+    const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1, 12).toISOString();
     mockAttemptsQuery.data = [
       { id: "a1", phraseId: "p1", date: yesterday, bpm: 100, result: "ok" },
       { id: "a2", phraseId: "p1", date: now.toISOString(), bpm: 103, result: "ok" },

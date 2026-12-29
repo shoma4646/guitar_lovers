@@ -196,7 +196,7 @@ describe("フレーズの削除とアーカイブ", () => {
     await AsyncStorage.clear();
   });
 
-  it("フレーズ削除で関連する練習結果も削除される", async () => {
+  it("フレーズを削除しても練習結果は残り、削除済みのフレーズへの新しい記録は拒否する", async () => {
     await savePracticePhrase(makePhrase("keep"));
     await savePracticePhrase(makePhrase("gone"));
     await recordPhraseResult(makeAttempt("a1", "gone"));
@@ -205,7 +205,8 @@ describe("フレーズの削除とアーカイブ", () => {
     await deletePracticePhrase("gone");
 
     expect((await getPracticePhrases()).map((p) => p.id)).toEqual(["keep"]);
-    expect((await getPhraseAttempts()).map((a) => a.id)).toEqual(["a2"]);
+    expect((await getPhraseAttempts()).map((a) => a.id)).toEqual(["a2", "a1"]);
+    await expect(recordPhraseResult(makeAttempt("a3", "gone"))).rejects.toThrow();
   });
 
   it("archivePracticePhraseでarchivedAtが設定される", async () => {
@@ -791,8 +792,7 @@ describe("読み出し失敗時の扱い（上書き消失防止）", () => {
     ["recordPhraseResult（フレーズの読み出し失敗）", STORAGE_KEYS.PRACTICE_PHRASES, () => recordPhraseResult({ ...makeAttempt("a2", "p1"), bpm: 90 })],
     ["savePracticeSession", STORAGE_KEYS.PRACTICE_SESSIONS, () => savePracticeSession(session)],
     ["deletePracticeSession", STORAGE_KEYS.PRACTICE_SESSIONS, () => deletePracticeSession("s1")],
-    ["deletePracticePhrase（結果の読み出し失敗）", ATTEMPTS_KEY, () => deletePracticePhrase("p1")],
-    ["deletePracticePhrase（フレーズの読み出し失敗）", STORAGE_KEYS.PRACTICE_PHRASES, () => deletePracticePhrase("p1")],
+    ["deletePracticePhrase", STORAGE_KEYS.PRACTICE_PHRASES, () => deletePracticePhrase("p1")],
     ["savePracticePhrase", STORAGE_KEYS.PRACTICE_PHRASES, () => savePracticePhrase(makePhrase("p2"))],
     ["updatePracticePhrase", STORAGE_KEYS.PRACTICE_PHRASES, () => updatePracticePhrase("p1", { name: "改名" })],
     ["addFavoriteVideo", STORAGE_KEYS.FAVORITE_VIDEOS, () => addFavoriteVideo(favorite)],

@@ -11,6 +11,7 @@ import { semantic } from "@/shared/theme/semantic";
 import { Button } from "@/shared/components/atoms/Button";
 import { Icon } from "@/shared/components/atoms/Icon";
 import { canRaiseTarget } from "@/features/practice/lib/phraseEdit";
+import { formatDateShort } from "@/features/progress/lib/formatters";
 import type { GraduatedPhraseSummary } from "@/features/progress/lib/phraseProgress";
 import type { PracticePhrase } from "@/shared/types/models";
 
@@ -23,11 +24,6 @@ type Props = {
   /** 先頭行の高さを測ったときに呼ばれる。表示行数を決める側が行の実測値を使うためのもの */
   onRowLayout?: (height: number) => void;
 };
-
-function formatMonthDay(iso: string): string {
-  const d = new Date(iso);
-  return `${d.getMonth() + 1}/${d.getDate()}`;
-}
 
 export function GraduatedPhraseList({ items, onRaiseTarget, maxItems, onRowLayout }: Props) {
   const visible = maxItems !== undefined ? items.slice(0, maxItems) : items;
@@ -71,7 +67,7 @@ function GraduatedPhraseRow({
       <View
         style={styles.summary}
         accessible
-        accessibilityLabel={`${phrase.name}、${formatMonthDay(graduatedAt)}に卒業、開始${startBpm}、現在${currentBpm}、目標${targetBpm}BPM${isArchived ? "、アーカイブ済み" : ""}`}
+        accessibilityLabel={`${phrase.name}、${formatDateShort(graduatedAt)}に卒業、開始${startBpm}、現在${currentBpm}、目標${targetBpm}BPM${isArchived ? "、アーカイブ済み" : ""}`}
       >
         <View style={styles.topRow}>
           <View testID="graduated-badge" style={styles.badge}>
@@ -92,7 +88,7 @@ function GraduatedPhraseRow({
             現在 {currentBpm} / 目標 {targetBpm}
           </Text>
           <Text style={styles.date} maxFontSizeMultiplier={1.3}>
-            {formatMonthDay(graduatedAt)} 卒業{isArchived ? "・アーカイブ済み" : ""}
+            {formatDateShort(graduatedAt)} 卒業{isArchived ? "・アーカイブ済み" : ""}
           </Text>
         </View>
       </View>

@@ -58,7 +58,7 @@ export function usePhraseLongPressActions(
 
   const confirmDelete = useCallback(
     (phrase: PracticePhrase) =>
-      Alert.alert("削除の確認", `「${phrase.name}」を削除します。この操作は取り消せません。`, [
+      Alert.alert("削除の確認", `「${phrase.name}」を削除します。練習した日の記録は残ります。この操作は取り消せません。`, [
         { text: "キャンセル", style: "cancel" },
         {
           text: "削除する",
