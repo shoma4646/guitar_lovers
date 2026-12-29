@@ -4,7 +4,7 @@
  *
  * 色の正本は `src/shared/theme/tokens.js`。文字サイズの正本は `src/shared/theme/typographyTokens.js`。
  * 余白と角丸の正本は `src/shared/theme/spacingTokens.js`。ここでは Tailwind の形式へ変換して展開するだけで、値を直接書かない。
- * どちらかを変更したら Metro のキャッシュを落とす（`npx expo start -c`）。
+ * いずれかを変更したら Metro のキャッシュを落とす（`npx expo start -c`）。
  */
 const { colors, toKebabColors } = require("./src/shared/theme/tokens");
 const { radius, spacing, toTailwindPx } = require("./src/shared/theme/spacingTokens");
