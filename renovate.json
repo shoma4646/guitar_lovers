@@ -1,9 +1,11 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": ["config:recommended"],
+  "separateMinorPatch": true,
+  "minimumReleaseAge": "3 days",
   "packageRules": [
     {
-      "description": "Expo SDK管理パッケージの範囲内patchは1つのPRにまとめ、CIの`expo install --check`で確かめてから手でmergeする",
+      "description": "Expo SDK管理パッケージの範囲内patchは1つのPRにまとめ、PRではCIが動かないため、`npx expo install --check`と型検査・テストを手元で通してから手でmergeする",
       "matchPackageNames": [
         "expo",
         "expo-*",
@@ -22,6 +24,7 @@
         "react-native-reanimated",
         "react-native-safe-area-context",
         "react-native-screens",
+        "react-native-web",
         "react-native-webview"
       ],
       "groupName": "Expo SDK patch",
@@ -48,6 +51,7 @@
         "react-native-reanimated",
         "react-native-safe-area-context",
         "react-native-screens",
+        "react-native-web",
         "react-native-webview"
       ],
       "matchJsonata": ["updateType in ['major', 'minor'] or $contains(currentValue, /^[0-9]/)"],
@@ -57,6 +61,17 @@
       "description": "react-native-workletsはaudio-apiのためSDK推奨版から外しているが、reanimatedとの互換が崩れないようpatchだけ上げる",
       "matchPackageNames": ["react-native-worklets"],
       "matchUpdateTypes": ["major", "minor"],
+      "enabled": false
+    },
+    {
+      "description": "react-test-rendererは固定しているreactと同じ版に揃える必要があるため、単独では上げない",
+      "matchPackageNames": ["react-test-renderer"],
+      "enabled": false
+    },
+    {
+      "description": "nativewind 4はtailwindcss 3だけに対応するため、majorは止める",
+      "matchPackageNames": ["tailwindcss"],
+      "matchUpdateTypes": ["major"],
       "enabled": false
     }
   ]
