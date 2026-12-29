@@ -8,11 +8,11 @@ import { addTap, MIN_TAPS, tempoFromTaps } from "@/features/practice/lib/tempo";
 type Props = {
   /** テンポ（BPM。丸めていない）が出るたびに呼ぶ */
   onTempo: (bpm: number) => void;
-  /** 測ったテンポを読み上げる文にする */
-  announcement: (bpm: number) => string;
+  /** 測ったテンポを、ボタンに出して読み上げる文にする */
+  describe: (bpm: number) => string;
 };
 
-export function TapTempoButton({ onTempo, announcement }: Props) {
+export function TapTempoButton({ onTempo, describe }: Props) {
   const tapsRef = useRef<number[]>([]);
   const [tapCount, setTapCount] = useState(0);
   const [tempo, setTempo] = useState<number | null>(null);
@@ -24,12 +24,12 @@ export function TapTempoButton({ onTempo, announcement }: Props) {
     setTempo(measured);
     if (measured === null) return;
     onTempo(measured);
-    AccessibilityInfo.announceForAccessibility(announcement(measured));
+    AccessibilityInfo.announceForAccessibility(describe(measured));
   };
 
   const label =
     tempo !== null
-      ? `約${Math.round(tempo)} BPM（続けて叩くと調整）`
+      ? `${describe(tempo)}（続けて叩くと調整）`
       : tapCount > 0
         ? `あと${MIN_TAPS - tapCount}回タップ`
         : "タップでテンポを測る";

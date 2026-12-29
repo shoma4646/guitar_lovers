@@ -240,6 +240,17 @@ describe("最近見た動画の並び", () => {
     expect(screen.getByRole("button", { name: /^最近4を再生/ })).toBeTruthy();
   });
 
+  it("最近見た動画をお気に入りに追加すると、お気に入りへ移って読み上げる", async () => {
+    const announceSpy = jest.spyOn(AccessibilityInfo, "announceForAccessibility");
+    await renderTab(FAVORITES, [RECENTS[1]]);
+    fireEvent.press(within(favoriteCard("未登録の動画")).getByLabelText("お気に入りに追加"), {
+      stopPropagation: () => {},
+    });
+    await waitFor(() => expect(starIconNames(favoriteCard("未登録の動画"))).toContain("star"));
+
+    expect(announceSpy).toHaveBeenCalledWith("お気に入りに追加しました");
+  });
+
   it("3件以下なら「もっと見る」を出さず、すべてお気に入りならそう書く", async () => {
     await renderTab(FAVORITES, [RECENTS[0]]);
     expect(screen.queryByRole("button", { name: /もっと見る/ })).toBeNull();

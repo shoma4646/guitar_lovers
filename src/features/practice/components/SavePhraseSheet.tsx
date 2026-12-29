@@ -11,6 +11,7 @@ import { BottomSheet } from "@/shared/components/molecules/BottomSheet";
 import { Button } from "@/shared/components/atoms/Button";
 import { TextField } from "@/shared/components/atoms/TextField";
 import { colors } from "@/shared/theme";
+import { parseIntegerInput } from "@/shared/lib/parseIntegerInput";
 import { useAnnounceOnChange } from "@/shared/hooks/useAnnounceOnChange";
 import {
   defaultPhraseDraft,
@@ -94,8 +95,13 @@ export function SavePhraseSheet({
     (Object.keys(initialDraft) as PhraseDraftField[]).some((field) => draft[field] !== initialDraft[field]);
 
   const suggestedTarget = originalTempo === null ? null : Math.round(originalTempo);
+  const currentBpm = parseIntegerInput(draft.currentBpm);
   const canSuggestTarget =
-    suggestedTarget !== null && isValidBpm(suggestedTarget) && draft.targetBpm !== String(suggestedTarget);
+    suggestedTarget !== null &&
+    isValidBpm(suggestedTarget) &&
+    currentBpm.ok &&
+    suggestedTarget > currentBpm.value &&
+    draft.targetBpm !== String(suggestedTarget);
 
   const changeField = (field: PhraseDraftField) => (text: string) => {
     setDraft((prev) => ({ ...prev, [field]: text }));
@@ -192,20 +198,32 @@ export function SavePhraseSheet({
           </View>
         </View>
 
-        <TapTempoButton
-          onTempo={onTapTempo}
-          announcement={(bpm) => `今の速度で約${Math.round(bpm)} BPM`}
-        />
-        {canSuggestTarget && (
-          <Button
-            label={`目標を${suggestedTarget}にする（元のテンポ）`}
-            accessibilityLabel={`目標BPMを${suggestedTarget}にする。測った動画の元のテンポ`}
-            variant="outline"
-            size="sm"
-            onPress={() => changeField("targetBpm")(String(suggestedTarget))}
-            fullWidth
-          />
-        )}
+        <View style={{ gap: 4 }}>
+          <TapTempoButton onTempo={onTapTempo} describe={(bpm) => `約${Math.round(bpm)} BPM`} />
+          {/* 高さを変えない。叩いている途中で伸びるとボタンがずれ、続けて叩いた指が候補に当たる */}
+          <View style={{ height: 44, justifyContent: "center" }}>
+            {canSuggestTarget ? (
+              <Button
+                label={`目標を${suggestedTarget}にする（元のテンポ）`}
+                accessibilityLabel={`目標BPMを${suggestedTarget}にする。測った動画の元のテンポ`}
+                variant="outline"
+                size="sm"
+                onPress={() => changeField("targetBpm")(String(suggestedTarget))}
+                fullWidth
+              />
+            ) : (
+              <Text
+                numberOfLines={2}
+                maxFontSizeMultiplier={1.3}
+                style={{ fontSize: 12, color: colors.onSurfaceVariant, textAlign: "center" }}
+              >
+                {suggestedTarget === null
+                  ? "動画に合わせて叩くと、元のテンポが分かります"
+                  : `動画の元のテンポは約${suggestedTarget} BPM`}
+              </Text>
+            )}
+          </View>
+        </View>
 
         <BeatsPerBarPicker value={beatsPerBar} onChange={setBeatsPerBar} />
 

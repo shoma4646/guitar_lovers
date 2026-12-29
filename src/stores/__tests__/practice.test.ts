@@ -869,6 +869,20 @@ describe("拍子", () => {
     expect(usePracticeStore.getState().metronomeBeatsPerBar).toBe(4);
   });
 
+  it("フレーズの拍子は、同じ動画を開き直しても残り、別の動画を開くか閉じると4拍に戻る", () => {
+    const store = usePracticeStore.getState();
+    const phrase = makePhrase({ beatsPerBar: 6 });
+    store.startPhrasePractice(phrase, todayGoalBpm(90));
+    store.loadVideo(phrase.videoId);
+    expect(usePracticeStore.getState().metronomeBeatsPerBar).toBe(6);
+    store.loadVideo("zyx987wvu65");
+    expect(usePracticeStore.getState().metronomeBeatsPerBar).toBe(4);
+
+    store.startPhrasePractice(phrase, todayGoalBpm(90));
+    store.clearVideo();
+    expect(usePracticeStore.getState().metronomeBeatsPerBar).toBe(4);
+  });
+
   it("練習中に変えた拍子は、設定を元に戻すとフレーズの拍子に戻る", () => {
     const phrase = makePhrase({ beatsPerBar: 6 });
     const store = usePracticeStore.getState();

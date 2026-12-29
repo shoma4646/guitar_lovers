@@ -37,6 +37,8 @@ type Props = {
   phraseProgress?: { lastReachedBpm: number; bpmToGraduate: number } | null;
 };
 
+function ignoreTap() {}
+
 export function MetronomeControls({
   bpm,
   enabled,
@@ -125,6 +127,8 @@ export function MetronomeControls({
             { name: "decrement", label: "1下げる" },
           ]}
           onAccessibilityAction={handleTempoAction}
+          // 渡さないと、VoiceOverのダブルタップが要素の中央へのタップに代わり、押せる範囲を広げた拍の点に当たる
+          onAccessibilityTap={ignoreTap}
         >
           <Animated.Text
             testID="metronome-bpm-value"
@@ -164,24 +168,27 @@ export function MetronomeControls({
           ))}
         </Pressable>
         {phraseProgress && (
-          <Text
-            testID="metronome-phrase-progress"
-            // テンポの値と一緒に読み上げるため、単独では読ませない
-            accessible={false}
-            importantForAccessibility="no"
-            numberOfLines={1}
-            adjustsFontSizeToFit
-            minimumFontScale={0.7}
-            style={{
-              ...textStyles.labelXs,
-              color: colors.onSurfaceVariant,
-              marginTop: 2,
-              alignSelf: "stretch",
-              textAlign: "center",
-            }}
-          >
-            前回 {phraseProgress.lastReachedBpm} ・ 卒業まであと{phraseProgress.bpmToGraduate}
-          </Text>
+          // 上の拍の点の押せる範囲と重なるため、触れた位置の判定を譲る
+          <View pointerEvents="none" style={{ maxWidth: "100%" }}>
+            <Text
+              testID="metronome-phrase-progress"
+              // テンポの値と一緒に読み上げるため、単独では読ませない
+              accessible={false}
+              importantForAccessibility="no"
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.7}
+              style={{
+                ...textStyles.labelXs,
+                color: colors.onSurfaceVariant,
+                marginTop: 2,
+                alignSelf: "stretch",
+                textAlign: "center",
+              }}
+            >
+              前回 {phraseProgress.lastReachedBpm} ・ 卒業まであと{phraseProgress.bpmToGraduate}
+            </Text>
+          </View>
         )}
       </View>
 

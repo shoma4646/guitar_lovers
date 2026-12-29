@@ -744,7 +744,6 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
     [metronomeEnabled, setMetronomeEnabled],
   );
 
-  // 速度を落として叩いた値を、等倍のときのテンポに直して控える
   const handleTapTempo = useCallback(
     (bpm: number) => {
       if (loadedVideoId !== null) setOriginalTempo(bpm / playbackRate);

@@ -14,6 +14,7 @@ import {
   ScrollView,
   Image,
   ActivityIndicator,
+  AccessibilityInfo,
   StyleSheet,
   type AccessibilityActionEvent,
 } from "react-native";
@@ -90,15 +91,18 @@ export function FavoritesTab() {
 
   const addFavorite = useCallback(
     (video: RecentVideo) =>
-      toggleFavorite({
-        type: "add",
-        video: {
-          id: randomUUID(),
-          videoId: video.videoId,
-          title: video.title,
-          addedAt: new Date().toISOString(),
+      toggleFavorite(
+        {
+          type: "add",
+          video: {
+            id: randomUUID(),
+            videoId: video.videoId,
+            title: video.title,
+            addedAt: new Date().toISOString(),
+          },
         },
-      }),
+        { onSuccess: () => AccessibilityInfo.announceForAccessibility("お気に入りに追加しました") },
+      ),
     [toggleFavorite],
   );
 
@@ -130,7 +134,10 @@ export function FavoritesTab() {
         runAfterRecentsDismissed(() => handlePlay(video));
         setShowAllRecents(false);
       }}
-      onToggleFavorite={() => addFavorite(video)}
+      onToggleFavorite={() => {
+        addFavorite(video);
+        if (otherRecents.length === 1) setShowAllRecents(false);
+      }}
     />
   );
 

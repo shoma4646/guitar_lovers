@@ -170,17 +170,17 @@ interface PracticeState {
   rebuildPlayer: (resumeSeconds: number) => void;
   /**
    * 今日の練習メニューからフレーズ練習を開始する
-   * 動画・区間・再生速度・メトロノームBPM・練習中フレーズを一貫して設定し、回数0から始める
+   * 動画・区間・再生速度・メトロノームのBPMと拍子・練習中フレーズを一貫して設定し、回数0から始める
    * @param playbackRate - 再生速度。省略するとフレーズを保存したときの速度
    */
   startPhrasePractice: (phrase: PracticePhrase, goalBpm: TodayGoalBpm, playbackRate?: PlaybackRate) => void;
   /**
-   * 読み込み済みの動画のまま、練習中のフレーズとメトロノームBPMだけを設定して回数0から始める
+   * 読み込み済みの動画のまま、練習中のフレーズとメトロノームのBPM・拍子だけを設定して回数0から始める
    * 動画・区間・ブックマークは作り直さない。フレーズの動画が読み込み中の動画と違えばstartPhrasePracticeと同じく読み込む
    */
   startPracticeOnLoadedVideo: (phrase: PracticePhrase, goalBpm: TodayGoalBpm) => void;
   /**
-   * 練習中のフレーズの区間・再生速度・メトロノームBPMだけをフレーズの設定に戻す
+   * 練習中のフレーズの区間・再生速度・メトロノームのBPMと拍子だけをフレーズの設定に戻す
    * 弾き終えた回数と開始時刻は保つ。練習中のフレーズと別のフレーズを渡したときは何もしない
    * @param playbackRate - 再生速度。省略するとフレーズを保存したときの速度
    */
@@ -308,6 +308,9 @@ function phraseLoadOptions(phrase: PracticePhrase, playbackRate: PlaybackRate) {
   };
 }
 
+/** 動画ごとに決まる拍子とテンポの、まだ決めていない状態 */
+const NO_VIDEO_TEMPO = { metronomeBeatsPerBar: DEFAULT_BEATS_PER_BAR, originalTempo: null };
+
 /** フレーズの練習を始めるときのメトロノームの設定 */
 function phraseMetronomeState(phrase: PracticePhrase, goalBpm: TodayGoalBpm) {
   return {
@@ -427,7 +430,7 @@ export const usePracticeStore = create<PracticeState>((set, get) => ({
         videoStartsPaused: false,
         abLoop: options?.abLoop ?? { pointA: null, pointB: null, enabled: false },
         bookmarks: [],
-        originalTempo: state.loadedVideoId === id ? state.originalTempo : null,
+        ...(state.loadedVideoId === id ? {} : NO_VIDEO_TEMPO),
         // 別の動画・別のフレーズに切り替えたら、前のフレーズへ結果が記録されないよう練習中状態を解除する
         activePhrasePractice: samePhrase ? state.activePhrasePractice : null,
         pendingAttemptId: samePhrase ? state.pendingAttemptId : null,
@@ -476,7 +479,7 @@ export const usePracticeStore = create<PracticeState>((set, get) => ({
       urlInput: "",
       abLoop: { pointA: null, pointB: null, enabled: false },
       bookmarks: [],
-      originalTempo: null,
+      ...NO_VIDEO_TEMPO,
       activePhrasePractice: null,
       pendingAttemptId: null,
       playerError: null,

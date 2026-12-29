@@ -109,6 +109,27 @@ describe("SavePhraseSheet", () => {
     expect(onSave).toHaveBeenCalledWith({ name: "速弾き", currentBpm: 80, targetBpm: 128, beatsPerBar: 3 });
   });
 
+  it("元のテンポが現在BPM以下なら、選ぶと保存できないため候補に出さない", () => {
+    render(
+      <SavePhraseSheet
+        visible
+        onClose={jest.fn()}
+        defaultBpm={128}
+        defaultBeatsPerBar={4}
+        originalTempo={128}
+        onTapTempo={jest.fn()}
+        range={RANGE}
+        canNudge={() => true}
+        onNudge={jest.fn()}
+        existingPhrases={[]}
+        onSave={jest.fn()}
+      />,
+    );
+    expect(screen.queryByText(/^目標を/)).toBeNull();
+    fireEvent.changeText(screen.getByLabelText("現在BPM入力"), "100");
+    expect(screen.getByText("目標を128にする（元のテンポ）")).toBeTruthy();
+  });
+
   it("4回叩くとテンポを知らせ、範囲の外の元のテンポは候補に出さない", () => {
     jest.useFakeTimers({ now: 0 });
     const onTapTempo = jest.fn();
@@ -135,8 +156,9 @@ describe("SavePhraseSheet", () => {
     jest.useRealTimers();
 
     expect(onTapTempo.mock.calls).toEqual([[100]]);
-    expect(announceSpy).toHaveBeenLastCalledWith("今の速度で約100 BPM");
-    expect(screen.queryByText(/元のテンポ/)).toBeNull();
+    expect(announceSpy).toHaveBeenLastCalledWith("約100 BPM");
+    expect(screen.queryByText(/^目標を/)).toBeNull();
+    expect(screen.getByText("動画の元のテンポは約300 BPM")).toBeTruthy();
   });
 
   describe("名前欄から打ってreturnで保存できる", () => {

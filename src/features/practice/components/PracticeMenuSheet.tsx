@@ -170,7 +170,7 @@ export function PracticeMenuSheet({
               onStepBpm={onStepMetronomeBpm}
               onToggleEnabled={onToggleMetronome}
             />
-            <TapTempoButton onTempo={onTapTempo} announcement={(bpm) => `${clampBpm(Math.round(bpm))} BPM`} />
+            <TapTempoButton onTempo={onTapTempo} describe={(bpm) => `${clampBpm(Math.round(bpm))} BPM`} />
           </View>
 
           <Divider />
