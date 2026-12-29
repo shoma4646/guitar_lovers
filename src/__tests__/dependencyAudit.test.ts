@@ -30,9 +30,11 @@ function lockedVersions(lock: Lockfile, name: string): string[] {
 }
 
 describe("依存パッケージの既知脆弱性に気付く仕組み", () => {
-  it("Renovate が共通presetで npm と GitHub Actions の更新を見ている", () => {
+  it("Renovate が公開のpresetだけで npm と GitHub Actions の更新を見ている", () => {
     const config = JSON.parse(fs.readFileSync(path.join(ROOT, "renovate.json"), "utf8")) as RenovateConfig;
-    expect(config.extends).toContain("local>shoma4646/renovate-config");
+    expect(config.extends).toContain("config:recommended");
+    // 別のリポジトリのpresetは、Renovateから読めないと更新が全て止まる
+    expect(config.extends?.filter((preset) => /^(local|github|gitlab|gitea|bitbucket[^>]*)>/.test(preset))).toEqual([]);
     if (config.enabledManagers) {
       expect(config.enabledManagers).toEqual(expect.arrayContaining(["npm", "github-actions"]));
     }

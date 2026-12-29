@@ -1,6 +1,6 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["local>shoma4646/renovate-config"],
+  "extends": ["config:recommended"],
   "packageRules": [
     {
       "description": "Expo SDK管理パッケージの範囲内patchは1つのPRにまとめ、CIの`expo install --check`で確かめてから手でmergeする",
