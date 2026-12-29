@@ -9,6 +9,7 @@ import type { ABLoop, Bookmark, PracticePhrase, TodayGoalBpm } from "@/shared/ty
 import { clampBpm } from "@/shared/constants/bpm";
 import { DEFAULT_BEATS_PER_BAR, type BeatsPerBar } from "@/shared/constants/meter";
 import { isYouTubeVideoId } from "@/shared/lib/schemas/youtubeVideoId";
+import { isProvisionalVideoTitle } from "@/shared/lib/videoTitle";
 import type { PlaybackRate } from "@/shared/constants/playback";
 
 /** 練習タブ内のサブタブ */
@@ -161,6 +162,8 @@ interface PracticeState {
     },
   ) => void;
   clearVideo: () => void;
+  /** 開いている動画の仮の名前を置き換える。指定した動画を開いていないか、既に名前が付いていれば何もしない */
+  resolveVideoTitle: (videoId: string, title: string) => void;
   /** 読み込み済みの動画を読み込み直す。練習中のフレーズ・区間・再生速度は保ち、プレイヤーのエラーを消す */
   reloadVideo: () => void;
   /**
@@ -493,6 +496,11 @@ export const usePracticeStore = create<PracticeState>((set, get, store) => ({
       pendingAttemptId: null,
       playerError: null,
     }),
+
+  resolveVideoTitle: (videoId, title) => {
+    const { loadedVideoId, videoTitle } = get();
+    if (loadedVideoId === videoId && isProvisionalVideoTitle(videoTitle, videoId)) set({ videoTitle: title });
+  },
 
   reloadVideo: () =>
     set((state) =>

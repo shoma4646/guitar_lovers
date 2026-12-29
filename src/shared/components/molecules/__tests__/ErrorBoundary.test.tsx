@@ -2,7 +2,6 @@ import { readFileSync } from "fs";
 import { join } from "path";
 import { Linking, StyleSheet, Text } from "react-native";
 import { render, screen, fireEvent } from "@testing-library/react-native";
-import { SUPPORT_URL } from "@/shared/constants/links";
 import { radius } from "@/shared/theme";
 import { ErrorBoundary } from "../ErrorBoundary";
 
@@ -63,11 +62,13 @@ describe("ErrorBoundary", () => {
     expect(screen.queryByText(/再読み込み/)).toBeNull();
   });
 
-  it("「サポートに問い合わせる」で設定画面と同じサポートページを開く", () => {
+  it("「サポートに問い合わせる」で、エラーの名前とメッセージを入れたメールの作成画面を開く", () => {
     const openURL = jest.spyOn(Linking, "openURL").mockResolvedValue(true);
     renderCrashed();
     fireEvent.press(screen.getByRole("button", { name: "サポートに問い合わせる" }));
-    expect(openURL).toHaveBeenCalledWith(SUPPORT_URL);
+    const url = openURL.mock.calls[0][0];
+    expect(url).toMatch(/^mailto:/);
+    expect(decodeURIComponent(url)).toContain("エラー: Error: boom");
     openURL.mockRestore();
   });
 

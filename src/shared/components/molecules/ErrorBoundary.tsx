@@ -1,8 +1,8 @@
 import { Component, ReactNode } from "react";
-import { View, Text, ScrollView, Linking } from "react-native";
+import { View, Text, ScrollView } from "react-native";
 import { colors } from "@/shared/theme/colors";
 import { contentWidthStyle } from "@/shared/constants/layout";
-import { SUPPORT_URL } from "@/shared/constants/links";
+import { openFeedbackMail } from "@/shared/lib/feedbackMail";
 import { Button } from "@/shared/components/atoms/Button";
 
 type Props = {
@@ -32,7 +32,11 @@ export class ErrorBoundary extends Component<Props, State> {
   toggleDetails = () => this.setState((prev) => ({ showDetails: !prev.showDetails }));
 
   openSupport = () => {
-    Linking.openURL(SUPPORT_URL).catch(() => {});
+    const { error } = this.state;
+    openFeedbackMail({
+      kind: "error",
+      errorSummary: error instanceof Error ? `${error.name}: ${error.message}` : String(error),
+    });
   };
 
   render() {

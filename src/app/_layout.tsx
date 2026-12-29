@@ -18,6 +18,7 @@ import { ConsentGate } from "@/features/consent/components/ConsentGate";
 import { ReminderBridge } from "@/features/reminder/components/ReminderBridge";
 import { PracticeDraftKeeper } from "@/features/practice/components/PracticeDraftKeeper";
 import { RecentVideoRecorder } from "@/features/practice/components/RecentVideoRecorder";
+import { VideoTitleResolver } from "@/features/practice/components/VideoTitleResolver";
 import { REMINDER_DATA_TYPE } from "@/features/reminder/lib/planReminder";
 import { connectQueryFocusToAppState } from "@/shared/lib/queryFocus";
 import { removeExpiredBackups } from "@/shared/services/storage";
@@ -65,6 +66,7 @@ export default function RootLayout() {
           </Stack>
           <ReminderBridge />
           <RecentVideoRecorder />
+          <VideoTitleResolver />
           <PracticeDraftKeeper />
         </ConsentGate>
       </QueryClientProvider>

@@ -25,6 +25,7 @@ import {
   YOUTUBE_TERMS_URL,
   GOOGLE_PRIVACY_URL,
 } from "@/shared/constants/links";
+import { openFeedbackMail } from "@/shared/lib/feedbackMail";
 import { DeleteAllDataRow } from "../components/DeleteAllDataRow";
 import { ReminderSettingsSection } from "../components/ReminderSettingsSection";
 
@@ -125,7 +126,12 @@ export function SettingsScreen() {
 
           <Section title="プライバシーとサポート">
             <LinkRow label="プライバシーポリシー" url={PRIVACY_POLICY_URL} />
-            <LinkRow label="サポート・お問い合わせ" url={SUPPORT_URL} isLast />
+            <LinkRow label="サポート・よくある質問" url={SUPPORT_URL} />
+            <LinkRow
+              label="ご意見・不具合を送る"
+              onPress={() => openFeedbackMail({ kind: "feedback" })}
+              isLast
+            />
           </Section>
 
           <Section title="利用しているサービス">
