@@ -38,12 +38,12 @@ Guitar Loversをストア公開するための作業一覧。上から順に進�
 - [ ] スクリーンショットを用意する（6.9インチ: 1290x2796 等、必要なサイズをApp Store Connectの要求に合わせて用意）
 - [x] アプリアイコン（1024px、透過なし）を用意する（`assets/icon.png`）
 - [ ] 年齢レーティングを新体系で設定する。回答は次のとおり（定義は [Age ratings](https://developer.apple.com/help/app-store-connect/reference/age-ratings)）
-  - 無制限Webアクセス（Unrestricted Web Access）: いいえ。アプリ内のWeb表示はYouTubeの埋め込みプレイヤー専用で、任意のページへは移動できず、外へのリンクはYouTubeアプリかブラウザで開く。前提は`npx jest webViewNavigation`で確かめている（「はい」と答えると16歳以上向けになる）
+  - 無制限Webアクセス（Unrestricted Web Access）: いいえ。アプリ内のWeb表示はYouTubeの埋め込みプレイヤー専用で、任意のページへは移動できず、外へのリンクはYouTubeアプリかブラウザで開く。前提は`npx jest webViewNavigation VideoPlayerCard`で確かめている（「はい」と答えると16歳以上向けになる）
   - ユーザー生成コンテンツ（User-Generated Content）: いいえ。定義は「アプリの利用者が作ったものを広く配信すること」で、本アプリには投稿・共有の機能が無い。YouTubeの動画は外部サービスの内容として、審査メモで説明する
   - メッセージとチャット（Messaging and Chat）: いいえ。利用者どうしのやりとりは無い
   - 広告（Advertising）: アプリ自身は広告を出さない。YouTubeプレイヤーの中に広告が出ることがあるため、「はい」と答える
   - ペアレンタルコントロール・年齢確認（In-App Controls）: いいえ。どちらの機能も無い
-  - 暴力・性的表現・医療・賭け事など、内容の頻度を問う設問: なし。プリセット動画はギターの練習だけ
+  - 暴力・性的表現・医療・賭け事など、内容の頻度を問う設問: なし。アプリが用意する内容はギターの練習だけ。利用者がURLで開く動画はYouTubeが管理する内容で、審査メモで説明する
 - [ ] App Privacy（プライバシー情報）で「データを収集していません」を選択する
 - [ ] `app.json` の `ios.privacyManifests`（使用APIの理由の申告）が依存ライブラリの申告と一致しているか確認する（依存を更新したときも。`npx jest src/__tests__/privacyManifest.test.ts` が通れば一致）
 - [ ] 輸出コンプライアンス（Export Compliance）が設定済みであることを確認する（`app.json`の`ITSAppUsesNonExemptEncryption: false`と整合させる）
@@ -61,7 +61,8 @@ getCurrentTime / getDuration による再生位置の取得）だけを呼び出
 改変していません。
 
 アプリ内でWebを閲覧する機能はありません。アプリ内のWeb表示はYouTubeの埋め込みプレイヤー専用で、
-外部へのリンクはYouTubeアプリかブラウザで開きます。利用者が投稿・共有する機能もありません。
+外部へのリンクはYouTubeアプリかブラウザで開きます。利用者は練習したい動画のYouTubeのURLを
+貼って開けますが、動画はYouTubeが提供・管理する内容です。利用者が投稿・共有する機能はありません。
 
 初回の起動時に、YouTube利用規約とプライバシーポリシーへの同意画面が出ます。
 「同意して始める」を押すと練習タブが開きます。
@@ -83,8 +84,9 @@ It does not download videos or play audio in the background, and it does not
 modify the player's standard controls or branding.
 
 The app has no web browsing feature. Its only web view is the embedded YouTube
-player, and external links open in the YouTube app or the browser. Users cannot
-post or share content in the app.
+player, and external links open in the YouTube app or the browser. Users
+can paste a YouTube URL to practice with a video of their choice; all videos are
+hosted and moderated by YouTube. Users cannot post or share content in the app.
 
 On first launch, the app asks the user to agree to the YouTube Terms of Service
 and the privacy policies. Tap the button at the bottom to continue to the

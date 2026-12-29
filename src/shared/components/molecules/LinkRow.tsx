@@ -29,7 +29,7 @@ export function LinkRow({ label, url, isLast }: LinkRowProps) {
       accessibilityRole="link"
       accessibilityLabel={label}
     >
-      <Text className="text-body-md" style={{ color: colors.onSurface }}>
+      <Text className="text-body-md" style={{ flexShrink: 1, color: colors.onSurface }}>
         {label}
       </Text>
       <Text style={{ color: colors.outline, fontSize: 18 }}>{"›"}</Text>

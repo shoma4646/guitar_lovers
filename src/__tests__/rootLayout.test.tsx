@@ -6,7 +6,7 @@ import * as Notifications from "expo-notifications";
 import RootLayout from "@/app/_layout";
 import { REMINDER_DATA_TYPE } from "@/features/reminder/lib/planReminder";
 
-const mockMounts = { reminderBridge: 0, recentVideoRecorder: 0, practiceDraftKeeper: 0 };
+const mockMounts = { stack: 0, reminderBridge: 0, recentVideoRecorder: 0, practiceDraftKeeper: 0 };
 let mockStackThrows = false;
 
 function mockMountCounter(key: keyof typeof mockMounts) {
@@ -32,9 +32,10 @@ jest.mock("@/shared/services/storage", () => ({
 }));
 jest.mock("expo-status-bar", () => ({ StatusBar: () => null }));
 jest.mock("expo-router", () => {
+  const StackMount = mockMountCounter("stack");
   function Stack() {
     if (mockStackThrows) throw new Error("stack failed");
-    return null;
+    return <StackMount />;
   }
   Stack.Screen = function StackScreen() {
     return null;
@@ -73,6 +74,7 @@ describe("RootLayout の配線", () => {
   let removeAppStateListener: jest.Mock;
 
   beforeEach(() => {
+    mockMounts.stack = 0;
     mockMounts.reminderBridge = 0;
     mockMounts.recentVideoRecorder = 0;
     mockMounts.practiceDraftKeeper = 0;
@@ -90,20 +92,20 @@ describe("RootLayout の配線", () => {
     jest.restoreAllMocks();
   });
 
-  it("ReminderBridge・RecentVideoRecorder・PracticeDraftKeeper をそれぞれ1回マウントする", async () => {
+  it("Stack・ReminderBridge・RecentVideoRecorder・PracticeDraftKeeper をそれぞれ1回マウントする", async () => {
     await renderLayout();
 
-    expect(mockMounts).toEqual({ reminderBridge: 1, recentVideoRecorder: 1, practiceDraftKeeper: 1 });
+    expect(mockMounts).toEqual({ stack: 1, reminderBridge: 1, recentVideoRecorder: 1, practiceDraftKeeper: 1 });
   });
 
   it("同意していない間は同意画面だけを出し、同意すると画面と常駐の部品を出す", async () => {
     mockGetTermsConsentedAt.mockResolvedValue(null);
     await renderLayout();
-    expect(mockMounts).toEqual({ reminderBridge: 0, recentVideoRecorder: 0, practiceDraftKeeper: 0 });
+    expect(mockMounts).toEqual({ stack: 0, reminderBridge: 0, recentVideoRecorder: 0, practiceDraftKeeper: 0 });
 
     fireEvent.press(screen.getByRole("button", { name: "同意して始める" }));
 
-    expect(mockMounts).toEqual({ reminderBridge: 1, recentVideoRecorder: 1, practiceDraftKeeper: 1 });
+    expect(mockMounts).toEqual({ stack: 1, reminderBridge: 1, recentVideoRecorder: 1, practiceDraftKeeper: 1 });
   });
 
   it("起動時に、期限を過ぎた退避データを1回だけ片付ける", async () => {
