@@ -59,6 +59,9 @@ jest.mock("@/features/practice/api/useRecentVideos", () => ({
     data: [{ videoId: "zyx987wvu65", title: "昨夜の動画", lastWatchedAt: "2026-09-01T00:00:00.000Z" }],
   }),
 }));
+jest.mock("@/features/practice/api/useEditRecentVideos", () => ({
+  useEditRecentVideos: () => ({ mutate: jest.fn() }),
+}));
 jest.mock("@/features/practice/api/useToggleFavoriteVideo", () => ({
   useToggleFavoriteVideo: () => ({ mutate: jest.fn() }),
 }));

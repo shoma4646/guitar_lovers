@@ -37,6 +37,9 @@ import { isYouTubeVideoId } from "@/shared/lib/schemas/youtubeVideoId";
 import { clampBpm } from "@/shared/constants/bpm";
 import { PLAYBACK_RATES } from "@/shared/constants/playback";
 
+/** このアプリが端末に保存する全てのキーの接頭辞。退避データも含む */
+const STORAGE_KEY_PREFIX = "@guitar_lovers/";
+
 /** ストレージキーの定義 */
 export const STORAGE_KEYS = {
   PRACTICE_SESSIONS: "@guitar_lovers/practice_sessions",
@@ -67,6 +70,9 @@ const MAX_RECENT_VIDEOS = 10;
 
 /** 元のキーごとに残す退避データの数 */
 const MAX_BACKUPS_PER_KEY = 3;
+
+/** 退避データを残す期間。利用者が見ることも消すこともできないため、過ぎたら消す */
+const BACKUP_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 
 /** 開発中に知らせる1つの枠の大きさ（文字数）。Androidで一度に読める約2MBの8割 */
 const LARGE_VALUE_LENGTH = 1_600_000;
@@ -239,6 +245,12 @@ async function unusedBackupKey(key: string, kind: "corrupt" | "dropped"): Promis
   }
 }
 
+/** 退避キーから、元のキーと退避した時刻（epoch ms）を取り出す。退避キーでなければnull */
+function parseBackupKey(backupKey: string): { sourceKey: string; time: number } | null {
+  const match = /^(.+)__(?:dropped|corrupt)_(\d+)$/.exec(backupKey);
+  return match ? { sourceKey: match[1], time: Number(match[2]) } : null;
+}
+
 /**
  * 保存できる総量を退避データで使い切らないよう、元のキーごとに新しいものだけを残す
  * @param latest - 今作った退避キー。端末の時計が戻っていても消さない
@@ -246,10 +258,9 @@ async function unusedBackupKey(key: string, kind: "corrupt" | "dropped"): Promis
 async function removeOldBackups(key: string, latest?: string): Promise<void> {
   try {
     const backups = (await AsyncStorage.getAllKeys()).flatMap((backupKey) => {
-      if (!backupKey.startsWith(`${key}__`)) return [];
-      const time = /^(?:dropped|corrupt)_(\d+)$/.exec(backupKey.slice(key.length + 2))?.[1];
-      if (time === undefined) return [];
-      return [{ backupKey, time: backupKey === latest ? Infinity : Number(time) }];
+      const backup = parseBackupKey(backupKey);
+      if (backup?.sourceKey !== key) return [];
+      return [{ backupKey, time: backupKey === latest ? Infinity : backup.time }];
     });
     const old = backups.sort((a, b) => b.time - a.time).slice(MAX_BACKUPS_PER_KEY);
     for (const { backupKey } of old) await AsyncStorage.removeItem(backupKey);
@@ -277,6 +288,34 @@ function serialized<T>(operation: () => Promise<T>): Promise<T> {
   return enqueue(async () => {
     await ensureMigratedUnlocked();
     return operation();
+  });
+}
+
+/** 退避してから30日を過ぎた退避データを消す。消せなくてもアプリの動作には影響しないため、失敗は記録だけする */
+export function removeExpiredBackups(): Promise<void> {
+  return enqueue(async () => {
+    try {
+      const expiredBefore = Date.now() - BACKUP_RETENTION_MS;
+      for (const key of await AsyncStorage.getAllKeys()) {
+        if (!key.startsWith(STORAGE_KEY_PREFIX)) continue;
+        const backup = parseBackupKey(key);
+        if (backup !== null && backup.time < expiredBefore) await AsyncStorage.removeItem(key);
+      }
+    } catch (e) {
+      console.warn("[storage] 期限を過ぎた退避データを消せませんでした", e);
+    }
+  });
+}
+
+/**
+ * このアプリが端末に保存した全てのデータを、退避データも含めて消す。元に戻せない
+ * 保存データが壊れて移行できないときにも消せるよう、移行の完了を待たない
+ */
+export function deleteAllData(): Promise<void> {
+  return enqueue(async () => {
+    const keys = (await readAllKeys()).filter((key) => key.startsWith(STORAGE_KEY_PREFIX));
+    validatedLists.clear();
+    await AsyncStorage.multiRemove(keys);
   });
 }
 
@@ -887,6 +926,40 @@ export function addRecentVideo(video: RecentVideo): Promise<void> {
       filtered.slice(0, MAX_RECENT_VIDEOS)
     );
   });
+}
+
+/** 最近視聴した動画から1件を消す */
+export function removeRecentVideo(videoId: string): Promise<void> {
+  return serialized(async () => {
+    const recents = await loadRecentVideos();
+    await writeList(
+      STORAGE_KEYS.RECENT_VIDEOS,
+      recents.filter((r) => r.videoId !== videoId)
+    );
+  });
+}
+
+/**
+ * 消した最近視聴した動画を、視聴した日時の順の位置へ戻す。同じ動画をその後に見ていれば何もしない
+ * @param video - 消す前の記録
+ */
+export function restoreRecentVideo(video: RecentVideo): Promise<void> {
+  return serialized(async () => {
+    const valid = parseForWrite(STORAGE_KEYS.RECENT_VIDEOS, recentVideoSchema, video);
+    const recents = await loadRecentVideos();
+    if (recents.some((r) => r.videoId === valid.videoId)) return;
+    const older = recents.findIndex((r) => Date.parse(r.lastWatchedAt) <= Date.parse(valid.lastWatchedAt));
+    const index = older === -1 ? recents.length : older;
+    await writeList(
+      STORAGE_KEYS.RECENT_VIDEOS,
+      [...recents.slice(0, index), valid, ...recents.slice(index)].slice(0, MAX_RECENT_VIDEOS)
+    );
+  });
+}
+
+/** 最近視聴した動画を全て消す */
+export function clearRecentVideos(): Promise<void> {
+  return serialized(() => writeList(STORAGE_KEYS.RECENT_VIDEOS, []));
 }
 
 // ============================================================

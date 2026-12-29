@@ -2,9 +2,9 @@ import mockAsyncStorage from "@react-native-async-storage/async-storage/jest/asy
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
-import { AccessibilityInfo } from "react-native";
+import { AccessibilityInfo, Alert } from "react-native";
 import { createTestQueryClient } from "@/shared/testing/createTestQueryClient";
-import { SCHEMA_VERSION, STORAGE_KEYS, getFavoriteVideos } from "@/shared/services/storage";
+import { SCHEMA_VERSION, STORAGE_KEYS, getFavoriteVideos, getRecentVideos } from "@/shared/services/storage";
 import type { FavoriteVideo, RecentVideo } from "@/shared/types/models";
 import { FavoritesTab } from "../FavoritesTab";
 
@@ -255,5 +255,45 @@ describe("最近見た動画の並び", () => {
     await renderTab(FAVORITES, [RECENTS[0]]);
     expect(screen.queryByRole("button", { name: /もっと見る/ })).toBeNull();
     expect(screen.getByText("最近見た動画は、すべてお気に入りに入っています")).toBeTruthy();
+  });
+});
+
+describe("最近見た動画の履歴を消す", () => {
+  it("カードの長押しで1件だけ消え、元に戻せる", async () => {
+    await renderTab([], RECENTS);
+    fireEvent(favoriteCard("二本目"), "longPress");
+    await flush();
+    expect(screen.queryByRole("button", { name: /^二本目を再生/ })).toBeNull();
+    expect(await getRecentVideos()).toEqual([RECENTS[1]]);
+
+    const toast = screen.getByTestId("undo-toast");
+    expect(within(toast).getByText("「二本目」を履歴から消しました")).toBeTruthy();
+    fireEvent.press(within(toast).getByRole("button", { name: "元に戻す" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: /^二本目を再生/ })).toBeTruthy());
+    expect(await getRecentVideos()).toEqual(RECENTS);
+  });
+
+  it("読み上げの操作でも消せる。お気に入りのカードには出さない", async () => {
+    await renderTab(FAVORITES, RECENTS);
+    expect(favoriteCard("一本目").props.accessibilityActions).toHaveLength(1);
+    fireEvent(favoriteCard("未登録の動画"), "accessibilityAction", { nativeEvent: { actionName: "removeRecent" } });
+    await flush();
+    expect(screen.queryByRole("button", { name: /^未登録の動画を再生/ })).toBeNull();
+  });
+
+  it("履歴を消すのは確認してから。お気に入りは残り、直前の1件の取り消しも受け付けない", async () => {
+    const alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+    await renderTab(FAVORITES, RECENTS);
+    fireEvent(favoriteCard("未登録の動画"), "longPress");
+    await flush();
+    fireEvent.press(screen.getByRole("button", { name: "最近見た動画の履歴を消す" }));
+    expect(await getRecentVideos()).toHaveLength(1);
+
+    const buttons = alertSpy.mock.calls[0][2] ?? [];
+    await act(async () => buttons.find((b) => b.style === "destructive")?.onPress?.());
+    await waitFor(() => expect(screen.getByText("最近視聴した動画はありません")).toBeTruthy());
+    expect(await getRecentVideos()).toEqual([]);
+    expect(await getFavoriteVideos()).toEqual(FAVORITES);
+    expect(screen.queryByTestId("undo-toast")).toBeNull();
   });
 });

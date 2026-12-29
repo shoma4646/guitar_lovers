@@ -64,7 +64,11 @@ export function PracticeScreen() {
   return (
     <ErrorBoundary>
       <MetronomeEngine />
-      <ScreenFrame scrollWhenOverflow={!loadedVideoId} paddingBottom={isPracticing ? 0 : undefined}>
+      <ScreenFrame
+        // お気に入りタブは中で一覧だけをスクロールする。画面ごと伸びると、下端に出す「元に戻す」の知らせが画面外へ隠れる
+        scrollWhenOverflow={!loadedVideoId && activeTab !== "favorites"}
+        paddingBottom={isPracticing ? 0 : undefined}
+      >
         {!loadedVideoId && (
           <>
             <View

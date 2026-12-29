@@ -22,6 +22,8 @@ jest.mock("../../global.css", () => ({}));
 jest.mock("expo-notifications", () => ({
   setNotificationHandler: jest.fn(),
 }));
+const mockRemoveExpiredBackups = jest.fn(async () => {});
+jest.mock("@/shared/services/storage", () => ({ removeExpiredBackups: () => mockRemoveExpiredBackups() }));
 jest.mock("expo-status-bar", () => ({ StatusBar: () => null }));
 jest.mock("expo-router", () => {
   function Stack() {
@@ -78,6 +80,14 @@ describe("RootLayout の配線", () => {
     render(<RootLayout />);
 
     expect(mockMounts).toEqual({ reminderBridge: 1, recentVideoRecorder: 1, practiceDraftKeeper: 1 });
+  });
+
+  it("起動時に、期限を過ぎた退避データを1回だけ片付ける", () => {
+    mockRemoveExpiredBackups.mockClear();
+    const { rerender } = render(<RootLayout />);
+    rerender(<RootLayout />);
+
+    expect(mockRemoveExpiredBackups).toHaveBeenCalledTimes(1);
   });
 
   it.each([

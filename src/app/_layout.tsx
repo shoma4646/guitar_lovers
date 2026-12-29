@@ -19,6 +19,7 @@ import { PracticeDraftKeeper } from "@/features/practice/components/PracticeDraf
 import { RecentVideoRecorder } from "@/features/practice/components/RecentVideoRecorder";
 import { REMINDER_DATA_TYPE } from "@/features/reminder/lib/planReminder";
 import { connectQueryFocusToAppState } from "@/shared/lib/queryFocus";
+import { removeExpiredBackups } from "@/shared/services/storage";
 import { createAppQueryClient } from "@/shared/lib/createAppQueryClient";
 
 // このハンドラはアプリが前面のときだけ呼ばれる。練習中にリマインドのバナーを出さない
@@ -38,6 +39,9 @@ const queryClient = createAppQueryClient();
 
 export default function RootLayout() {
   useEffect(() => connectQueryFocusToAppState(), []);
+  useEffect(() => {
+    void removeExpiredBackups();
+  }, []);
 
   return (
     <ErrorBoundary>
