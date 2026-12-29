@@ -36,6 +36,10 @@ jest.mock("expo-router", () => ({ useRouter: () => ({ navigate: jest.fn() }) }))
 
 const schedule = Notifications.scheduleNotificationAsync as jest.Mock;
 
+/** 次のリマインドの予約だけを古い順に返す（フォローアップを除く） */
+const nextRequests = () =>
+  schedule.mock.calls.map(([request]) => request).filter((request) => request.identifier === "practice-reminder");
+
 const PHRASE: PracticePhrase = {
   id: "p1",
   videoId: "abc123def45",
@@ -78,7 +82,7 @@ async function settle(queryClient: QueryClient) {
 }
 
 function lastScheduledDate(): Date | undefined {
-  return schedule.mock.calls.at(-1)?.[0].trigger.date;
+  return nextRequests().at(-1)?.trigger.date;
 }
 
 describe("ReminderBridgeによる予約の作り直しと設定画面の更新", () => {
@@ -113,17 +117,17 @@ describe("ReminderBridgeによる予約の作り直しと設定画面の更新",
       status: "granted",
     });
 
-    let osScheduled: NotificationRequestInput | null = null;
-    (Notifications.cancelScheduledNotificationAsync as jest.Mock).mockImplementation(async () => {
-      osScheduled = null;
+    const osScheduled = new Map<string, NotificationRequestInput>();
+    (Notifications.cancelScheduledNotificationAsync as jest.Mock).mockImplementation(async (id: string) => {
+      osScheduled.delete(id);
     });
     schedule.mockImplementation(async (request: NotificationRequestInput) => {
-      osScheduled = request;
+      osScheduled.set(request.identifier!, request);
       return request.identifier;
     });
-    (Notifications.getAllScheduledNotificationsAsync as jest.Mock).mockImplementation(async () =>
-      osScheduled ? [osScheduled] : [],
-    );
+    (Notifications.getAllScheduledNotificationsAsync as jest.Mock).mockImplementation(async () => [
+      ...osScheduled.values(),
+    ]);
 
     await savePracticePhrase(PHRASE);
     await updateReminderSettings({ enabled: true, timeOverride: { hour: 21, minute: 0 } });
@@ -169,7 +173,7 @@ describe("ReminderBridgeによる予約の作り直しと設定画面の更新",
     });
     await settle(queryClient);
 
-    expect(schedule).toHaveBeenCalledTimes(1);
+    expect(nextRequests()).toHaveLength(1);
     expect(lastScheduledDate()).toEqual(TOMORROW_REMINDER);
   });
 

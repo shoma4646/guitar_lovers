@@ -84,6 +84,7 @@ export function PhraseResultSheet({
 }: Props) {
   const [result, setResult] = useState<Result | null>(null);
   const [wantsRebase, setWantsRebase] = useState(false);
+  const [hasChosenResult, setHasChosenResult] = useState(false);
   const [trackWidth, setTrackWidth] = useState(0);
 
   const [wasVisible, setWasVisible] = useState(false);
@@ -92,6 +93,7 @@ export function PhraseResultSheet({
     if (visible) {
       setResult(completedReps >= targetReps ? "ok" : null);
       setWantsRebase(false);
+      setHasChosenResult(false);
     }
   }
 
@@ -139,6 +141,7 @@ export function PhraseResultSheet({
       visible={visible}
       onClose={onClose}
       title={phrase.name}
+      hasTouchedInput={hasChosenResult || wantsRebase}
       footer={
         <View style={{ gap: 8, paddingTop: 8 }}>
           {hasNextPhrase && (
@@ -254,7 +257,10 @@ export function PhraseResultSheet({
             return (
               <Pressable
                 key={opt.key}
-                onPress={() => setResult(opt.key)}
+                onPress={() => {
+                  setResult(opt.key);
+                  setHasChosenResult(true);
+                }}
                 className="flex-1 items-center active:opacity-90"
                 style={{
                   paddingVertical: 14,

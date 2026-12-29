@@ -10,18 +10,37 @@ import { reminderQueryKeys } from "@/features/reminder/api/useReminderSettings";
 import { createCachedReminderInputsLoader } from "@/features/reminder/api/cachedReminderInputs";
 import { getPhraseAttempts, getPracticePhrases } from "@/shared/services/storage";
 import { buildTodayMenu } from "@/features/practice/lib/progression";
+import { confirmPhraseSwitch } from "@/features/practice/hooks/useConfirmPhraseSwitch";
+import { runAfterSheetsClosed } from "@/shared/lib/openSheets";
+import { isSamePracticeDay } from "@/shared/lib/practiceDay";
 import { usePracticeStore } from "@/stores/practice";
+
+/** 指定したフレーズを練習中で、その練習を今日始めたか */
+function isPracticingToday(phraseId: string): boolean {
+  const { activePhrasePractice } = usePracticeStore.getState();
+  return (
+    activePhrasePractice?.phrase.id === phraseId &&
+    isSamePracticeDay(new Date(activePhrasePractice.startedAt), new Date())
+  );
+}
 
 /**
  * 通知が名指ししたフレーズの練習を開始する
- * 削除済み・アーカイブ済みなら練習タブを開くだけにする
+ * 今日その練習を始めていれば回数と練習時間を保ち、前の日や別のフレーズの練習の記録などが失われるなら確認してから始める。
+ * 削除済み・アーカイブ済みなら何もしない
  */
 export async function startPhrasePracticeFromReminder(phraseId: string): Promise<void> {
   try {
     const [phrases, attempts] = await Promise.all([getPracticePhrases(), getPhraseAttempts()]);
     const entry = buildTodayMenu(phrases, attempts, new Date()).find((e) => e.phrase.id === phraseId);
     if (!entry) return;
-    usePracticeStore.getState().startPhrasePractice(entry.phrase, entry.today.targetBeforeToday);
+    if (isPracticingToday(phraseId)) {
+      usePracticeStore.getState().setPracticeSubTab("practice");
+      return;
+    }
+    confirmPhraseSwitch(phrases, () =>
+      usePracticeStore.getState().startPhrasePractice(entry.phrase, entry.today.targetBeforeToday),
+    );
   } catch (e) {
     console.error("[reminder] 通知タップでの練習開始に失敗", e);
   }
@@ -37,6 +56,7 @@ export function ReminderBridge() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const lastResponse = Notifications.useLastNotificationResponse();
+  const isPracticeDraftSettled = usePracticeStore((s) => s.isPracticeDraftSettled);
   const handledResponseKey = useRef<string | null>(null);
 
   useEffect(() => {
@@ -60,7 +80,8 @@ export function ReminderBridge() {
   }, [queryClient]);
 
   useEffect(() => {
-    if (!lastResponse) return;
+    // 練習の続きが戻る前に始めると、前回数えた回数が確認なしに失われる
+    if (!lastResponse || !isPracticeDraftSettled) return;
     if (lastResponse.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER) return;
     const { request, date } = lastResponse.notification;
     if (!isReminderNotificationData(request.content.data)) return;
@@ -71,9 +92,13 @@ export function ReminderBridge() {
     handledResponseKey.current = responseKey;
     // ネイティブ側に残った応答を消さないと、次回の通常起動でも同じ応答で遷移してしまう
     Notifications.clearLastNotificationResponse();
-    void startPhrasePracticeFromReminder(request.content.data.phraseId);
-    router.navigate("/(tabs)/practice");
-  }, [lastResponse, router]);
+    const { phraseId } = request.content.data;
+    // iOSはシートを出したまま次のシートを出せず、確認で「記録する」を選んでも記録シートが開かない
+    runAfterSheetsClosed(() => {
+      void startPhrasePracticeFromReminder(phraseId);
+      router.navigate("/(tabs)/practice");
+    });
+  }, [lastResponse, isPracticeDraftSettled, router]);
 
   return null;
 }

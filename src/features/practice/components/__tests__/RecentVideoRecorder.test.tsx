@@ -26,6 +26,7 @@ jest.mock("expo-notifications", () => ({}));
 jest.mock("expo-router", () => ({ useRouter: () => ({ navigate: jest.fn() }) }));
 jest.mock("@/features/reminder/services/reminderScheduler", () => ({ syncReminder: jest.fn() }));
 jest.mock("@/features/practice/hooks/useConfirmPhraseSwitch", () => ({
+  confirmPhraseSwitch: (_phrases: unknown, proceed: () => void) => proceed(),
   useConfirmPhraseSwitch: () => (proceed: () => void) => proceed(),
 }));
 jest.mock("../../../../../assets/json/practice_presets.json", () => [

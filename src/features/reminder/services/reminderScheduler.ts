@@ -1,16 +1,22 @@
 /**
  * リマインド通知の予約と通知許可を扱うサービス
- * 予約は固定identifierの1件だけにし、呼ぶたびに最新のデータで作り直す
+ * 予約は固定identifierの3件（次の1件とフォローアップ2件）までにし、呼ぶたびに最新のデータで作り直す
  */
 
 import { Platform } from "react-native";
 import * as Notifications from "expo-notifications";
 import type { PhraseAttempt, PracticePhrase, PracticeSession } from "@/shared/types/models";
 import type { ReminderSettings } from "@/shared/lib/schemas/reminderSettings";
-import { planReminder, type ReminderPlan } from "../lib/planReminder";
+import { planReminders, type ReminderPlan } from "../lib/planReminder";
 
-/** 予約するリマインド通知のidentifier */
+/** 次のリマインド通知のidentifier */
 export const REMINDER_NOTIFICATION_ID = "practice-reminder";
+/** 予約するリマインド通知のidentifierを、届く順に並べたもの */
+export const REMINDER_NOTIFICATION_IDS = [
+  REMINDER_NOTIFICATION_ID,
+  "practice-reminder-followup-1",
+  "practice-reminder-followup-2",
+] as const;
 const REMINDER_CHANNEL_ID = "practice-reminder";
 /**
  * 予約した発火日時（epoch ms）を入れる content.data のキー
@@ -87,25 +93,37 @@ export type ReminderInputs = {
 export type ReminderInputsLoader = () => Promise<ReminderInputs>;
 
 /**
- * 保存済みの設定と練習データから、次に予約するリマインド通知を求める
+ * 保存済みの設定と練習データから、予約するリマインド通知を届く順に求める
  * @param loadInputs - データの読み込み方
  */
-export async function loadNextReminderPlan(
+export async function loadReminderPlans(
   loadInputs: ReminderInputsLoader,
-): Promise<ReminderPlan | null> {
-  return planReminder({ ...(await loadInputs()), now: new Date() });
+): Promise<ReminderPlan[]> {
+  return planReminders({ ...(await loadInputs()), now: new Date() });
 }
 
 async function syncOnce(loadInputs: ReminderInputsLoader): Promise<void> {
   const permission = await Notifications.getPermissionsAsync();
-  const plan = isGranted(permission) ? await loadNextReminderPlan(loadInputs) : null;
+  const plans = isGranted(permission) ? await loadReminderPlans(loadInputs) : [];
 
-  await Notifications.cancelScheduledNotificationAsync(REMINDER_NOTIFICATION_ID);
-  if (!plan) return;
+  const cancelled = await Promise.allSettled(
+    REMINDER_NOTIFICATION_IDS.map((id) => Notifications.cancelScheduledNotificationAsync(id)),
+  );
+  if (plans.length > 0) {
+    await ensureAndroidChannel();
+    for (const [index, identifier] of REMINDER_NOTIFICATION_IDS.entries()) {
+      const plan = plans[index];
+      if (plan) await scheduleReminder(identifier, plan);
+    }
+  }
+  // 同じidentifierの予約は上書きされるため、取り消しに失敗しても予約まで進めてから失敗を伝える
+  const failure = cancelled.find((result) => result.status === "rejected");
+  if (failure) throw failure.reason;
+}
 
-  await ensureAndroidChannel();
+async function scheduleReminder(identifier: string, plan: ReminderPlan): Promise<void> {
   await Notifications.scheduleNotificationAsync({
-    identifier: REMINDER_NOTIFICATION_ID,
+    identifier,
     content: {
       title: plan.title,
       body: plan.body,
@@ -130,7 +148,7 @@ export function getLastSyncError(): unknown {
 }
 
 /**
- * リマインド通知の予約を最新の状態に合わせる（何度呼んでも予約は1件以下）
+ * リマインド通知の予約を最新の状態に合わせる（何度呼んでも予約は次の1件とフォローアップ2件まで）
  *
  * 許可が無い・設定がOFF・対象フレーズが無ければ予約を取り消す。
  * 実行中に呼ばれたら実行中の処理を共有し、終わった後にもう1回だけ作り直す。
@@ -168,7 +186,7 @@ function extractFireAt(data: Record<string, unknown> | undefined): Date | null {
 }
 
 /**
- * 実際に予約されているリマインド通知の発火日時を返す（予約が無ければnull）
+ * 実際に予約されている次のリマインド通知の発火日時を返す（予約が無ければnull）
  * 計算結果ではなくOSに登録済みの予約そのものを見る
  */
 export async function getScheduledReminderFireAt(): Promise<Date | null> {

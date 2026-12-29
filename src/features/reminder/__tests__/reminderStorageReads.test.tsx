@@ -42,6 +42,10 @@ jest.mock("expo-router", () => ({ useRouter: () => ({ navigate: jest.fn() }) }))
 
 const schedule = Notifications.scheduleNotificationAsync as jest.Mock;
 
+/** 次のリマインドの予約だけを古い順に返す（フォローアップを除く） */
+const nextRequests = () =>
+  schedule.mock.calls.map(([request]) => request).filter((request) => request.identifier === "practice-reminder");
+
 const PHRASE: PracticePhrase = {
   id: "p1",
   videoId: "abc123def45",
@@ -173,7 +177,7 @@ describe("端末内の練習データの読み込み回数", () => {
     });
     await settle(queryClient);
 
-    const lastBody: string = schedule.mock.calls.at(-1)?.[0].content.body;
+    const lastBody: string = nextRequests().at(-1)?.content.body;
     expect(lastBody).toContain("118");
   });
 
@@ -191,7 +195,7 @@ describe("端末内の練習データの読み込み回数", () => {
     await settle(queryClient);
 
     expect(focusManager.isFocused()).toBe(true);
-    expect(schedule).toHaveBeenCalledTimes(1);
+    expect(nextRequests()).toHaveLength(1);
     expect(readsOf(STORAGE_KEYS.PRACTICE_PHRASES)).toBe(0);
     expect(readsOf(STORAGE_KEYS.PHRASE_ATTEMPTS)).toBe(0);
     expect(readsOf(STORAGE_KEYS.PRACTICE_SESSIONS)).toBe(0);
@@ -234,7 +238,7 @@ describe("予約の作り直しは書き込んだ直後の値を読む", () => {
   const writeToStorage = setItem.getMockImplementation()!;
 
   function lastScheduled(): { date: Date; phraseId: string } | undefined {
-    const request = schedule.mock.calls.at(-1)?.[0];
+    const request = nextRequests().at(-1);
     return request && { date: request.trigger.date, phraseId: request.content.data.phraseId };
   }
 

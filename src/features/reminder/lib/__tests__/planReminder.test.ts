@@ -1,6 +1,10 @@
-import { planReminder } from "../planReminder";
+import { planReminders } from "../planReminder";
 import { DEFAULT_REMINDER_SETTINGS } from "@/shared/lib/schemas/reminderSettings";
+import type { ReminderTime } from "@/shared/lib/schemas/reminderSettings";
 import type { PhraseAttempt, PracticePhrase, PracticeSession } from "@/shared/types/models";
+
+/** 次に届くリマインド */
+const planReminder = (input: Parameters<typeof planReminders>[0]) => planReminders(input)[0] ?? null;
 
 const now = new Date(2026, 8, 16, 10);
 
@@ -177,5 +181,79 @@ describe("planReminder の手動指定時刻", () => {
 
     expect(plan?.fireAt.getDate()).toBe(17);
     expect(plan?.data.phraseId).toBe("p1");
+  });
+});
+
+describe("planReminders のフォローアップ", () => {
+  const settings = { ...DEFAULT_REMINDER_SETTINGS, enabled: true };
+  const practicedAt = (day: number, hour: number): PhraseAttempt => ({
+    id: `a${day}-${hour}`,
+    phraseId: "p1",
+    date: new Date(2026, 8, day, hour).toISOString(),
+    bpm: 90,
+    result: "ok",
+  });
+  const plan = (attempts: PhraseAttempt[], at: Date, timeOverride: ReminderTime | null = null) =>
+    planReminders({ phrases: [makePhrase("p1")], attempts, sessions: [], settings: { ...settings, timeOverride }, now: at });
+
+  it("今日練習したら、次のリマインドは明日、フォローアップは2日後と4日後に届く", () => {
+    const plans = plan([practicedAt(16, 9)], now);
+
+    expect(plans.map((p) => p.fireAt)).toEqual([17, 18, 20].map((day) => new Date(2026, 8, day, 20)));
+    expect(plans.map((p) => p.data.phraseId)).toEqual(["p1", "p1", "p1"]);
+  });
+
+  it("練習しないまま翌日に開いても、フォローアップの日は変わらない", () => {
+    expect(plan([practicedAt(16, 9)], new Date(2026, 8, 17, 8)).map((p) => p.fireAt.getDate())).toEqual([17, 18, 20]);
+  });
+
+  it("休みが続いた後に開くと、過ぎた日ではなく次のリマインドから数え直す", () => {
+    expect(plan([practicedAt(1, 9)], new Date(2026, 8, 16, 21)).map((p) => p.fireAt.getDate())).toEqual([17, 18, 20]);
+  });
+
+  it("送信時刻はそれぞれの曜日の傾向で決め、手動の指定があれば全てその時刻にする", () => {
+    // 2026-09-04・11・18は金曜。金曜だけ朝に弾く
+    const attempts = [practicedAt(4, 9), practicedAt(11, 9), practicedAt(14, 21), practicedAt(15, 21), practicedAt(16, 21)];
+    const at = new Date(2026, 8, 16, 22);
+
+    expect(plan(attempts, at).map((p) => p.fireAt)).toEqual([
+      new Date(2026, 8, 17, 20, 30),
+      new Date(2026, 8, 18, 8, 30),
+      new Date(2026, 8, 20, 20, 30),
+    ]);
+    expect(plan(attempts, at, { hour: 7, minute: 15 }).map((p) => p.fireAt)).toEqual(
+      [17, 18, 20].map((day) => new Date(2026, 8, day, 7, 15)),
+    );
+  });
+
+  it("文面はフレーズ名と、練習タブを開いたときと同じ今日の目標BPMを伝える", () => {
+    const [, first, second] = plan([practicedAt(16, 9)], now);
+
+    expect([first.title, first.body]).toEqual(["1回だけでも大丈夫", "『イントロのリフ』を95で1回、弾いてみませんか"]);
+    expect([second.title, second.body]).toEqual([
+      "続きからいつでも",
+      "間が空いても記録は残っています。『イントロのリフ』は95から始められます",
+    ]);
+  });
+
+  it("まだ弾いていないフレーズには、記録があるとは言わない", () => {
+    expect(plan([], now).slice(1).map((p) => p.body)).toEqual([
+      "『イントロのリフ』を90で1回、弾いてみませんか",
+      "『イントロのリフ』は保存してあります。90から始められます",
+    ]);
+  });
+
+  it("卒業したフレーズには、今の到達BPMを伝える", () => {
+    const graduated = { ...practicedAt(16, 9), bpm: 120 };
+    expect(plan([graduated], now).slice(1).map((p) => p.body)).toEqual([
+      "『イントロのリフ』を120で1回、弾いてみませんか",
+      "間が空いても記録は残っています。『イントロのリフ』は120から始められます",
+    ]);
+  });
+
+  it("オフのときと対象のフレーズが無いときは、フォローアップも出さない", () => {
+    const input = { phrases: [makePhrase("p1")], attempts: [], sessions: [], settings, now };
+    expect(planReminders({ ...input, settings: { ...settings, enabled: false } })).toEqual([]);
+    expect(planReminders({ ...input, phrases: [] })).toEqual([]);
   });
 });

@@ -13,8 +13,9 @@ import {
   getLastSyncError,
   getReminderPermission,
   getScheduledReminderFireAt,
-  loadNextReminderPlan,
+  loadReminderPlans,
   REMINDER_NOTIFICATION_ID,
+  REMINDER_NOTIFICATION_IDS,
   syncReminder,
 } from "../reminderScheduler";
 
@@ -34,6 +35,10 @@ jest.mock("expo-notifications", () => ({
 const getPermissionsAsync = Notifications.getPermissionsAsync as jest.Mock;
 const cancel = Notifications.cancelScheduledNotificationAsync as jest.Mock;
 const schedule = Notifications.scheduleNotificationAsync as jest.Mock;
+
+/** 次のリマインドの予約だけを古い順に返す（フォローアップを除く） */
+const nextRequests = () =>
+  schedule.mock.calls.map(([request]) => request).filter((request) => request.identifier === "practice-reminder");
 const getAllScheduled = Notifications.getAllScheduledNotificationsAsync as jest.Mock;
 const requestPermissionsAsync = Notifications.requestPermissionsAsync as jest.Mock;
 const setNotificationChannel = Notifications.setNotificationChannelAsync as jest.Mock;
@@ -67,7 +72,7 @@ describe("データの読み込み方の指定", () => {
       // @ts-expect-error 読み込み方は必須
       () => syncReminder(),
       // @ts-expect-error 読み込み方は必須
-      () => loadNextReminderPlan(),
+      () => loadReminderPlans(),
     ];
     expect(callsWithoutLoader).toHaveLength(2);
   });
@@ -88,7 +93,7 @@ describe("syncReminder", () => {
     await syncReminder(loadFromStorage);
 
     expect(cancel).toHaveBeenCalledWith(REMINDER_NOTIFICATION_ID);
-    expect(schedule).toHaveBeenCalledTimes(1);
+    expect(nextRequests()).toHaveLength(1);
     const request = schedule.mock.calls[0][0];
     expect(request.identifier).toBe(REMINDER_NOTIFICATION_ID);
     expect(request.content.data).toEqual({
@@ -103,20 +108,39 @@ describe("syncReminder", () => {
     );
   });
 
+  it("対象のフレーズが無くなったら、フォローアップも含めて全て取り消す", async () => {
+    await syncReminder(loadFromStorage);
+
+    expect(cancel.mock.calls.map(([id]) => id)).toEqual([...REMINDER_NOTIFICATION_IDS]);
+    expect(schedule).not.toHaveBeenCalled();
+  });
+
+  it("フォローアップも、タップで練習を始められるデータと届く日時を持つ", async () => {
+    await savePracticePhrase(makePhrase("p1"));
+
+    await syncReminder(loadFromStorage);
+
+    const requests = schedule.mock.calls.map(([request]) => request);
+    expect(requests).toHaveLength(3);
+    for (const request of requests) {
+      expect(isReminderNotificationData(request.content.data)).toBe(true);
+      expect(request.content.data).toMatchObject({ phraseId: "p1", fireAt: request.trigger.date.getTime() });
+    }
+  });
+
   it("続けて呼んでも毎回同じidentifierで作り直す", async () => {
     await savePracticePhrase(makePhrase("p1"));
 
     await syncReminder(loadFromStorage);
     await syncReminder(loadFromStorage);
 
-    expect(schedule).toHaveBeenCalledTimes(2);
+    expect(nextRequests()).toHaveLength(2);
     expect(schedule.mock.calls.map(([request]) => request.identifier)).toEqual([
-      REMINDER_NOTIFICATION_ID,
-      REMINDER_NOTIFICATION_ID,
+      ...REMINDER_NOTIFICATION_IDS,
+      ...REMINDER_NOTIFICATION_IDS,
     ]);
-    expect(cancel.mock.invocationCallOrder[1]).toBeLessThan(
-      schedule.mock.invocationCallOrder[1],
-    );
+    expect(cancel.mock.calls.map(([id]) => id)).toEqual([...REMINDER_NOTIFICATION_IDS, ...REMINDER_NOTIFICATION_IDS]);
+    expect(cancel.mock.invocationCallOrder[5]).toBeLessThan(schedule.mock.invocationCallOrder[3]);
   });
 
   it("許可が無ければ取り消すだけで予約しない", async () => {
@@ -125,7 +149,7 @@ describe("syncReminder", () => {
 
     await syncReminder(loadFromStorage);
 
-    expect(cancel).toHaveBeenCalledWith(REMINDER_NOTIFICATION_ID);
+    expect(cancel.mock.calls.map(([id]) => id)).toEqual([...REMINDER_NOTIFICATION_IDS]);
     expect(schedule).not.toHaveBeenCalled();
   });
 
@@ -135,7 +159,7 @@ describe("syncReminder", () => {
 
     await syncReminder(loadFromStorage);
 
-    expect(cancel).toHaveBeenCalledWith(REMINDER_NOTIFICATION_ID);
+    expect(cancel.mock.calls.map(([id]) => id)).toEqual([...REMINDER_NOTIFICATION_IDS]);
     expect(schedule).not.toHaveBeenCalled();
   });
 
@@ -145,7 +169,7 @@ describe("syncReminder", () => {
     await Promise.all([syncReminder(loadFromStorage), syncReminder(loadFromStorage), syncReminder(loadFromStorage)]);
 
     expect(getPermissionsAsync).toHaveBeenCalledTimes(2);
-    expect(schedule).toHaveBeenCalledTimes(2);
+    expect(nextRequests()).toHaveLength(2);
   });
 
   it("実行中に設定がOFFになったら、最後の作り直しで予約を取り消した状態になる", async () => {
@@ -165,7 +189,27 @@ describe("syncReminder", () => {
     await Promise.all([first, second]);
 
     expect(schedule).not.toHaveBeenCalled();
-    expect(cancel).toHaveBeenCalledTimes(2);
+    expect(cancel).toHaveBeenCalledTimes(2 * REMINDER_NOTIFICATION_IDS.length);
+  });
+
+  it("取り消しが1件失敗しても3件とも予約し直し、失敗はgetLastSyncErrorに残す", async () => {
+    await savePracticePhrase(makePhrase("p1"));
+    cancel.mockRejectedValueOnce(new Error("cancel failed"));
+
+    await syncReminder(loadFromStorage);
+
+    expect(schedule.mock.calls.map(([request]) => request.identifier)).toEqual([...REMINDER_NOTIFICATION_IDS]);
+    expect(getLastSyncError()).toEqual(new Error("cancel failed"));
+  });
+
+  it("フォローアップの予約が失敗しても、次のリマインドの予約は残る", async () => {
+    await savePracticePhrase(makePhrase("p1"));
+    schedule.mockResolvedValueOnce("ok").mockRejectedValueOnce(new Error("boom"));
+
+    await syncReminder(loadFromStorage);
+
+    expect(nextRequests()).toHaveLength(1);
+    expect(getLastSyncError()).toEqual(new Error("boom"));
   });
 
   it("scheduleがrejectしても例外を投げず、失敗をgetLastSyncErrorで読み出せる", async () => {
@@ -365,7 +409,7 @@ describe.each(["android", "ios"] as const)("%s での通知許可と予約のチ
 
       await syncReminder(loadFromStorage);
 
-      expect(schedule).toHaveBeenCalledTimes(1);
+      expect(nextRequests()).toHaveLength(1);
       expect(schedule.mock.calls[0][0].trigger.channelId).toBe("practice-reminder");
       expect(setNotificationChannel).toHaveBeenCalledWith("practice-reminder", expect.anything());
       expect(setNotificationChannel.mock.invocationCallOrder[0]).toBeLessThan(
@@ -382,7 +426,7 @@ describe.each(["android", "ios"] as const)("%s での通知許可と予約のチ
       await syncReminder(loadFromStorage);
 
       expect(requestPermissionsAsync).toHaveBeenCalledTimes(1);
-      expect(schedule).toHaveBeenCalledTimes(1);
+      expect(nextRequests()).toHaveLength(1);
       expect(setNotificationChannel).not.toHaveBeenCalled();
     });
   }

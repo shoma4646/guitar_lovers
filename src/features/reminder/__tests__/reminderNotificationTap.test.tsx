@@ -1,10 +1,12 @@
 import * as Notifications from "expo-notifications";
 import type { NotificationResponse } from "expo-notifications";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { Alert, type AlertButton } from "react-native";
 import { act, render, waitFor } from "@testing-library/react-native";
-import { ReminderBridge } from "@/features/reminder/components/ReminderBridge";
+import { ReminderBridge, startPhrasePracticeFromReminder } from "@/features/reminder/components/ReminderBridge";
 import { REMINDER_DATA_TYPE } from "@/features/reminder/lib/planReminder";
 import { getPhraseAttempts, getPracticePhrases } from "@/shared/services/storage";
+import { registerOpenSheet } from "@/shared/lib/openSheets";
 import { usePracticeStore } from "@/stores/practice";
 import type { PracticePhrase } from "@/shared/types/models";
 
@@ -89,7 +91,7 @@ async function flush() {
 beforeEach(() => {
   jest.clearAllMocks();
   mockLastResponse = null;
-  usePracticeStore.setState(initialState, true);
+  usePracticeStore.setState({ ...initialState, isPracticeDraftSettled: true }, true);
   queryClient = new QueryClient();
   jest.mocked(getPracticePhrases).mockResolvedValue([PHRASE]);
   jest.mocked(getPhraseAttempts).mockResolvedValue([]);
@@ -161,5 +163,135 @@ describe("リマインド通知のタップ", () => {
     expect(usePracticeStore.getState().activePhrasePractice).toBeNull();
     expect(mockNavigate).not.toHaveBeenCalled();
     expect(clearLastResponse).not.toHaveBeenCalled();
+  });
+});
+
+describe("練習中のリマインド通知のタップ", () => {
+  const OTHER: PracticePhrase = { ...PHRASE, id: "p2", name: "サビ", startSec: 30, endSec: 40 };
+  let alertSpy: jest.SpyInstance;
+
+  beforeEach(() => {
+    jest.mocked(getPracticePhrases).mockResolvedValue([PHRASE, OTHER]);
+    alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    alertSpy.mockRestore();
+  });
+
+  const store = () => usePracticeStore.getState();
+  const practiceThreeReps = (phrase: PracticePhrase) => {
+    store().startPhrasePractice(phrase, 100 as Parameters<ReturnType<typeof store>["startPhrasePractice"]>[1]);
+    for (let i = 0; i < 3; i++) store().incrementCompletedReps();
+  };
+  const press = (text: string) => {
+    const buttons = alertSpy.mock.calls.at(-1)?.[2] as AlertButton[];
+    act(() => buttons.find((button) => button.text === text)?.onPress?.());
+  };
+
+  it("練習中のフレーズの通知なら、回数・開始時刻・BPMを変えずに練習タブへ戻る", async () => {
+    practiceThreeReps(PHRASE);
+    store().setMetronomeBpm(92);
+    const before = store().activePhrasePractice;
+
+    mockLastResponse = response();
+    render(bridge());
+    await flush();
+
+    expect(store().activePhrasePractice).toBe(before);
+    expect(store().metronomeBpm).toBe(92);
+    expect(alertSpy).not.toHaveBeenCalled();
+    expect(mockNavigate).toHaveBeenCalledWith("/(tabs)/practice");
+  });
+
+  it("別のフレーズを3回弾いていたら、消さずに確認を出し、「切り替える」で初めて始める", async () => {
+    practiceThreeReps(OTHER);
+
+    mockLastResponse = response();
+    render(bridge());
+    await flush();
+
+    expect(mockNavigate).toHaveBeenCalledWith("/(tabs)/practice");
+    expect(alertSpy).toHaveBeenCalledTimes(1);
+    expect(store().activePhrasePractice).toMatchObject({ phrase: { id: "p2" }, completedReps: 3 });
+
+    press("キャンセル");
+    expect(store().activePhrasePractice).toMatchObject({ phrase: { id: "p2" }, completedReps: 3 });
+
+    press("切り替える");
+    expect(store().activePhrasePractice).toMatchObject({ phrase: { id: "p1" }, completedReps: 0 });
+  });
+
+  it("確認で「記録する」を選ぶと、前の練習を残したまま記録シートを開く依頼を出す", async () => {
+    practiceThreeReps(OTHER);
+    mockLastResponse = response();
+    render(bridge());
+    await flush();
+
+    press("記録する");
+
+    expect(store().activePhrasePractice).toMatchObject({ phrase: { id: "p2" }, completedReps: 3 });
+    expect(store().resultEntryRequest).toBe("ready");
+  });
+
+  it("前の日に始めたままの同じフレーズなら、昨日の回数と目標を引き継がず確認してから始め直す", async () => {
+    practiceThreeReps(PHRASE);
+    const practice = store().activePhrasePractice!;
+    store().setActivePhrasePractice({ ...practice, startedAt: practice.startedAt - 24 * 60 * 60 * 1000 });
+    mockLastResponse = response();
+    render(bridge());
+    await flush();
+
+    expect(alertSpy).toHaveBeenCalledTimes(1);
+    expect(store().activePhrasePractice?.completedReps).toBe(3);
+    press("切り替える");
+    expect(store().activePhrasePractice?.completedReps).toBe(0);
+  });
+
+  it("確認が重なったら、古い確認の「切り替える」では練習を変えない（弾いていないフレーズに記録させない）", async () => {
+    practiceThreeReps(OTHER);
+    await startPhrasePracticeFromReminder("p1");
+    const outdated = alertSpy.mock.calls[0][2] as AlertButton[];
+    await startPhrasePracticeFromReminder("p1");
+    expect(alertSpy).toHaveBeenCalledTimes(2);
+
+    press("記録する");
+    outdated.find((b) => b.text === "切り替える")?.onPress?.();
+
+    expect(store().activePhrasePractice).toMatchObject({ phrase: { id: "p2" }, completedReps: 3 });
+  });
+
+  it("シートを開いたままなら、閉じ終わってから確認を出す", async () => {
+    practiceThreeReps(OTHER);
+    const close = jest.fn();
+    const dismissed = registerOpenSheet({ hasTouchedInput: () => false, close });
+    mockLastResponse = response();
+    render(bridge());
+    await flush();
+
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(alertSpy).not.toHaveBeenCalled();
+
+    dismissed();
+    await flush();
+    expect(alertSpy).toHaveBeenCalledTimes(1);
+    expect(mockNavigate).toHaveBeenCalledTimes(1);
+  });
+
+  it("通知から起動したときは、練習の続きが戻るのを待ってから始める", async () => {
+    usePracticeStore.setState({ isPracticeDraftSettled: false });
+    mockLastResponse = response();
+    render(bridge());
+    await flush();
+    expect(store().activePhrasePractice).toBeNull();
+
+    act(() => {
+      practiceThreeReps(PHRASE);
+      store().markPracticeDraftSettled();
+    });
+    await flush();
+
+    expect(store().activePhrasePractice).toMatchObject({ phrase: { id: "p1" }, completedReps: 3 });
+    expect(mockNavigate).toHaveBeenCalledTimes(1);
   });
 });

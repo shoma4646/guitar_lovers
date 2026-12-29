@@ -534,7 +534,7 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
           });
         };
         const proceed = () => {
-          // 卒業の知らせを出している間に通知から別の練習が始まることがあるため、その練習は上書きしない
+          // 卒業の知らせを閉じ終わるまでに別の練習が始まっていたら、その練習は上書きしない
           const isPracticingAnother = usePracticeStore.getState().activePhrasePractice !== null;
           if (action === "next" && plan.next && !isPracticingAnother) {
             // 直前に保存が成功しており未保存の記録は無いため、確認ダイアログを経由せず開始する

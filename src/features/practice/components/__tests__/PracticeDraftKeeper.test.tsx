@@ -196,7 +196,7 @@ describe("終了した後の起動で練習の続きを戻す", () => {
   it("戻すものが無ければ知らせない", async () => {
     await launch();
 
-    expect(store()).toEqual(initialState);
+    expect(store()).toEqual({ ...initialState, isPracticeDraftSettled: true });
   });
 });
 
@@ -329,7 +329,7 @@ describe("壊れた保存データ", () => {
 
     await launch();
 
-    expect(store()).toEqual(initialState);
+    expect(store()).toEqual({ ...initialState, isPracticeDraftSettled: true });
     const keys = await AsyncStorage.getAllKeys();
     expect(keys.filter((key) => key.startsWith(KEY))).toEqual([]);
 
@@ -351,7 +351,7 @@ describe("壊れた保存データ", () => {
 
     await launch();
 
-    expect(store()).toEqual(initialState);
+    expect(store()).toEqual({ ...initialState, isPracticeDraftSettled: true });
   });
 
   it("読み出し自体が失敗しても初期状態で起動する", async () => {
@@ -360,7 +360,7 @@ describe("壊れた保存データ", () => {
 
     await launch();
 
-    expect(store()).toEqual(initialState);
+    expect(store()).toEqual({ ...initialState, isPracticeDraftSettled: true });
   });
 
   it("保存できない内容になったら、古い内容を次の起動で戻さないよう消す", async () => {

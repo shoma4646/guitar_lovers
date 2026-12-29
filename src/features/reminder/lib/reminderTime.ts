@@ -125,12 +125,8 @@ export function computeNextFireAt({
   override: ReminderTime | null;
   now: Date;
 }): Date {
-  const fireAtOn = (offsetDays: number): Date => {
-    const today = practiceDateOf(now);
-    const day = new Date(today.getFullYear(), today.getMonth(), today.getDate() + offsetDays);
-    const time = override ?? resolveReminderTime({ practiceDates, targetDay: day, now });
-    return new Date(day.getFullYear(), day.getMonth(), day.getDate(), time.hour, time.minute);
-  };
+  const fireAtOn = (offsetDays: number): Date =>
+    resolveFireAt({ practiceDates, override, now, day: addDays(practiceDateOf(now), offsetDays) });
 
   const practicedToday = [...practiceDates, ...activityDates].some((date) =>
     isSamePracticeDay(new Date(date), now),
@@ -142,6 +138,50 @@ export function computeNextFireAt({
     }
   }
   return fireAtOn(1);
+}
+
+/** 次のリマインドの後もアプリを開かなかったときに送る、フォローアップの日（次のリマインドからの日数） */
+const FOLLOW_UP_OFFSET_DAYS = [1, 3];
+
+/**
+ * 次のリマインドの後もアプリを開かなかったときに送る、フォローアップの日時を古い順に返す
+ * 今日練習したなら次のリマインドは明日なので、2日後と4日後になる
+ * @param params.nextFireAt - 次のリマインドの日時
+ */
+export function computeFollowUpFireAts({
+  practiceDates,
+  override,
+  now,
+  nextFireAt,
+}: {
+  practiceDates: string[];
+  override: ReminderTime | null;
+  now: Date;
+  nextFireAt: Date;
+}): Date[] {
+  return FOLLOW_UP_OFFSET_DAYS.map((days) =>
+    resolveFireAt({ practiceDates, override, now, day: addDays(nextFireAt, days) }),
+  );
+}
+
+function addDays(date: Date, days: number): Date {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
+}
+
+/** 指定した日の送信日時を、手動指定があればその時刻、無ければその日の傾向で決める */
+function resolveFireAt({
+  practiceDates,
+  override,
+  now,
+  day,
+}: {
+  practiceDates: string[];
+  override: ReminderTime | null;
+  now: Date;
+  day: Date;
+}): Date {
+  const time = override ?? resolveReminderTime({ practiceDates, targetDay: day, now });
+  return new Date(day.getFullYear(), day.getMonth(), day.getDate(), time.hour, time.minute);
 }
 
 /**

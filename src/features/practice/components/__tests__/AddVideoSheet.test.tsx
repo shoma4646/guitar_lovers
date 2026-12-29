@@ -5,6 +5,7 @@ import { describePlayerError } from "@/features/practice/lib/playerError";
 import { isInsideVerticalScroll } from "@/shared/testing/sheetScroll";
 import type { PracticePhrase, RecentVideo } from "@/shared/types/models";
 import { todayGoalBpm } from "@/features/practice/testing/todayGoalBpm";
+import { BottomSheet } from "@/shared/components/molecules/BottomSheet";
 import { AddVideoSheet } from "../AddVideoSheet";
 
 const PHRASE: PracticePhrase = {
@@ -389,4 +390,12 @@ describe("AddVideoSheet の履歴の見出し", () => {
 
     expect(screen.getByRole("header", { name: "最近見た動画" })).toBeTruthy();
   });
+});
+
+it("URLを入力している間だけ、手を付けた入力として扱う", () => {
+  render(<AddVideoSheet visible onClose={jest.fn()} />);
+  const touched = () => screen.UNSAFE_getByType(BottomSheet).props.hasTouchedInput;
+  expect(touched()).toBe(false);
+  fireEvent.changeText(screen.getByPlaceholderText(/youtube\.com/), "https://youtu.be/");
+  expect(touched()).toBe(true);
 });

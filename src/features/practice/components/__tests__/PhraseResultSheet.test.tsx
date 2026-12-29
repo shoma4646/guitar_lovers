@@ -3,6 +3,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react-native
 import { colors } from "@/shared/theme";
 import type { PracticePhrase } from "@/shared/types/models";
 import { isInsideVerticalScroll } from "@/shared/testing/sheetScroll";
+import { BottomSheet } from "@/shared/components/molecules/BottomSheet";
 import { PhraseResultSheet } from "../PhraseResultSheet";
 
 jest.mock("react-native-safe-area-context", () => ({
@@ -247,4 +248,12 @@ describe("PhraseResultSheet の文字を大きくしたときの要約行と結�
       maxFontSizeMultiplier: 1.3,
     });
   });
+});
+
+it("結果を選ぶまでは手付かず、選んだら手を付けた入力として扱う", () => {
+  setup();
+  const touched = () => screen.UNSAFE_getByType(BottomSheet).props.hasTouchedInput;
+  expect(touched()).toBe(false);
+  fireEvent.press(screen.getByText("弾けなかった"));
+  expect(touched()).toBe(true);
 });

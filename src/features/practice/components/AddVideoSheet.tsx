@@ -108,7 +108,13 @@ export function AddVideoSheet({ visible, onClose, onDismissed }: Props) {
   };
 
   return (
-    <BottomSheet visible={visible} onClose={onClose} onDismissed={onDismissed} title="動画を追加">
+    <BottomSheet
+      visible={visible}
+      onClose={onClose}
+      onDismissed={onDismissed}
+      title="動画を追加"
+      hasTouchedInput={url.trim() !== ""}
+    >
       <View style={{ gap: 16, paddingTop: 8, paddingBottom: 8 }}>
         {Clipboard.isPasteButtonAvailable ? (
           <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
