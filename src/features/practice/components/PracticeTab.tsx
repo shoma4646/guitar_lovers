@@ -351,7 +351,7 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
         ),
       );
       setShowSavePhrase(false);
-      showNotice(`保存しました。「${truncatePhraseName(input.name)}」を今日の練習メニューに追加しました`);
+      showNotice(`保存しました。「${truncatePhraseName(input.name)}」を練習メニューに追加しました`);
     },
     [
       loadedVideoId,

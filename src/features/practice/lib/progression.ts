@@ -6,8 +6,11 @@ import { isSameLocalDay } from "@/features/reminder/lib/reminderTime";
 /** 今日の目標を達成した次の練習で引き上げるBPMの幅 */
 const BPM_STEP = 5;
 
-/** 今日の分として出すフレーズの最大本数 */
-export const TODAY_MENU_SIZE = 3;
+/** 今日の分のうち、並び順の先頭から選ぶ本数 */
+const TODAY_PRIORITY_SLOTS = 2;
+
+/** 今日の分として出すフレーズの最大本数。並び順の先頭に、いちばん長く練習していない1本を足す */
+export const TODAY_MENU_SIZE = TODAY_PRIORITY_SLOTS + 1;
 
 /** 今日の練習メニューでの優先区分。retry=前回あやしい/弾けなかった, stale=記録あり, fresh=未記録, graduated=目標BPM到達済み */
 export type TodayMenuPriority = "retry" | "stale" | "fresh" | "graduated";
@@ -33,7 +36,7 @@ export type TodayMenuEntry = {
   /** 今日の目標と達成状況。目標BPMはどの導線でもここを使う */
   today: TodayProgress;
   priority: TodayMenuPriority;
-  /** 今日の分（今日の練習を始める前の並び順で、卒業済みを除く先頭TODAY_MENU_SIZE本）に入っているか。当日の記録では変わらない */
+  /** 今日の分に入っているか。今日の練習を始める前の状態で選ぶため、当日の記録では変わらない */
   isInTodaySet: boolean;
 };
 
@@ -283,8 +286,9 @@ export function buildTodayMenu(
     }
   }
 
+  // 今日の分を終えたあとに整理しても次のフレーズが繰り上がらないよう、当日にアーカイブしたものも選ぶところまでは含める
   const entries = phrases
-    .filter((phrase) => !phrase.archivedAt)
+    .filter((phrase) => !phrase.archivedAt || isSameLocalDay(new Date(phrase.archivedAt), now))
     .map((phrase) => {
       const phraseAttempts = attemptsByPhrase.get(phrase.id) ?? [];
       const latest = getLatestAttempt(phraseAttempts);
@@ -298,11 +302,17 @@ export function buildTodayMenu(
     });
   const todaySetIds = pickTodaySetIds(entries, now);
   return entries
+    .filter((entry) => !entry.phrase.archivedAt)
     .map((entry) => ({ ...entry, isInTodaySet: todaySetIds.has(entry.phrase.id) }))
     .sort(compareTodayMenuEntries);
 }
 
-/** 今日の分に入るフレーズのidを選ぶ。当日の記録で入れ替わらないよう、当日より前の状態で並べる */
+/**
+ * 今日の分に入るフレーズのidを、当日より前の状態から選ぶ
+ *
+ * 並び順の先頭だけで選ぶと、前回うまくいかなかったフレーズや練習済みのフレーズが毎日枠を占め、
+ * 未記録のフレーズがいつまでも出ない。残りの1枠を、最後に練習した日時（未記録なら保存日時）が最も古いものに充てる
+ */
 function pickTodaySetIds(entries: Omit<TodayMenuEntry, "isInTodaySet">[], now: Date): Set<string> {
   const beforeToday = entries
     .map(({ phrase, attempts, today }) => {
@@ -315,7 +325,13 @@ function pickTodaySetIds(entries: Omit<TodayMenuEntry, "isInTodaySet">[], now: D
     })
     .filter(({ priority }) => priority !== "graduated")
     .sort(compareTodayMenuEntries);
-  return new Set(beforeToday.slice(0, TODAY_MENU_SIZE).map(({ phrase }) => phrase.id));
+  const prioritized = beforeToday.slice(0, TODAY_PRIORITY_SLOTS);
+  const lastTouched = ({ phrase, latest }: MenuSortKey) => Date.parse(latest?.date ?? phrase.createdAt);
+  const longestUntouched = beforeToday
+    .slice(TODAY_PRIORITY_SLOTS)
+    .sort((a, b) => lastTouched(a) - lastTouched(b))
+    .slice(0, TODAY_MENU_SIZE - TODAY_PRIORITY_SLOTS);
+  return new Set([...prioritized, ...longestUntouched].map(({ phrase }) => phrase.id));
 }
 
 /** 今日の分のうち、まだ今日の目標に届いていない行かを返す */

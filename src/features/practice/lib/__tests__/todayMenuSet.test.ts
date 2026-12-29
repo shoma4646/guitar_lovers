@@ -1,6 +1,6 @@
 import * as fc from "fast-check";
 import { filterOpenMenuEntries, pickNextMenuEntry, todayMenuCounts } from "../afterResult";
-import { buildTodayMenu, pickExtraEntry, pickTodayPick, TODAY_MENU_SIZE } from "../progression";
+import { buildTodayMenu, pickExtraEntry, pickTodayPick, resolveCurrentBpm, TODAY_MENU_SIZE } from "../progression";
 import { pickReminderPhrase } from "@/features/reminder/lib/reminderMessage";
 import type { PhraseAttempt, PracticePhrase } from "@/shared/types/models";
 
@@ -34,6 +34,10 @@ const setIds = (menu: ReturnType<typeof buildTodayMenu>) =>
   menu.filter((entry) => entry.isInTodaySet).map((entry) => entry.phrase.id).sort();
 
 describe("今日の分", () => {
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
   it("片方を達成したあとにもう片方を遅いBPMで記録しても、完了数は減らず、今日の1本は未達成のフレーズになる", () => {
     const phrases = [phraseOf("A", 0), phraseOf("B", 1, { initialBpm: 105 })];
     const afterA = [record("A", 20, 19, 100, "ok")];
@@ -57,13 +61,40 @@ describe("今日の分", () => {
     expect(pickExtraEntry(menu)?.phrase.id).toBe("p3");
   });
 
+  it.each<PhraseAttempt["result"]>(["ok", "partial"])(
+    "今日の分だけを毎日練習して%sを記録し続けても、未記録のフレーズに順番が回る",
+    (result) => {
+      const phrases = Array.from({ length: 8 }, (_, i) => phraseOf(`p${i}`, i, { targetBpm: 240 }));
+      const attempts: PhraseAttempt[] = [];
+      const seen = new Set<string>();
+      for (let day = 2; day <= 12; day += 1) {
+        const menu = buildTodayMenu(phrases, attempts, new Date(2026, 8, day, 9));
+        for (const entry of menu.filter((e) => e.isInTodaySet)) {
+          seen.add(entry.phrase.id);
+          attempts.push(record(entry.phrase.id, day, 10, entry.today.targetBeforeToday, result));
+        }
+      }
+      expect(seen.size).toBe(8);
+    },
+  );
+
+  it("終えたフレーズを当日にアーカイブしても、次のフレーズは繰り上がらない", () => {
+    const phrases = Array.from({ length: 4 }, (_, i) => phraseOf(`p${i}`, i));
+    const attempts = ["p0", "p1", "p2"].map((id) => record(id, 20, 10, 100, "ok"));
+    const archived = phrases.map((p) => (p.id === "p1" ? { ...p, archivedAt: NOW.toISOString() } : p));
+
+    const menu = buildTodayMenu(archived, attempts, NOW);
+    expect(menu.map((entry) => entry.phrase.id)).not.toContain("p1");
+    expect(todayMenuCounts(menu)).toEqual({ total: 2, completed: 2, remaining: 0 });
+    expect(setIds(buildTodayMenu(archived, attempts, new Date(2026, 8, 21, 9)))).toEqual(["p0", "p2", "p3"]);
+  });
+
   it("今日の分を終えても、リマインドは翌日の先頭になるフレーズを選ぶ", () => {
     jest.useFakeTimers({ now: NOW });
     const phrases = [phraseOf("A", 0), phraseOf("B", 1)];
     const attempts = [record("A", 20, 10, 100, "ok"), record("B", 20, 11, 100, "ok")];
     expect(pickReminderPhrase(phrases, attempts)?.id).toBe("A");
     expect(pickTodayPick(buildTodayMenu(phrases, attempts, new Date(2026, 8, 21, 20)))?.phrase.id).toBe("A");
-    jest.useRealTimers();
   });
 
   const bpm = fc.integer({ min: 40, max: 240 });
@@ -82,15 +113,21 @@ describe("今日の分", () => {
 
   it("当日の記録を1件足しても、今日の分は入れ替わらず、完了数は減らない", () => {
     fc.assert(
-      fc.property(caseArb, ({ specs, records, added }) => {
+      fc.property(caseArb, fc.boolean(), ({ specs, records, added }, wantsRebase) => {
         const phrases = specs.map((spec, i) => phraseOf(`p${i}`, i, spec));
         const attempts = records.map((r) => record(`p${r.phrase}`, r.day, r.hour, r.bpm, r.result));
         const before = buildTodayMenu(phrases, attempts, NOW);
-        const after = buildTodayMenu(
-          phrases,
-          [...attempts, record(`p${added.phrase}`, 20, added.hour, added.bpm, added.result)],
-          NOW,
-        );
+        const target = before.find((entry) => entry.phrase.id === `p${added.phrase}`);
+        const canRebase =
+          target !== undefined &&
+          target.priority !== "graduated" &&
+          added.result === "ok" &&
+          added.bpm < resolveCurrentBpm(target.phrase, target.attempts);
+        const attempt: PhraseAttempt = {
+          ...record(`p${added.phrase}`, 20, added.hour, added.bpm, added.result),
+          ...(wantsRebase && canRebase ? { rebased: true } : { goalBpm: target?.today.targetBeforeToday }),
+        };
+        const after = buildTodayMenu(phrases, [...attempts, attempt], NOW);
 
         expect(setIds(after)).toEqual(setIds(before));
         expect(todayMenuCounts(after).completed).toBeGreaterThanOrEqual(todayMenuCounts(before).completed);

@@ -83,8 +83,11 @@ function menuRowCounts(): { today: number; graduated: number; extra?: number } {
     .getAllByText(/^(フレーズ|卒業・フレーズ|卒業済み$|ほかのフレーズ$)/)
     .map((node) => [node.props.children].flat(3).filter((child) => typeof child === "string").join(""));
   const extraDivider = texts.indexOf("ほかのフレーズ");
-  if (extraDivider >= 0) return { today: extraDivider, graduated: 0, extra: texts.length - extraDivider - 1 };
   const divider = texts.indexOf("卒業済み");
+  if (extraDivider >= 0) {
+    const graduated = divider < 0 ? 0 : texts.length - divider - 1;
+    return { today: extraDivider, graduated, extra: (divider < 0 ? texts.length : divider) - extraDivider - 1 };
+  }
   return divider < 0
     ? { today: texts.length, graduated: 0 }
     : { today: divider, graduated: texts.length - divider - 1 };
