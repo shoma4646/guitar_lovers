@@ -30,6 +30,20 @@ export function formatSpokenDuration(seconds: number): string {
   return spoken === "" ? "0秒" : spoken;
 }
 
+/** 秒数を0.1秒単位まで付けて mm:ss.s 形式にする。時の桁の扱いは formatDuration と同じ */
+export function formatDurationTenths(seconds: number, options?: { withHours?: boolean }): string {
+  const tenths = Math.round(seconds * 10);
+  return `${formatDuration(Math.floor(tenths / 10), options)}.${tenths % 10}`;
+}
+
+/** 秒数を読み上げ用に、0.1秒単位まで付けた「2分12.3秒」形式にする */
+export function formatSpokenDurationTenths(seconds: number): string {
+  const tenths = Math.round(seconds * 10);
+  const wholeSeconds = Math.floor(tenths / 10);
+  const minutes = Math.floor(wholeSeconds / 60) * 60;
+  return `${minutes > 0 ? formatSpokenDuration(minutes) : ""}${wholeSeconds % 60}.${tenths % 10}秒`;
+}
+
 /** カテゴリ表示名マッピング */
 export const CATEGORY_LABELS: Record<PresetCategory, string> = {
   chord: "コード",

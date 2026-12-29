@@ -42,6 +42,9 @@ jest.mock("expo-crypto", () => ({ randomUUID: () => `uuid-${++mockUuidCount}` })
 jest.mock("@/features/practice/api/useSavePracticePhrase", () => ({
   useSavePracticePhrase: () => ({ mutateAsync: jest.fn() }),
 }));
+jest.mock("@/features/practice/api/usePracticeSettings", () => ({
+  usePracticeSettings: () => ({ settings: { loopGapSec: 0, countsLoops: true }, updateSettings: jest.fn() }),
+}));
 jest.mock("@/features/practice/api/useVideoPresets", () => ({
   useVideoPresets: () => ({ data: [] }),
 }));

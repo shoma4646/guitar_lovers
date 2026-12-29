@@ -26,6 +26,9 @@ jest.mock("@/features/practice/api/useRecordPhraseResult", () => ({
 }));
 jest.mock("@/features/practice/api/usePhraseAttempts", () => ({ usePhraseAttempts: () => ({ data: [] }) }));
 jest.mock("@/features/practice/api/usePracticePhrases", () => ({ usePracticePhrases: () => ({ data: [] }) }));
+jest.mock("@/features/practice/api/usePracticeSettings", () => ({
+  usePracticeSettings: () => ({ settings: { loopGapSec: 0, countsLoops: true }, updateSettings: jest.fn() }),
+}));
 jest.mock("@/features/practice/api/useVideoPresets", () => ({ useVideoPresets: () => ({ data: [] }) }));
 jest.mock("@/features/reminder/hooks/useReminderPermissionPrompt", () => ({
   useReminderPermissionPrompt: () => jest.fn(),
@@ -206,7 +209,7 @@ describe.each(PROCESS_GONE_EVENTS)("PracticeTab で動画の表示が落ちた�
     mockWebView.posted = [];
     playerSays({ type: "ready", duration: 200 });
 
-    expect(mockWebView.posted).toContainEqual({ action: "setLoop", ...LOOP });
+    expect(mockWebView.posted).toContainEqual({ action: "setLoop", ...LOOP, gapSec: 0 });
     expect(mockWebView.posted).toContainEqual({ action: "seek", time: 14.6 });
   });
 

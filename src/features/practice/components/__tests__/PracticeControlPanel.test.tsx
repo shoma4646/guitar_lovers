@@ -38,6 +38,9 @@ function renderPanel({
       isPlayerReady={isPlayerReady}
       currentTimeShared={{ value: 0 } as never}
       duration={duration}
+      isPlaying={false}
+      onTogglePlaying={jest.fn()}
+      onPlayFromA={jest.fn()}
       onToggleLoop={onToggleLoop}
       onClearLoop={jest.fn()}
       isAtActivePhraseRange={isAtActivePhraseRange}

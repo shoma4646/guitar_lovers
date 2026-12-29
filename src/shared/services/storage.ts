@@ -28,6 +28,11 @@ import {
   tunerSettingsSchema,
   type TunerSettings,
 } from "@/shared/lib/schemas/tunerSettings";
+import {
+  DEFAULT_PRACTICE_SETTINGS,
+  practiceSettingsSchema,
+  type PracticeSettings,
+} from "@/shared/lib/schemas/practiceSettings";
 import { isYouTubeVideoId } from "@/shared/lib/schemas/youtubeVideoId";
 import { clampBpm } from "@/shared/constants/bpm";
 import { PLAYBACK_RATES } from "@/shared/constants/playback";
@@ -43,6 +48,7 @@ export const STORAGE_KEYS = {
   PRACTICE_DRAFT: "@guitar_lovers/practice_draft",
   REMINDER_SETTINGS: "@guitar_lovers/reminder_settings",
   TUNER_SETTINGS: "@guitar_lovers/tuner_settings",
+  PRACTICE_SETTINGS: "@guitar_lovers/practice_settings",
   MIC_PERMISSION_REQUESTED_AT: "@guitar_lovers/mic_permission_requested_at",
   SCHEMA_VERSION: "@guitar_lovers/schema_version",
 } as const;
@@ -368,7 +374,7 @@ async function writeObject(key: string, value: unknown): Promise<void> {
  * 10: 練習セッションに、日付だけが正しく時刻は仮のものである印（timeUnknown、任意）を足した。既存のデータは変換しない
  * 11: 練習結果に、練習した秒数（durationSec、任意）と再生速度（playbackRate、任意）を足した。既存のデータは変換しない
  */
-export const SCHEMA_VERSION = 11;
+export const SCHEMA_VERSION = 12;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -706,6 +712,25 @@ export function saveTunerSettings(settings: TunerSettings): Promise<TunerSetting
   return serialized(async () => {
     const valid = parseForWrite(STORAGE_KEYS.TUNER_SETTINGS, tunerSettingsSchema, settings);
     await writeObject(STORAGE_KEYS.TUNER_SETTINGS, valid);
+    return valid;
+  });
+}
+
+/** 練習設定を取得する。未保存・内容が壊れているときは既定値を返す */
+export function getPracticeSettings(): Promise<PracticeSettings> {
+  return serialized(() =>
+    readObject(STORAGE_KEYS.PRACTICE_SETTINGS, practiceSettingsSchema, DEFAULT_PRACTICE_SETTINGS)
+  );
+}
+
+/**
+ * 練習設定を保存し、保存した設定を返す
+ * @param settings - 保存する設定
+ */
+export function savePracticeSettings(settings: PracticeSettings): Promise<PracticeSettings> {
+  return serialized(async () => {
+    const valid = parseForWrite(STORAGE_KEYS.PRACTICE_SETTINGS, practiceSettingsSchema, settings);
+    await writeObject(STORAGE_KEYS.PRACTICE_SETTINGS, valid);
     return valid;
   });
 }

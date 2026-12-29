@@ -19,6 +19,8 @@ function setup(onSave: jest.Mock, defaultBpm = 80, existingPhrases: ExistingPhra
       onClose={jest.fn()}
       defaultBpm={defaultBpm}
       range={RANGE}
+      canNudge={() => true}
+      onNudge={jest.fn()}
       existingPhrases={existingPhrases}
       onSave={onSave}
     />,
@@ -239,12 +241,43 @@ describe("SavePhraseSheet", () => {
         onClose={jest.fn()}
         defaultBpm={80}
         range={{ pointA: 3590, pointB: 3605 }}
+        canNudge={() => true}
+        onNudge={jest.fn()}
         existingPhrases={[]}
         onSave={jest.fn()}
       />,
     );
 
-    expect(screen.getByTestId("save-phrase-range")).toHaveTextContent("区間 0:59:50〜1:00:05");
+    expect(screen.getByTestId("save-phrase-point-A")).toHaveTextContent("A 0:59:50.0");
+    expect(screen.getByTestId("save-phrase-point-B")).toHaveTextContent("B 1:00:05.0");
+  });
+
+  it("区間を0.1秒単位で表示し、動かすボタンが点と向きを渡す。動かせない向きは押せない", () => {
+    const onNudge = jest.fn();
+    render(
+      <SavePhraseSheet
+        visible
+        onClose={jest.fn()}
+        defaultBpm={80}
+        range={{ pointA: 0, pointB: 58.300000000000004 }}
+        canNudge={(point, delta) => !(point === "A" && delta < 0)}
+        onNudge={onNudge}
+        existingPhrases={[]}
+        onSave={jest.fn()}
+      />,
+    );
+    expect(screen.getByTestId("save-phrase-point-B")).toHaveTextContent("B 00:58.3");
+    expect(screen.getByLabelText("B点 58.3秒")).toBeTruthy();
+
+    fireEvent.press(screen.getByRole("button", { name: "A点を0.1秒後ろへ" }));
+    fireEvent.press(screen.getByRole("button", { name: "B点を0.1秒前へ" }));
+    fireEvent.press(screen.getByRole("button", { name: "A点を0.1秒前へ" }));
+
+    expect(onNudge.mock.calls).toEqual([
+      ["A", 0.1],
+      ["B", -0.1],
+    ]);
+    expect(screen.getByRole("button", { name: "A点を0.1秒前へ" })).toBeDisabled();
   });
 
   it("onSaveがrejectした後も、もう一度押すとonSaveが呼ばれる", async () => {
@@ -304,6 +337,8 @@ describe("SavePhraseSheet", () => {
           onClose={() => setVisible(false)}
           defaultBpm={80}
           range={RANGE}
+          canNudge={() => true}
+          onNudge={jest.fn()}
           existingPhrases={[]}
           onSave={jest.fn()}
         />
@@ -337,7 +372,18 @@ describe("SavePhraseSheet を入力の途中で閉じるとき", () => {
 
   function renderSheet() {
     const onClose = jest.fn();
-    render(<SavePhraseSheet visible onClose={onClose} defaultBpm={80} range={RANGE} existingPhrases={[]} onSave={jest.fn()} />);
+    render(
+      <SavePhraseSheet
+        visible
+        onClose={onClose}
+        defaultBpm={80}
+        range={RANGE}
+        canNudge={() => true}
+        onNudge={jest.fn()}
+        existingPhrases={[]}
+        onSave={jest.fn()}
+      />,
+    );
     return { onClose };
   }
 

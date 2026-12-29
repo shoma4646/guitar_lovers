@@ -12,6 +12,9 @@ jest.mock("react-native/Libraries/Utilities/useWindowDimensions", () => ({
   __esModule: true,
   default: () => mockWindow,
 }));
+jest.mock("@/features/practice/api/usePracticeSettings", () => ({
+  usePracticeSettings: () => ({ settings: { loopGapSec: 0, countsLoops: true }, updateSettings: jest.fn() }),
+}));
 jest.mock("@/features/practice/api/useVideoPresets", () => ({
   useVideoPresets: () => ({
     data: [

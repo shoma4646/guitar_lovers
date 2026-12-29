@@ -60,6 +60,8 @@ function renderMenuSheet() {
       metronomeBeatsPerBar={4}
       onStepMetronomeBpm={jest.fn()}
       onToggleMetronome={jest.fn()}
+      practiceSettings={{ loopGapSec: 0, countsLoops: true }}
+      onChangePracticeSettings={jest.fn()}
       isTimerRunning={false}
       onToggleTimer={jest.fn()}
       onSaveSession={jest.fn()}

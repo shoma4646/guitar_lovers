@@ -8,12 +8,12 @@ type CommandOf<F> = F extends (cmd: infer C) => void ? C : never;
 const sendToPlayer: SendToPlayer = () => {};
 const sendFromBlur: Parameters<typeof onPracticeBlur>[0] = sendToPlayer;
 const sendFromBlurHook: Parameters<typeof usePausePlayerOnBlur>[0] = sendToPlayer;
-const sendFromLoopSync: Parameters<typeof useSyncPlayerLoop>[1] = sendToPlayer;
+const sendFromLoopSync: Parameters<typeof useSyncPlayerLoop>[2] = sendToPlayer;
 
 describe("PlayerCommand の型", () => {
   it("正しい命令は送れる", () => {
     const valid: PlayerCommand[] = [
-      { action: "setLoop", enabled: true, pointA: 1, pointB: null },
+      { action: "setLoop", enabled: true, pointA: 1, pointB: null, gapSec: 1 },
       { action: "play" },
       { action: "pause" },
       { action: "seek", time: 1 },
@@ -31,7 +31,7 @@ describe("PlayerCommand の型", () => {
     sendToPlayer({ action: "setRate", playbackRate: 1 });
     // @ts-expect-error 速度は選択肢にある値だけ
     sendToPlayer({ action: "setRate", rate: 3 });
-    // @ts-expect-error setLoop は enabled・pointA・pointB をすべて持つ
+    // @ts-expect-error setLoop は enabled・pointA・pointB・gapSec をすべて持つ
     sendToPlayer({ action: "setLoop", enabled: true, pointA: 1 });
     // @ts-expect-error 知らない命令名
     sendToPlayer({ action: "stop" });
@@ -45,6 +45,7 @@ describe("PlayerCommand の型", () => {
       enabled: false,
       pointA: null,
       pointB: null,
+      gapSec: 0,
     };
     // @ts-expect-error onPracticeBlur の送信関数は PlayerCommand だけを受け取る
     sendFromBlur({ action: "seek", seconds: 1 });

@@ -8,12 +8,17 @@ export const YOUTUBE_EMBED_ORIGIN = "https://shoma4646.github.io";
 const TIME_POST_INTERVAL_MS = 200;
 /** 再生中にB点到達を判定する間隔。B点を過ぎて鳴る音の長さの上限になる */
 const LOOP_CHECK_INTERVAL_MS = 50;
+/** 前の判定からこの秒数を超えて位置が進んでいたら、続けて弾いたのではなくシークしたとみなす */
+const MAX_CONTINUOUS_STEP_SEC = 1;
+/** A点へのシークが少し手前に着いても、A点から弾き始めたとみなす秒数 */
+const LAP_START_TOLERANCE_SEC = 1;
 
 /**
  * WebViewに表示するYouTube IFrame APIラッパーHTMLを生成する。
  * マイク・カメラ・位置情報のAPIはYouTubeのスクリプトを読み込む前にページから外す。
  * postMessageで再生中の再生位置・duration（準備完了時に0なら、判明した時点で送り直す）・再生状態（読み込み待ちでは送らない）・プレイヤーの設定からも変えられる再生速度・コマンド受信を扱い、ABループのB点判定と
- * A点への巻き戻しはアプリへの往復を待たずプレイヤー内で行う（区間は setLoop コマンドで受け取る）。
+ * A点への巻き戻しはアプリへの往復を待たずプレイヤー内で行う（区間と、巻き戻す前の休みの秒数は setLoop コマンドで受け取る）。
+ * 区間をシークせずに弾き終えて巻き戻したときは、1周ごとに1回だけ知らせる。
  * @param videoId - YouTube動画ID
  * @param startSeconds - 再生開始位置（秒）。フレーズ練習の再開時に、初回シークの
  *   postMessageレース（player未初期化時に送ると無視される）を避けるため
@@ -67,7 +72,14 @@ export function buildYouTubeHtml(
     var durationPosted = false;
     var TIME_POST_INTERVAL_MS = ${TIME_POST_INTERVAL_MS};
     var LOOP_CHECK_INTERVAL_MS = ${LOOP_CHECK_INTERVAL_MS};
-    var loop = { enabled: false, pointA: null, pointB: null };
+    var MAX_CONTINUOUS_STEP_SEC = ${MAX_CONTINUOUS_STEP_SEC};
+    var LAP_START_TOLERANCE_SEC = ${LAP_START_TOLERANCE_SEC};
+    var loop = { enabled: false, pointA: null, pointB: null, gapSec: 0 };
+    var gapTimer = null;
+    var stoppedAtEnd = false;
+    var lapStart = null;
+    var lastPosition = null;
+    var lapDone = false;
     var timeTimer = null;
     var loopTimer = null;
     function post(msg) {
@@ -85,12 +97,62 @@ export function buildYouTubeHtml(
       }
       postDurationOnceKnown();
     }
-    function checkLoop() {
-      if (!player || !player.getCurrentTime) return;
-      if (shouldSeekToLoopStart(player.getCurrentTime(), loop)) {
-        player.seekTo(loop.pointA, true);
-        postTime();
+    function forgetLap() {
+      lapStart = null;
+      lastPosition = null;
+    }
+    function trackLap(now) {
+      if (lapDone) {
+        // 巻き戻した直後はgetCurrentTimeがB点付近を返し続けることがあり、数え直すと1周が2回になる
+        if (now >= (loop.pointA + loop.pointB) / 2) return;
+        lapDone = false;
+        forgetLap();
       }
+      if (lapStart === null || now < lastPosition || now - lastPosition > MAX_CONTINUOUS_STEP_SEC) lapStart = now;
+      lastPosition = now;
+    }
+    function finishLap() {
+      var played = !lapDone && lapStart !== null &&
+        lapStart >= loop.pointA - LAP_START_TOLERANCE_SEC && lapStart < loop.pointB;
+      lapDone = true;
+      if (played) post({ type: 'loopCompleted' });
+    }
+    function cancelGap() {
+      if (gapTimer === null) return false;
+      clearTimeout(gapTimer);
+      gapTimer = null;
+      return true;
+    }
+    function returnToLoopStart(ended) {
+      finishLap();
+      if (!(loop.gapSec > 0)) {
+        player.seekTo(loop.pointA, true);
+        if (ended) player.playVideo();
+        else postTime();
+        return;
+      }
+      gapTimer = setTimeout(function() {
+        gapTimer = null;
+        applyPendingSeek();
+        player.playVideo();
+      }, loop.gapSec * 1000);
+      if (ended) {
+        // 終了後のseekToは再生を始めてしまうため、休みが明けるまで保留する
+        stoppedAtEnd = true;
+        pendingSeek = loop.pointA;
+        stopPolling();
+        return;
+      }
+      player.pauseVideo();
+      player.seekTo(loop.pointA, true);
+      postTime();
+    }
+    function checkLoop() {
+      if (!player || !player.getCurrentTime || gapTimer !== null) return;
+      if (!isLoopActive(loop)) return;
+      var now = player.getCurrentTime();
+      trackLap(now);
+      if (shouldSeekToLoopStart(now, loop)) returnToLoopStart(false);
     }
     function startPolling() {
       if (timeTimer === null) timeTimer = setInterval(postTime, TIME_POST_INTERVAL_MS);
@@ -117,8 +179,8 @@ export function buildYouTubeHtml(
       player.seekTo(time, true);
     }
     function canSeekNow() {
-      // 一度も再生していないプレイヤーへのseekToは再生を始めてしまうため、止めたい間は保留する
-      return playerReady && (hasStarted || wantPlaying);
+      // 一度も再生していない・最後まで再生し終えたプレイヤーへのseekToは再生を始めてしまうため、止めたい間は保留する
+      return playerReady && !stoppedAtEnd && (hasStarted || wantPlaying);
     }
     function onYouTubeIframeAPIReady() {
       player = new YT.Player('player', {
@@ -141,19 +203,24 @@ export function buildYouTubeHtml(
             // getDurationはメタデータの読み込み（通常は再生開始直後）まで0を返し、readyは1回しか届かないため
             postDurationOnceKnown();
             if (e.data === YT.PlayerState.PLAYING) {
+              cancelGap();
               hasStarted = true;
+              stoppedAtEnd = false;
               applyPendingSeek();
               startPolling();
               post({ type: 'state', playing: true });
             } else if (e.data === YT.PlayerState.ENDED && isLoopActive(loop)) {
               // B点が動画末尾と重なると50ms判定より先に終了するため、終了時点でも巻き戻す
-              player.seekTo(loop.pointA, true);
-              player.playVideo();
+              if (gapTimer !== null) return;
+              trackLap(player.getCurrentTime());
+              returnToLoopStart(true);
             } else {
+              if (e.data === YT.PlayerState.ENDED) stoppedAtEnd = true;
               stopPolling();
               postTime();
               // BUFFERINGは再生中の読み込み待ちでも挟まるため、停止とはみなさず直前の再生状態を保たせる
-              if (e.data !== YT.PlayerState.BUFFERING) post({ type: 'state', playing: false });
+              // ループの休みは再生の続きなので、停止とは伝えない
+              if (e.data !== YT.PlayerState.BUFFERING && gapTimer === null) post({ type: 'state', playing: false });
             }
           },
           onPlaybackRateChange: function(e) {
@@ -175,11 +242,23 @@ export function buildYouTubeHtml(
       try {
         var cmd = JSON.parse(data);
         if (cmd.action === 'setLoop') {
-          loop = { enabled: cmd.enabled === true, pointA: toPoint(cmd.pointA), pointB: toPoint(cmd.pointB) };
+          var next = {
+            enabled: cmd.enabled === true,
+            pointA: toPoint(cmd.pointA),
+            pointB: toPoint(cmd.pointB),
+            gapSec: toPoint(cmd.gapSec) || 0
+          };
+          if (next.enabled !== loop.enabled || next.pointA !== loop.pointA || next.pointB !== loop.pointB) {
+            lapDone = false;
+            forgetLap();
+            if (cancelGap()) post({ type: 'state', playing: false });
+          }
+          loop = next;
           return;
         }
         if (cmd.action === 'play') {
           wantPlaying = true;
+          cancelGap();
           if (playerReady) {
             applyPendingSeek();
             player.playVideo();
@@ -187,13 +266,25 @@ export function buildYouTubeHtml(
         }
         if (cmd.action === 'pause') {
           wantPlaying = false;
+          // 休みの間は既に止まっていて、pauseVideoを呼んでも停止の知らせが届かない
+          if (cancelGap()) post({ type: 'state', playing: false });
           if (playerReady) player.pauseVideo();
         }
         if (cmd.action === 'seek') {
           var time = toPoint(cmd.time);
           if (time !== null && time >= 0) {
-            if (canSeekNow()) player.seekTo(time, true);
-            else pendingSeek = time;
+            var wasInGap = cancelGap();
+            forgetLap();
+            if (canSeekNow()) {
+              pendingSeek = null;
+              player.seekTo(time, true);
+            } else {
+              pendingSeek = time;
+            }
+            if (wasInGap) {
+              applyPendingSeek();
+              player.playVideo();
+            }
           }
         }
         if (cmd.action === 'setRate') {

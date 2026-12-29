@@ -135,13 +135,14 @@ export function handlePlayerNavigationRequest(req: { url: string; isTopFrame?: b
   return false;
 }
 
-/** プレイヤーHTMLから届くメッセージ。ready の duration は長さがまだ分からなければ null、state の playing は再生中か、rate は変わった後の再生速度 */
+/** プレイヤーHTMLから届くメッセージ。ready の duration は長さがまだ分からなければ null、state の playing は再生中か、rate は変わった後の再生速度、loopCompleted はABループの区間を1周弾き終えて戻ったとき */
 export type PlayerMessage =
   | { type: "time"; currentTime: number }
   | { type: "state"; playing: boolean }
   | { type: "ready"; duration: number | null }
   | { type: "duration"; duration: number }
   | { type: "rate"; rate: PlaybackRate }
+  | { type: "loopCompleted" }
   | { type: "error"; code: number };
 
 function isKnownDuration(value: unknown): value is number {
@@ -183,6 +184,7 @@ export function parsePlayerMessage(message: { data: string; url?: string }): Pla
   if (record.type === "rate") {
     return typeof record.rate === "number" && isPlaybackRate(record.rate) ? { type: "rate", rate: record.rate } : null;
   }
+  if (record.type === "loopCompleted") return { type: "loopCompleted" };
   if (record.type === "error") {
     return { type: "error", code: Number.isFinite(record.code) ? (record.code as number) : -1 };
   }
