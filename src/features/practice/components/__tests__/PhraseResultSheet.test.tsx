@@ -129,8 +129,8 @@ describe("PhraseResultSheet の見出し", () => {
         attempts={[]}
         phraseElapsedSeconds={60}
         completedReps={0}
-      targetReps={2}
-      graduation={null}
+        targetReps={2}
+        graduation={null}
         onChangeCompletedReps={jest.fn()}
         hasNextPhrase
         isSubmitting={false}
@@ -221,8 +221,8 @@ describe("PhraseResultSheet の文字を大きくしたときの要約行と結�
         attempts={[]}
         phraseElapsedSeconds={60}
         completedReps={2}
-      targetReps={2}
-      graduation={null}
+        targetReps={2}
+        graduation={null}
         onChangeCompletedReps={jest.fn()}
         hasNextPhrase
         isSubmitting={false}

@@ -838,7 +838,7 @@ export function updatePracticePhrase(
 }
 
 /**
- * 練習フレーズをアーカイブする（今日の練習メニューと進捗一覧に表示しない。記録は保持する）
+ * 練習フレーズをアーカイブする（今日の練習メニューと上達中の一覧に表示しない。記録と卒業は残す）
  * @param id - アーカイブするフレーズのID
  */
 export function archivePracticePhrase(id: string): Promise<void> {

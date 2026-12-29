@@ -13,9 +13,9 @@ export type Graduation = {
   reachedBpm: number;
   /** このフレーズを記録した日数（今回を含む） */
   practicedDays: number;
-  /** 閉じたあとに次の1本が始まるか */
-  startsNext: boolean;
-  /** 閉じる。次の1本があれば始める */
+  /** 主ボタンで続けること: 次の1本を始める、今日は終える、次のフレーズを探す */
+  continuation: "nextPhrase" | "finish" | "findPhrase";
+  /** 閉じる。次の1本を始めるときは、閉じ終わってから始める */
   onClose: () => void;
   /** 閉じ終わったとき */
   onDismissed: () => void;
@@ -57,7 +57,7 @@ export function GraduationSummary({ graduation }: { graduation: Graduation }) {
 
 /** 卒業の知らせの下端に固定するボタン */
 export function GraduationActions({ graduation }: { graduation: Graduation }) {
-  const { startsNext, onClose, onOpenGraduatedList, onFindNextPhrase } = graduation;
+  const { continuation, onClose, onOpenGraduatedList, onFindNextPhrase } = graduation;
   const [shownAt] = useState(() => Date.now());
 
   // 記録ボタンと同じ位置に出るため、記録ボタンの二度押しで知らせを見ないまま閉じるのを防ぐ
@@ -67,10 +67,15 @@ export function GraduationActions({ graduation }: { graduation: Graduation }) {
 
   return (
     <View style={{ gap: 8, paddingTop: 8 }}>
-      {startsNext ? (
-        <Button label="次の1本へ" onPress={guarded(onClose)} variant="primary" fullWidth />
-      ) : (
+      {continuation === "findPhrase" ? (
         <Button label="次のフレーズを探す" onPress={guarded(onFindNextPhrase)} variant="primary" fullWidth />
+      ) : (
+        <Button
+          label={continuation === "nextPhrase" ? "次の1本へ" : "今日は終わる"}
+          onPress={guarded(onClose)}
+          variant="primary"
+          fullWidth
+        />
       )}
       <Button label="卒業一覧を見る" onPress={guarded(onOpenGraduatedList)} variant="outline" fullWidth />
     </View>

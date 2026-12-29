@@ -11,7 +11,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { View, Text, ScrollView, Alert, StyleSheet, AccessibilityInfo } from "react-native";
 import WebView from "react-native-webview";
 import { useSharedValue } from "react-native-reanimated";
-import { useRouter } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 import { randomUUID } from "expo-crypto";
 import * as Haptics from "expo-haptics";
 import { usePracticeStore, type PlaybackRate } from "@/stores/practice";
@@ -164,6 +164,7 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
   const { bpm: metronomeBpm, enabled: metronomeEnabled, beatsPerBar } = useMetronomeSettings();
 
   const [showResultSheet, setShowResultSheet] = useState(false);
+  const [graduation, setGraduation] = useState<Graduation | null>(null);
   const [showSavePhrase, setShowSavePhrase] = useState(false);
   const [isSubmittingResult, setIsSubmittingResult] = useState(false);
   const isSubmittingResultRef = useRef(false);
@@ -174,6 +175,15 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
   const rebuildPlayer = usePracticeStore((s) => s.rebuildPlayer);
   const pendingAttemptId = usePracticeStore((s) => s.pendingAttemptId);
   const beginResultEntry = usePracticeStore((s) => s.beginResultEntry);
+
+  // 見えないうちに取り消しの受付時間が過ぎないよう、別のタブや動画の追加シートの裏では知らせを出さない
+  const [isTabBlurred, setIsTabBlurred] = useState(false);
+  useFocusEffect(
+    useCallback(() => {
+      setIsTabBlurred(false);
+      return () => setIsTabBlurred(true);
+    }, []),
+  );
 
   const webViewRef = useRef<WebView>(null);
   const scrollViewRef = useRef<ScrollView>(null);
@@ -432,6 +442,7 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
     videoPlayingBeforeFinishRef.current = isVideoPlayingRef.current;
     sendToPlayer({ action: "pause" });
     setMetronomeEnabled(false);
+    setGraduation(null);
     setShowResultSheet(true);
   }, [activePractice, beginResultEntry, metronomeEnabled, sendToPlayer, setMetronomeEnabled]);
 
@@ -466,9 +477,7 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
   );
 
   const requestGraduatedList = usePracticeStore((s) => s.requestGraduatedList);
-  const [graduation, setGraduation] = useState<Graduation | null>(null);
-  /** 卒業の知らせを閉じ終わってから行うこと */
-  const afterGraduationRef = useRef<(() => void) | null>(null);
+  const { schedule: runAfterGraduationDismissed, flush: handleGraduationDismissed } = useRunAfterDismiss();
 
   const handleSubmitResult = useCallback(
     async ({ result, rebased }: { result: "ok" | "partial" | "ng"; rebased: boolean }, action: "next" | "finish") => {
@@ -512,6 +521,7 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
           usePracticeStore.getState().activePhrasePractice?.phrase.id === phrase.id;
         if (isStillRecordedPractice) {
           setActivePractice(null);
+          if (action === "finish") clearVideo();
         }
 
         const showRecorded = (message: string) => {
@@ -523,55 +533,54 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
             activePhraseId: activePhrasePractice?.phrase.id ?? null,
           });
         };
-        const proceed = (nextAction: "next" | "finish") => {
-          if (nextAction === "finish" || !plan.next) {
-            if (nextAction === "finish" && isStillRecordedPractice) {
-              clearVideo();
-            }
-            showRecorded(plan.next ? FINISH_NOTICE : `${FINISH_NOTICE}。${NO_NEXT_PHRASE_MESSAGE}`);
-          } else {
+        const proceed = () => {
+          // 卒業の知らせを出している間に通知から別の練習が始まることがあるため、その練習は上書きしない
+          const isPracticingAnother = usePracticeStore.getState().activePhrasePractice !== null;
+          if (action === "next" && plan.next && !isPracticingAnother) {
             // 直前に保存が成功しており未保存の記録は無いため、確認ダイアログを経由せず開始する
             startPhraseDirectly(plan.next.phrase, plan.next.startBpm);
             setMetronomeEnabled(metronomeEnabledBeforeFinishRef.current);
             showRecorded(nextPhraseNotice(plan.next.phrase.name, usePracticeStore.getState().metronomeBpm));
             void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+          } else {
+            showRecorded(plan.next ? FINISH_NOTICE : `${FINISH_NOTICE}。${NO_NEXT_PHRASE_MESSAGE}`);
           }
         };
         if (!graduates) {
-          proceed(action);
+          proceed();
           return;
         }
         const practiced = [...activePhraseAttempts, attempt];
-        const closeThen = (next: () => void) => {
-          afterGraduationRef.current = next;
-          setGraduation((current) => current && { ...current, visible: false });
-        };
-        afterGraduationRef.current = null;
+        const close = () => setGraduation((current) => current && { ...current, visible: false });
+        runAfterGraduationDismissed(proceed);
         setGraduation({
           visible: true,
           phraseName: phrase.name,
           startBpm: resolveBaseline(phrase, practiced).bpm,
           reachedBpm: attempt.bpm,
           practicedDays: new Set(practiced.map((a) => toLocalDay(new Date(a.date)))).size,
-          startsNext: action === "next" && plan.next !== undefined,
-          onClose: () => closeThen(() => proceed(action)),
+          continuation: !plan.next ? "findPhrase" : action === "next" ? "nextPhrase" : "finish",
+          onClose: close,
           onDismissed: () => {
-            const next = afterGraduationRef.current;
-            afterGraduationRef.current = null;
             setGraduation(null);
-            next?.();
+            handleGraduationDismissed();
           },
-          onOpenGraduatedList: () =>
-            closeThen(() => {
-              proceed("finish");
+          onOpenGraduatedList: () => {
+            runAfterGraduationDismissed(() => {
+              if (usePracticeStore.getState().activePhrasePractice === null) clearVideo();
+              showRecorded(FINISH_NOTICE);
               requestGraduatedList();
               router.push("/(tabs)/progress");
-            }),
-          onFindNextPhrase: () =>
-            closeThen(() => {
-              proceed(action);
+            });
+            close();
+          },
+          onFindNextPhrase: () => {
+            runAfterGraduationDismissed(() => {
+              proceed();
               onOpenAddVideo();
-            }),
+            });
+            close();
+          },
         });
         void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       } finally {
@@ -591,6 +600,8 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
       clearVideo,
       allPhraseAttempts,
       activePhraseAttempts,
+      runAfterGraduationDismissed,
+      handleGraduationDismissed,
       requestGraduatedList,
       router,
       onOpenAddVideo,
@@ -704,7 +715,7 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
     </View>
   );
 
-  const recordedToast = shownResult && isResultUndoable && (
+  const recordedToast = shownResult && isResultUndoable && !isTabBlurred && !showAddVideo && (
     <RecordedResultToast
       key={shownResult.recorded.attempt.id}
       recorded={shownResult.recorded}
@@ -749,6 +760,27 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
         notifySheetDismissed();
       }}
       onCloseVideo={handleCloseVideo}
+    />
+  );
+
+  // 卒業の知らせを出したまま動画が閉じても残るよう、2つのreturnで同じkeyにしてマウントし続ける
+  const resultSheet = (
+    <PhraseResultSheet
+      key="phrase-result"
+      visible={showResultSheet}
+      phrase={activePractice?.phrase ?? null}
+      bpm={metronomeBpm}
+      progress={resultSheetProgress}
+      attempts={activePhraseAttempts}
+      phraseElapsedSeconds={phraseElapsedSeconds}
+      completedReps={activePractice?.completedReps ?? 0}
+      targetReps={activePractice?.targetReps ?? 0}
+      graduation={graduation}
+      onChangeCompletedReps={(delta) => (delta > 0 ? incrementCompletedReps() : decrementCompletedReps())}
+      hasNextPhrase={nextMenuEntry !== undefined}
+      isSubmitting={isSubmittingResult}
+      onClose={handleCloseResultSheet}
+      onSubmit={handleSubmitResult}
     />
   );
 
@@ -797,6 +829,7 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
           onDismissed={handleAllPhrasesDismissed}
         />
 
+        {graduation && resultSheet}
         {menuSheet}
         {editSheet}
       </View>
@@ -914,23 +947,7 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
         />
       )}
 
-      <PhraseResultSheet
-        visible={showResultSheet}
-        phrase={activePractice?.phrase ?? null}
-        bpm={metronomeBpm}
-        progress={resultSheetProgress}
-        attempts={activePhraseAttempts}
-        phraseElapsedSeconds={phraseElapsedSeconds}
-        completedReps={activePractice?.completedReps ?? 0}
-        targetReps={activePractice?.targetReps ?? 0}
-        graduation={graduation}
-        onChangeCompletedReps={(delta) => (delta > 0 ? incrementCompletedReps() : decrementCompletedReps())}
-        hasNextPhrase={nextMenuEntry !== undefined}
-        isSubmitting={isSubmittingResult}
-        onClose={handleCloseResultSheet}
-        onSubmit={handleSubmitResult}
-      />
-
+      {resultSheet}
       {menuSheet}
       {editSheet}
 

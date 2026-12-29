@@ -297,7 +297,7 @@ describe("PracticeTab の卒業の知らせ", () => {
       startBpm: 80,
       reachedBpm: 125,
       practicedDays: 2,
-      startsNext: true,
+      continuation: "nextPhrase",
     });
     expect(usePracticeStore.getState().activePhrasePractice).toBeNull();
 
@@ -332,11 +332,52 @@ describe("PracticeTab の卒業の知らせ", () => {
     await openWithPhrase(onOpenAddVideo);
     await submitResult("finish");
     const { graduation } = resultSheet();
+    expect(graduation?.continuation).toBe("finish");
     act(() => graduation?.onFindNextPhrase());
     expect(onOpenAddVideo).not.toHaveBeenCalled();
     expect(resultSheet().graduation?.visible).toBe(false);
 
     act(() => graduation?.onDismissed());
     expect(onOpenAddVideo).toHaveBeenCalledTimes(1);
+  });
+
+  it("今日は終わると記録したら、知らせを閉じる前に動画を片付ける（アプリを終了しても前の動画が戻らない）", async () => {
+    await openWithPhrase();
+    await submitResult("finish");
+    expect(resultSheet().graduation?.visible).toBe(true);
+    expect(usePracticeStore.getState().loadedVideoId).toBeNull();
+  });
+
+  it.each(["next", "finish"] as const)(
+    "%s で記録した知らせの表示中に通知から別の練習が始まったら、閉じてもその練習を続ける",
+    async (action) => {
+      await openWithPhrase();
+      await submitResult(action);
+      const other: PracticePhrase = { ...PHRASE, id: "p3", name: "ソロ" };
+      act(() => usePracticeStore.getState().startPhrasePractice(other, todayGoalBpm(90)));
+      leaveGraduation((graduation) => graduation.onClose());
+
+      const state = usePracticeStore.getState();
+      expect(state.activePhrasePractice?.phrase.id).toBe("p3");
+      expect(state.loadedVideoId).not.toBeNull();
+      expect(screen.getByRole("button", { name: "元に戻す" })).toBeTruthy();
+    },
+  );
+
+  it("動画の追加シートが重なっている間は「元に戻す」を出さず、閉じてから出す", async () => {
+    await openWithPhrase(jest.fn(() => usePracticeStore.getState().setAddVideoSheetOpen(true)));
+    await submitResult("finish");
+    leaveGraduation((graduation) => graduation.onFindNextPhrase());
+    expect(screen.queryByRole("button", { name: "元に戻す" })).toBeNull();
+
+    act(() => usePracticeStore.getState().setAddVideoSheetOpen(false));
+    expect(screen.getByRole("button", { name: "元に戻す" })).toBeTruthy();
+  });
+
+  it("操作の予約が無いまま閉じ終わっても、次の1本へ進む", async () => {
+    await openWithPhrase();
+    await submitResult("next");
+    act(() => resultSheet().graduation?.onDismissed());
+    expect(usePracticeStore.getState().activePhrasePractice?.phrase.id).toBe("p2");
   });
 });
