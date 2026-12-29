@@ -16,7 +16,7 @@ const summary = {
 
 describe("PhraseProgressList の行の並び", () => {
   it("名前は1行で、開始BPMだけを隣に添え、範囲は同じ行に入らない", () => {
-    render(<PhraseProgressList items={[summary]} />);
+    render(<PhraseProgressList onSelect={jest.fn()} items={[summary]} />);
     const name = screen.getByText(LONG_NAME);
     const range = screen.getByTestId("phrase-progress-range");
     const meterLine = screen.getByTestId("phrase-progress-meter");
@@ -29,13 +29,13 @@ describe("PhraseProgressList の行の並び", () => {
   });
 
   it("矢印は「前回 → 今日の目標」だけに使い、進捗の行には出さない", () => {
-    render(<PhraseProgressList items={[summary]} />);
+    render(<PhraseProgressList onSelect={jest.fn()} items={[summary]} />);
 
     expect(screen.queryByText(/→/)).toBeNull();
   });
 
   it("範囲は進捗バーと同じ2段目に並ぶ", () => {
-    render(<PhraseProgressList items={[summary]} />);
+    render(<PhraseProgressList onSelect={jest.fn()} items={[summary]} />);
     const secondLine = screen.getByTestId("phrase-progress-meter");
 
     expect(secondLine.findAll(() => true)).toContain(screen.getByTestId("phrase-progress-range"));
@@ -43,7 +43,7 @@ describe("PhraseProgressList の行の並び", () => {
   });
 
   it("行は最低56ptの高さを保ち、文字が大きいときは縮まずに伸びる", () => {
-    render(<PhraseProgressList items={[summary]} />);
+    render(<PhraseProgressList onSelect={jest.fn()} items={[summary]} />);
     const row = screen.getByLabelText(`${LONG_NAME}、開始150、現在180、目標200BPM`);
     const style = StyleSheet.flatten(row.props.style);
 
@@ -75,7 +75,7 @@ describe("PhraseProgressList の範囲欄の幅", () => {
   }
 
   it("桁数の違う行でも、範囲欄は最長の表示「現在 999 / 目標 999」の幅を共通の最小幅にして右揃えにする", () => {
-    render(<PhraseProgressList items={[wide, narrow]} />);
+    render(<PhraseProgressList onSelect={jest.fn()} items={[wide, narrow]} />);
     layoutTemplate(140.4);
 
     const ranges = screen.getAllByTestId("phrase-progress-range");
@@ -91,7 +91,7 @@ describe("PhraseProgressList の範囲欄の幅", () => {
   });
 
   it("幅の基準は行と同じ文字サイズの拡大上限を持ち、読み上げには出さない", () => {
-    render(<PhraseProgressList items={[narrow]} />);
+    render(<PhraseProgressList onSelect={jest.fn()} items={[narrow]} />);
     const template = screen.getByTestId("phrase-progress-range-template", { includeHiddenElements: true });
     const range = screen.getByTestId("phrase-progress-range");
 
@@ -106,7 +106,7 @@ describe("PhraseProgressList の範囲欄の幅", () => {
 
 describe("PhraseProgressList の空状態", () => {
   it("案内はタブバーと同じ日本語のタブ名で練習タブを指す", () => {
-    render(<PhraseProgressList items={[]} />);
+    render(<PhraseProgressList onSelect={jest.fn()} items={[]} />);
 
     expect(screen.getByText(/^練習タブでフレーズを保存すると/)).toBeTruthy();
   });
@@ -114,7 +114,7 @@ describe("PhraseProgressList の空状態", () => {
 
 describe("PhraseProgressList の空状態（すべて卒業済み）", () => {
   it("卒業済みがあるときは初回向けの案内を出さず、すべて卒業したことを伝える", () => {
-    render(<PhraseProgressList items={[]} emptyReason="allGraduated" />);
+    render(<PhraseProgressList onSelect={jest.fn()} items={[]} emptyReason="allGraduated" />);
 
     expect(screen.getByText("上達中のフレーズはありません。すべて卒業しました")).toBeTruthy();
     expect(screen.queryByText(/^練習タブでフレーズを保存すると/)).toBeNull();

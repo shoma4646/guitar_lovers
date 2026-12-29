@@ -214,6 +214,16 @@ describe("PracticeTab で反対側の点を解除したときの知らせ", () =
     expect(Haptics.selectionAsync).not.toHaveBeenCalled();
   });
 
+  it("A点の後にB点を付けて区間ができたら、ループをオンにして読み上げる", () => {
+    renderLoadedVideo({ pointA: 10, pointB: null });
+    playTo(65);
+
+    fireEvent.press(pointButton("B"));
+
+    expect(usePracticeStore.getState().abLoop).toEqual({ pointA: 10, pointB: 65, enabled: true });
+    expect(announceSpy).toHaveBeenCalledWith("B点を1分5秒に設定。ABループをオンにしました");
+  });
+
   it("反対側を消さない設定は、これまでどおり軽い振動と「A点を◯に設定」だけ", () => {
     renderLoadedVideo({ pointA: 10, pointB: 20, enabled: true });
 

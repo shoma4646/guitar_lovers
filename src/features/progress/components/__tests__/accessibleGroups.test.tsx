@@ -33,7 +33,7 @@ describe("表示のみのまとまりを1つのアクセシビリティ要素と
       targetBpm: 90,
       progressRatio: 0.5,
     } as PhraseProgressSummary;
-    render(<PhraseProgressList items={[summary]} />);
+    render(<PhraseProgressList onSelect={jest.fn()} items={[summary]} />);
     const row = screen.getByLabelText("速弾き、開始60、現在75、目標90BPM");
     expect(row.props.accessible).toBe(true);
   });

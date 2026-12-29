@@ -25,6 +25,7 @@ function entry(
     attempts: [],
     latest: undefined,
     priority: "stale",
+    playbackRate: 1,
     isInTodaySet: true,
     ...overrides,
     today: {
@@ -40,6 +41,10 @@ function entry(
 describe("buildPhraseRowLabel", () => {
   it("未完了の行は前回BPMと今日の目標BPMを含む", () => {
     expect(buildPhraseRowLabel(entry({}))).toBe("イントロ、前回112、今日の目標117BPM");
+  });
+
+  it("等倍以外で練習しているときは、最後に再生速度を足す", () => {
+    expect(buildPhraseRowLabel(entry({ playbackRate: 0.75 }))).toBe("イントロ、前回112、今日の目標117BPM、0.75倍速");
   });
 
   it("今日完了の行は「今日完了」と今日のBPMを含む", () => {

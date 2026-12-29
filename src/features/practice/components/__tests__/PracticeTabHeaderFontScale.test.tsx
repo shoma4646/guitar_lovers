@@ -90,7 +90,7 @@ describe("PracticeTab の動画読み込み後ヘッダー（文字サイズを�
     render(<PracticeTab onOpenAddVideo={jest.fn()} />);
 
     expect(screen.getByText("イントロ").props.maxFontSizeMultiplier).toBe(1.3);
-    expect(screen.getByText(/^今日の1本・残り\d+本$/).props.maxFontSizeMultiplier).toBe(1.3);
+    expect(screen.getByText(/^残り\d+本・今日の1本$/).props.maxFontSizeMultiplier).toBe(1.3);
     expect(screen.getByText(/^\d+:\d{2}$/).props.maxFontSizeMultiplier).toBe(1.3);
   });
 });

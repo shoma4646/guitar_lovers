@@ -1,5 +1,6 @@
 import type { PhraseAttempt, PracticePhrase, TodayGoalBpm } from "@/shared/types/models";
 import { BPM_MAX } from "@/shared/constants/bpm";
+import type { PlaybackRate } from "@/shared/constants/playback";
 import { isSamePracticeDay, practiceDateOf, toPracticeDay, type PracticeDay } from "@/shared/lib/practiceDay";
 
 /** 今日の目標を達成した次の練習で引き上げるBPMの幅 */
@@ -34,6 +35,8 @@ export type TodayMenuEntry = {
   latest: PhraseAttempt | undefined;
   /** 今日の目標と達成状況。目標BPMはどの導線でもここを使う */
   today: TodayProgress;
+  /** 練習を始めるときの動画の再生速度 */
+  playbackRate: PlaybackRate;
   priority: TodayMenuPriority;
   /** 今日の分に入っているか。今日の練習を始める前の状態で選ぶため、当日の記録では変わらない */
   isInTodaySet: boolean;
@@ -57,6 +60,18 @@ export function getLatestAttempt(
   return [...attempts].sort(
     (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime(),
   )[0];
+}
+
+/**
+ * フレーズの練習を始めるときの再生速度を返す。最後に記録したときの速度で、速度の残る記録が無ければ保存時の速度
+ * @param phrase - 対象フレーズ
+ * @param attempts - 対象フレーズの練習結果一覧（順不同で可）
+ */
+export function resolvePlaybackRate(
+  phrase: Pick<PracticePhrase, "playbackRate">,
+  attempts: PhraseAttempt[],
+): PlaybackRate {
+  return getLatestAttempt(attempts.filter((a) => a.playbackRate !== undefined))?.playbackRate ?? phrase.playbackRate;
 }
 
 /** 到達BPMを数え始める起点 */
@@ -298,6 +313,7 @@ export function buildTodayMenu(
         attempts: phraseAttempts,
         latest,
         today: resolveTodayProgress(phrase, phraseAttempts, now),
+        playbackRate: resolvePlaybackRate(phrase, phraseAttempts),
         priority: classifyTodayMenuPriority(latest, resolveCurrentBpm(phrase, phraseAttempts), phrase.targetBpm),
       };
     });

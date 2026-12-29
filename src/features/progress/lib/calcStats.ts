@@ -6,9 +6,9 @@ import type {
 import { diffPracticeDays, practiceDateOf, toPracticeDay } from "@/shared/lib/practiceDay";
 
 /**
- * セッションとフレーズ練習結果から週次集計・練習日数・累計を計算する純粋関数。
+ * セッションとフレーズ練習結果から今週の練習日と連続日数を計算する純粋関数。
  * `now` の練習日を今日として、月曜起点で当週を集計する。練習日（今週の練習日数・連続日数・weeklyPracticedDays）は
- * セッションと結果記録のどちらかがあった日を数え、時間と回数はセッションのみから集計する。
+ * セッションと結果記録のどちらかがあった日を数える。
  * 連続日数は、今日まだ練習していなければ昨日までを数える（今日が終わるまでは途切れていないため）。
  */
 export function calcStats(
@@ -20,18 +20,6 @@ export function calcStats(
   const todayWeekIndex = (today.getDay() + 6) % 7;
   const monday = new Date(today);
   monday.setDate(today.getDate() - todayWeekIndex);
-
-  const weeklyData = Array(7).fill(0) as number[];
-  let weeklyDuration = 0;
-
-  sessions.forEach((s) => {
-    const date = new Date(s.date);
-    const diffDays = diffPracticeDays(monday, date);
-    if (diffDays >= 0 && diffDays < 7) {
-      weeklyData[diffDays] += s.duration;
-      weeklyDuration += s.duration;
-    }
-  });
 
   const practiceDates = [...sessions, ...attempts].map((item) => new Date(item.date));
 
@@ -54,12 +42,8 @@ export function calcStats(
   }
 
   return {
-    weeklyDuration,
     weeklyPracticeDays,
     streakDays,
-    totalDuration: sessions.reduce((sum, s) => sum + s.duration, 0),
-    totalSessions: sessions.length,
-    weeklyData,
     weeklyPracticedDays,
     todayWeekIndex,
   };

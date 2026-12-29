@@ -447,6 +447,12 @@ describe("parsePlayerMessage", () => {
     expect(parsePlayerMessage({ data: '{"type":"state"}', url })).toBeNull();
   });
 
+  it("再生速度の知らせは、アプリで選べる速度だけを取り出す", () => {
+    expect(parsePlayerMessage({ data: '{"type":"rate","rate":0.75}', url })).toEqual({ type: "rate", rate: 0.75 });
+    expect(parsePlayerMessage({ data: '{"type":"rate","rate":1.75}', url })).toBeNull();
+    expect(parsePlayerMessage({ data: '{"type":"rate","rate":"1"}', url })).toBeNull();
+  });
+
   it("別originのページからの再生状態の知らせは無視する", () => {
     const data = '{"type":"state","playing":true}';
     expect(parsePlayerMessage({ data, url: "https://www.youtube.com/embed/xxx" })).toBeNull();

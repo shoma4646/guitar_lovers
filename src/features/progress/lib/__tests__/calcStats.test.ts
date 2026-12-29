@@ -27,23 +27,9 @@ function daysSinceMonday(): number {
 describe("calcStats", () => {
   it("空配列のときは初期値を返す", () => {
     const stats = calcStats([], [], NOW);
-    expect(stats.totalDuration).toBe(0);
-    expect(stats.totalSessions).toBe(0);
-    expect(stats.weeklyDuration).toBe(0);
     expect(stats.weeklyPracticeDays).toBe(0);
     expect(stats.streakDays).toBe(0);
-    expect(stats.weeklyData).toEqual([0, 0, 0, 0, 0, 0, 0]);
     expect(stats.weeklyPracticedDays).toEqual([false, false, false, false, false, false, false]);
-  });
-
-  it("累計時間と総回数を集計する", () => {
-    const stats = calcStats(
-      [makeSession(daysAgoIso(1), 600), makeSession(daysAgoIso(40), 1200)],
-      [],
-      NOW,
-    );
-    expect(stats.totalDuration).toBe(1800);
-    expect(stats.totalSessions).toBe(2);
   });
 
   it("当日と前日にセッションがあれば streakDays が 2 になる", () => {
@@ -116,24 +102,12 @@ describe("calcStats", () => {
     expect(stats.weeklyPracticedDays.filter(Boolean)).toHaveLength(1);
   });
 
-  it("結果記録は時間と回数の集計に影響しない", () => {
-    const stats = calcStats(
-      [makeSession(daysAgoIso(0), 300)],
-      [makeAttempt(daysAgoIso(0)), makeAttempt(daysAgoIso(1))],
-      NOW,
-    );
-    expect(stats.totalDuration).toBe(300);
-    expect(stats.totalSessions).toBe(1);
-    expect(stats.weeklyDuration).toBe(300);
-  });
-
   it("渡した now の練習日を今日として週と連続日数を決める", () => {
     const sundayEvening = new Date(2026, 9, 18, 21, 0).toISOString();
     const sessions = [makeSession(sundayEvening, 600)];
 
     const onSunday = calcStats(sessions, [], new Date(2026, 9, 18, 23, 0));
     expect(onSunday.weeklyPracticeDays).toBe(1);
-    expect(onSunday.weeklyDuration).toBe(600);
     expect(onSunday.streakDays).toBe(1);
 
     const lateNight = calcStats(sessions, [], new Date(2026, 9, 19, 3, 59));
@@ -141,7 +115,6 @@ describe("calcStats", () => {
 
     const onMonday = calcStats(sessions, [], new Date(2026, 9, 19, 4, 0));
     expect(onMonday.weeklyPracticeDays).toBe(0);
-    expect(onMonday.weeklyDuration).toBe(0);
     expect(onMonday.weeklyPracticedDays).toEqual([false, false, false, false, false, false, false]);
   });
 
@@ -152,7 +125,6 @@ describe("calcStats", () => {
       new Date(2026, 9, 20, 23, 0),
     );
     expect(stats.weeklyPracticedDays).toEqual([true, false, false, false, false, false, false]);
-    expect(stats.weeklyData[0]).toBe(600);
     expect(stats.streakDays).toBe(1);
   });
 

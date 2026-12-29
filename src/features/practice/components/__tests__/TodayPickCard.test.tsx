@@ -454,14 +454,14 @@ describe("TodayPickCard（今日の分を終えたあと）", () => {
   it("「もう1本練習する」は、今日の分に入らなかったフレーズがあればそれを、無ければ先頭を始める", () => {
     const first = renderCard();
     fireEvent.press(screen.getByRole("button", { name: "もう1本練習する" }));
-    expect(first).toHaveBeenCalledWith(expect.objectContaining({ id: "1" }), 100);
+    expect(first).toHaveBeenCalledWith(expect.objectContaining({ id: "1" }), 100, 1);
     screen.unmount();
 
     mockPhrasesQuery.data = ["1", "2", "3", "4"].map((id) => phraseOf(id));
     mockAttemptsQuery.data = ["1", "2", "3"].map((id) => okToday(id));
     const extra = renderCard();
     fireEvent.press(screen.getByRole("button", { name: "もう1本練習する" }));
-    expect(extra).toHaveBeenCalledWith(expect.objectContaining({ id: "4" }), 100);
+    expect(extra).toHaveBeenCalledWith(expect.objectContaining({ id: "4" }), 100, 1);
   });
 
   it("最後の1本が今日卒業して未卒業が無くなったら、完了ではなく次のフレーズを足す案内を出す", () => {

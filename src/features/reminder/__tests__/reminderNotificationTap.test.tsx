@@ -204,6 +204,18 @@ describe("練習中のリマインド通知のタップ", () => {
     expect(mockNavigate).toHaveBeenCalledWith("/(tabs)/practice");
   });
 
+  it("最後に記録したときの再生速度で始める", async () => {
+    jest.mocked(getPhraseAttempts).mockResolvedValue([
+      { id: "a1", phraseId: "p1", date: new Date().toISOString(), bpm: 80, result: "ng", playbackRate: 0.5 },
+    ]);
+    mockLastResponse = response();
+    render(bridge());
+    await flush();
+
+    expect(store().activePhrasePractice?.phrase.id).toBe("p1");
+    expect(store().playbackRate).toBe(0.5);
+  });
+
   it("別のフレーズを3回弾いていたら、消さずに確認を出し、「切り替える」で初めて始める", async () => {
     practiceThreeReps(OTHER);
 

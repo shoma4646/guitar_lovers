@@ -6,6 +6,7 @@
  * 卒業になる記録を保存したあとは、同じシートの中身を卒業の知らせに切り替える。
  */
 
+import { RESULT_LABELS } from "@/features/practice/lib/resultText";
 import { useState } from "react";
 import {
   AccessibilityInfo,
@@ -33,9 +34,9 @@ type Result = PhraseAttempt["result"];
 type SubmitAction = "next" | "finish";
 
 const RESULT_OPTIONS: { key: Result; label: string; icon: "circle" | "change_history" | "close" }[] = [
-  { key: "ok", label: "弾けた", icon: "circle" },
-  { key: "partial", label: "あやしい", icon: "change_history" },
-  { key: "ng", label: "弾けなかった", icon: "close" },
+  { key: "ok", label: RESULT_LABELS.ok, icon: "circle" },
+  { key: "partial", label: RESULT_LABELS.partial, icon: "change_history" },
+  { key: "ng", label: RESULT_LABELS.ng, icon: "close" },
 ];
 
 const REBASE_LABEL = "次回からこのBPMを基準にする";
@@ -49,8 +50,8 @@ type Props = {
   progress: PhraseProgressSummary | null;
   /** このフレーズの保存済みの練習結果（今回の記録を含まない） */
   attempts: PhraseAttempt[];
-  /** このフレーズの練習を開始してからの経過時間（秒） */
-  phraseElapsedSeconds: number;
+  /** このフレーズの練習を開始してからの経過時間（秒）。nullなら出さない */
+  phraseElapsedSeconds: number | null;
   completedReps: number;
   /** 目安の回数。開いたときにこの回数以上弾けていれば「弾けた」を選んでおく */
   targetReps: number;
@@ -129,7 +130,7 @@ export function PhraseResultSheet({
   const previousRatio = progress ? ratioOnBar(progress.currentBpm, progress) : 0;
   const summaryLabel = [
     `${bpm} BPMで${completedReps}回`,
-    `練習時間${formatSpokenDuration(phraseElapsedSeconds)}`,
+    ...(phraseElapsedSeconds !== null ? [`練習時間${formatSpokenDuration(phraseElapsedSeconds)}`] : []),
     ...(progress ? [spokenDiffFromPrevious(diffFromPrevious), `卒業まであと${bpmToGraduate} BPM`] : []),
   ].join("、");
   const changeRepsFromButton = (delta: number) => {
@@ -172,13 +173,15 @@ export function PhraseResultSheet({
             testID="phrase-result-summary-details"
             style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 12, rowGap: 2 }}
           >
-            <Text
-              numberOfLines={1}
-              style={{ fontSize: 13, color: colors.onSurfaceVariant }}
-              accessibilityLabel={`練習時間 ${formatSpokenDuration(phraseElapsedSeconds)}`}
-            >
-              練習時間 {formatDuration(phraseElapsedSeconds)}
-            </Text>
+            {phraseElapsedSeconds !== null && (
+              <Text
+                numberOfLines={1}
+                style={{ fontSize: 13, color: colors.onSurfaceVariant }}
+                accessibilityLabel={`練習時間 ${formatSpokenDuration(phraseElapsedSeconds)}`}
+              >
+                練習時間 {formatDuration(phraseElapsedSeconds)}
+              </Text>
+            )}
             {progress && (
               <Text
                 numberOfLines={1}

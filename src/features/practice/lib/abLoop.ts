@@ -44,6 +44,7 @@ export function resolvePointTime(point: "A" | "B", currentTime: number, duration
  * A点またはB点をtimeに設定した新しいABループを返す
  * 設定後にA点がB点以上（区間が逆転・ゼロ幅）になる場合は、Alertで拒否せず反対側をnullにして
  * ループを無効化することで解決する（区間を壊さず、常にどちらかの点だけが残る状態にする）
+ * 点がそろって初めて区間ができたときはループを有効にし、できている区間を動かしたときは有効・無効を保つ
  * @param abLoop - 現在のABループ設定
  * @param point - 設定する点
  * @param time - 設定する時刻（秒）
@@ -51,18 +52,14 @@ export function resolvePointTime(point: "A" | "B", currentTime: number, duration
 export function applyPoint(abLoop: ABLoop, point: "A" | "B", time: number): ABLoop {
   if (point === "A") {
     const invalidatesB = abLoop.pointB !== null && time >= abLoop.pointB;
-    return {
-      pointA: time,
-      pointB: invalidatesB ? null : abLoop.pointB,
-      enabled: invalidatesB ? false : abLoop.enabled,
-    };
+    return withLoopEnabled(abLoop, { pointA: time, pointB: invalidatesB ? null : abLoop.pointB });
   }
   const invalidatesA = abLoop.pointA !== null && time <= abLoop.pointA;
-  return {
-    pointA: invalidatesA ? null : abLoop.pointA,
-    pointB: time,
-    enabled: invalidatesA ? false : abLoop.enabled,
-  };
+  return withLoopEnabled(abLoop, { pointA: invalidatesA ? null : abLoop.pointA, pointB: time });
+}
+
+function withLoopEnabled(before: ABLoop, range: Pick<ABLoop, "pointA" | "pointB">): ABLoop {
+  return { ...range, enabled: isValidLoopRange(range) && (before.enabled || !isValidLoopRange(before)) };
 }
 
 /**
@@ -77,7 +74,7 @@ export function didClearOppositePoint(before: ABLoop, after: ABLoop, point: "A" 
 }
 
 /**
- * 点を設定したときの読み上げ文。反対側を解除したときは、その旨とループOFFも1文にまとめる
+ * 点を設定したときの読み上げ文。反対側を解除したとき・ループが切り替わったときは、その旨もまとめる
  * @param before - 設定前のABループ
  * @param after - applyPoint で設定した後のABループ
  * @param point - 設定した点
@@ -90,7 +87,9 @@ export function pointSetAnnouncement(
   spokenTime: string,
 ): string {
   const setText = `${point}点を${spokenTime}に設定`;
-  if (!didClearOppositePoint(before, after, point)) return setText;
+  if (!didClearOppositePoint(before, after, point)) {
+    return !before.enabled && after.enabled ? `${setText}。ABループをオンにしました` : setText;
+  }
   const opposite = point === "A" ? "B" : "A";
   const loopTurnedOff = before.enabled && !after.enabled;
   return `${setText}。${opposite}点を解除${loopTurnedOff ? "し、ABループをオフにしました" : "しました"}`;

@@ -31,6 +31,8 @@ jest.mock("@/features/practice/hooks/usePhraseLongPressActions", () => ({
 /** 到達BPM（前回）と今日の目標BPMが食い違う状態。前日に到達BPMの100で弾けたので、今日の目標は105になる */
 const REACHED_BPM = 100;
 const TODAY_TARGET_BPM = 105;
+/** 最後に記録したときの再生速度。保存時の速度（0.5）とは違う */
+const LAST_RATE = 0.75;
 
 function phrase(id: string, name: string, overrides: Partial<PracticePhrase> = {}): PracticePhrase {
   return {
@@ -42,7 +44,7 @@ function phrase(id: string, name: string, overrides: Partial<PracticePhrase> = {
     endSec: 20,
     initialBpm: REACHED_BPM,
     targetBpm: 160,
-    playbackRate: 1,
+    playbackRate: 0.5,
     createdAt: "2026-09-01T00:00:00.000Z",
     updatedAt: "2026-09-01T00:00:00.000Z",
     ...overrides,
@@ -56,6 +58,7 @@ function okYesterday(phraseId: string): PhraseAttempt {
     date: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(),
     bpm: REACHED_BPM,
     result: "ok",
+    playbackRate: LAST_RATE,
   };
 }
 
@@ -76,7 +79,18 @@ beforeEach(() => {
   setPhrases([first, second], [okYesterday(first.id), okYesterday(second.id)]);
 });
 
-describe("練習タブの入口から始めるときのメトロノームのBPM", () => {
+it("今日の1本のカードと今日のフレーズの行に、最後に記録したときの再生速度を出す", () => {
+  render(
+    <TodayPickCard onEditPhrase={jest.fn()} onStartPhrase={jest.fn()} onTryPreset={jest.fn()} onOpenAddVideo={jest.fn()} />,
+  );
+  expect(screen.getByText(/・0\.75x$/)).toBeTruthy();
+  screen.unmount();
+
+  render(<TodayPhraseRows onEditPhrase={jest.fn()} onStartPhrase={jest.fn()} onOpenAllPhrases={jest.fn()} />);
+  expect(screen.getByTestId("phrase-menu-row-rate")).toHaveTextContent("0.75x");
+});
+
+describe("練習タブの入口から始めるときのメトロノームのBPMと再生速度", () => {
   it("今日の1本の開始ボタンは、到達BPMではなく今日の目標BPMで始める", () => {
     const onStartPhrase = jest.fn();
     render(<TodayPickCard onEditPhrase={jest.fn()} onStartPhrase={onStartPhrase} onTryPreset={jest.fn()} onOpenAddVideo={jest.fn()} />);
@@ -84,7 +98,7 @@ describe("練習タブの入口から始めるときのメトロノームのBPM"
     fireEvent.press(screen.getByRole("button", { name: "この1本から始める" }));
 
     expect(onStartPhrase).toHaveBeenCalledTimes(1);
-    expect(onStartPhrase).toHaveBeenCalledWith(expect.objectContaining({ id: "p1" }), TODAY_TARGET_BPM);
+    expect(onStartPhrase).toHaveBeenCalledWith(expect.objectContaining({ id: "p1" }), TODAY_TARGET_BPM, LAST_RATE);
   });
 
   it("今日のフレーズの行は、到達BPMではなく今日の目標BPMで始める", () => {
@@ -94,7 +108,7 @@ describe("練習タブの入口から始めるときのメトロノームのBPM"
     fireEvent.press(phraseRow("サビのリフ"));
 
     expect(onStartPhrase).toHaveBeenCalledTimes(1);
-    expect(onStartPhrase).toHaveBeenCalledWith(expect.objectContaining({ id: "p2" }), TODAY_TARGET_BPM);
+    expect(onStartPhrase).toHaveBeenCalledWith(expect.objectContaining({ id: "p2" }), TODAY_TARGET_BPM, LAST_RATE);
   });
 
   it("すべてのフレーズのシートの行は、到達BPMではなく今日の目標BPMで始める", () => {
@@ -104,7 +118,7 @@ describe("練習タブの入口から始めるときのメトロノームのBPM"
     fireEvent.press(phraseRow("サビのリフ"));
 
     expect(onStartPhrase).toHaveBeenCalledTimes(1);
-    expect(onStartPhrase).toHaveBeenCalledWith(expect.objectContaining({ id: "p2" }), TODAY_TARGET_BPM);
+    expect(onStartPhrase).toHaveBeenCalledWith(expect.objectContaining({ id: "p2" }), TODAY_TARGET_BPM, LAST_RATE);
   });
 
   it("メニューと道具のシートの行は、到達BPMではなく今日の目標BPMで始める", () => {
@@ -139,7 +153,7 @@ describe("練習タブの入口から始めるときのメトロノームのBPM"
     fireEvent.press(phraseRow("サビのリフ"));
 
     expect(onSelectPhrase).toHaveBeenCalledTimes(1);
-    expect(onSelectPhrase).toHaveBeenCalledWith(expect.objectContaining({ id: "p2" }), TODAY_TARGET_BPM);
+    expect(onSelectPhrase).toHaveBeenCalledWith(expect.objectContaining({ id: "p2" }), TODAY_TARGET_BPM, LAST_RATE);
   });
 });
 

@@ -60,18 +60,10 @@ export type RecentVideo = z.infer<typeof recentVideoSchema>;
 
 /** 練習統計 */
 export interface PracticeStats {
-  /** 今週の練習時間（秒） */
-  weeklyDuration: number;
   /** 今週（月曜起点）に練習した日数。セッションまたはフレーズ練習結果がある日を数える */
   weeklyPracticeDays: number;
   /** 連続練習日数 */
   streakDays: number;
-  /** 累計練習時間（秒） */
-  totalDuration: number;
-  /** 総練習回数 */
-  totalSessions: number;
-  /** 曜日別練習時間（月〜日、秒） */
-  weeklyData: number[];
   /** 曜日別の練習有無（月〜日）。セッションまたはフレーズ練習結果があった日をtrueとする */
   weeklyPracticedDays: boolean[];
   /** 集計の基準日（今日）の曜日番号（月曜=0〜日曜=6） */

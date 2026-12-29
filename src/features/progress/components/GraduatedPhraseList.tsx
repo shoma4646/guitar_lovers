@@ -5,7 +5,7 @@
  * データ取得は呼び出し側（画面・シート）が `usePhraseProgressSummaries` で行う。
  */
 
-import { View, Text, StyleSheet, type LayoutChangeEvent } from "react-native";
+import { Pressable, View, Text, StyleSheet, type LayoutChangeEvent } from "react-native";
 import { colors, textStyles } from "@/shared/theme";
 import { semantic } from "@/shared/theme/semantic";
 import { Button } from "@/shared/components/atoms/Button";
@@ -17,6 +17,8 @@ import type { PracticePhrase } from "@/shared/types/models";
 
 type Props = {
   items: GraduatedPhraseSummary[];
+  /** 行を押したときに呼ぶ */
+  onSelect: (summary: GraduatedPhraseSummary) => void;
   /** 行の「目標を上げる」を押したときに呼ぶ */
   onRaiseTarget: (phrase: PracticePhrase) => void;
   /** 表示する最大件数。未指定なら全件表示する（全件シート用） */
@@ -25,7 +27,7 @@ type Props = {
   onRowLayout?: (height: number) => void;
 };
 
-export function GraduatedPhraseList({ items, onRaiseTarget, maxItems, onRowLayout }: Props) {
+export function GraduatedPhraseList({ items, onSelect, onRaiseTarget, maxItems, onRowLayout }: Props) {
   const visible = maxItems !== undefined ? items.slice(0, maxItems) : items;
 
   if (visible.length === 0) {
@@ -38,6 +40,7 @@ export function GraduatedPhraseList({ items, onRaiseTarget, maxItems, onRowLayou
         <GraduatedPhraseRow
           key={summary.phrase.id}
           summary={summary}
+          onPress={() => onSelect(summary)}
           onRaiseTarget={onRaiseTarget}
           onLayout={
             index === 0 && onRowLayout
@@ -52,10 +55,12 @@ export function GraduatedPhraseList({ items, onRaiseTarget, maxItems, onRowLayou
 
 function GraduatedPhraseRow({
   summary,
+  onPress,
   onRaiseTarget,
   onLayout,
 }: {
   summary: GraduatedPhraseSummary;
+  onPress: () => void;
   onRaiseTarget: (phrase: PracticePhrase) => void;
   onLayout?: (event: LayoutChangeEvent) => void;
 }) {
@@ -64,9 +69,12 @@ function GraduatedPhraseRow({
 
   return (
     <View testID="graduated-phrase-row" style={styles.row} onLayout={onLayout}>
-      <View
+      <Pressable
+        className="active:opacity-80"
         style={styles.summary}
-        accessible
+        onPress={onPress}
+        accessibilityRole="button"
+        accessibilityHint="記録を見る"
         accessibilityLabel={`${phrase.name}、${formatDateShort(graduatedAt)}に卒業、開始${startBpm}、現在${currentBpm}、目標${targetBpm}BPM${isArchived ? "、アーカイブ済み" : ""}`}
       >
         <View style={styles.topRow}>
@@ -91,7 +99,7 @@ function GraduatedPhraseRow({
             {formatDateShort(graduatedAt)} 卒業{isArchived ? "・アーカイブ済み" : ""}
           </Text>
         </View>
-      </View>
+      </Pressable>
       {!isArchived && canRaiseTarget(currentBpm, targetBpm) ? (
         <Button
           label="目標を上げる"
@@ -120,6 +128,8 @@ const styles = StyleSheet.create({
   },
   summary: {
     flex: 1,
+    minHeight: 48,
+    justifyContent: "center",
     gap: 4,
   },
   raiseButton: {

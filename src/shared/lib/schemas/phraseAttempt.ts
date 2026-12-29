@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { BPM_MAX, BPM_MIN } from "@/shared/constants/bpm";
+import { PLAYBACK_RATES } from "@/shared/constants/playback";
 
 /** フレーズ練習結果のZodスキーマ。AsyncStorageの読み書きの両方で検証に使う */
 export const phraseAttemptSchema = z.object({
@@ -18,6 +19,10 @@ export const phraseAttemptSchema = z.object({
   rebased: z.boolean().optional(),
   /** 記録したときに出していた今日の目標BPM（任意）。基準を置き直した記録には付けない */
   goalBpm: z.number().int().min(BPM_MIN).max(BPM_MAX).optional(),
+  /** フレーズを始めてから結果の記録を始めるまでの秒数（任意） */
+  durationSec: z.number().int().positive().optional(),
+  /** 記録したときの動画の再生速度（任意） */
+  playbackRate: z.union(PLAYBACK_RATES.map((rate) => z.literal(rate))).optional(),
 });
 
 export const phraseAttemptsSchema = z.array(phraseAttemptSchema);

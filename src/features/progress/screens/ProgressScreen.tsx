@@ -47,6 +47,7 @@ import { AddSessionModal } from "@/features/progress/components/AddSessionModal"
 import { PhraseProgressList } from "@/features/progress/components/PhraseProgressList";
 import { GraduatedPhraseList } from "@/features/progress/components/GraduatedPhraseList";
 import { RecentSessionsSheet } from "@/features/progress/components/RecentSessionsSheet";
+import { PhraseHistorySheet } from "@/features/progress/components/PhraseHistorySheet";
 import { AllPhrasesProgressSheet } from "@/features/progress/components/AllPhrasesProgressSheet";
 
 /** 一覧の高さを測る前に表示する上限行数（超過時は最終行が「他N本を見る」になる） */
@@ -77,6 +78,7 @@ export function ProgressScreen() {
   const phrasesQuery = usePracticePhrases();
   const { data: sessions = [] } = sessionsQuery;
   const { data: attempts = [] } = attemptsQuery;
+  const { data: phrases = [] } = phrasesQuery;
   const { mutateAsync: saveSession } = useSavePracticeSession();
   const { mutate: deleteSession } = useDeletePracticeSession();
   const { inProgress, graduated } = usePhraseProgressSummaries();
@@ -92,6 +94,8 @@ export function ProgressScreen() {
   const [showRecentSheet, setShowRecentSheet] = useState(false);
   const [showAllPhrasesSheet, setShowAllPhrasesSheet] = useState(false);
   const [showAddModal, setShowAddModal] = useState(false);
+  const [historyPhraseId, setHistoryPhraseId] = useState<string | null>(null);
+  const historySummary = [...inProgress, ...graduated].find((summary) => summary.phrase.id === historyPhraseId);
   const [editRequest, setEditRequest] = useState<PhraseEditRequest | null>(null);
   const [listAreaHeight, setListAreaHeight] = useState<number | undefined>(undefined);
   const [rowHeight, setRowHeight] = useState<number | undefined>(undefined);
@@ -164,7 +168,7 @@ export function ProgressScreen() {
     }
     confirmSwitch(
       () => {
-        startPhrasePractice(entryToOpen.phrase, entryToOpen.today.targetBeforeToday);
+        startPhrasePractice(entryToOpen.phrase, entryToOpen.today.targetBeforeToday, entryToOpen.playbackRate);
         router.push("/(tabs)/practice");
       },
       undefined,
@@ -260,7 +264,7 @@ export function ProgressScreen() {
           <View style={styles.headerActions}>
             <IconButton
               name="history"
-              accessibilityLabel={`最近の記録 ${sessions.length}件`}
+              accessibilityLabel={`最近の記録 ${sessions.length + attempts.length}件`}
               onPress={() => setShowRecentSheet(true)}
             />
             <IconButton
@@ -335,6 +339,7 @@ export function ProgressScreen() {
             ) : phraseKind === "active" ? (
               <PhraseProgressList
                 items={inProgress}
+                onSelect={({ phrase }) => setHistoryPhraseId(phrase.id)}
                 emptyReason="allGraduated"
                 maxItems={listCap}
                 onRowLayout={setRowHeight}
@@ -342,6 +347,7 @@ export function ProgressScreen() {
             ) : (
               <GraduatedPhraseList
                 items={graduated}
+                onSelect={({ phrase }) => setHistoryPhraseId(phrase.id)}
                 onRaiseTarget={openRaiseTarget}
                 maxItems={listCap}
                 onRowLayout={setRowHeight}
@@ -377,6 +383,8 @@ export function ProgressScreen() {
           visible={showRecentSheet}
           onClose={() => setShowRecentSheet(false)}
           sessions={sessions}
+          attempts={attempts}
+          phrases={phrases}
           onDelete={handleDelete}
           onAddPress={handleAddPressInRecentSheet}
           onDismissed={handleRecentSheetDismissed}
@@ -388,12 +396,25 @@ export function ProgressScreen() {
           inProgress={inProgress}
           graduated={graduated}
           initialKind={phraseKind}
+          onSelect={({ phrase }) => {
+            runAfterAllPhrasesSheetDismissed(() => setHistoryPhraseId(phrase.id));
+            setShowAllPhrasesSheet(false);
+          }}
           onRaiseTarget={(phrase) => {
             runAfterAllPhrasesSheetDismissed(() => openRaiseTarget(phrase));
             setShowAllPhrasesSheet(false);
           }}
           onDismissed={handleAllPhrasesSheetDismissed}
         />
+
+        {historySummary && (
+          <PhraseHistorySheet
+            visible
+            onClose={() => setHistoryPhraseId(null)}
+            summary={historySummary}
+            attempts={attempts}
+          />
+        )}
 
         {editRequest && <PhraseEditSheet request={editRequest} onClose={() => setEditRequest(null)} />}
 

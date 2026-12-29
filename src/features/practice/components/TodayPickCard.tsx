@@ -34,6 +34,8 @@ import { usePhraseLongPressActions } from "@/features/practice/hooks/usePhraseLo
 import { useTodayMenu } from "@/features/practice/hooks/useTodayMenu";
 import { TodayDoneCard } from "./TodayDoneCard";
 import type { PhraseEditRequest } from "@/features/practice/lib/phraseEdit";
+import { playbackRateText, spokenPlaybackRate } from "@/features/practice/lib/resultText";
+import type { PlaybackRate } from "@/shared/constants/playback";
 import type { PracticePhrase, TodayGoalBpm } from "@/shared/types/models";
 
 const FIRST_STEPS = ["YouTubeのURLを貼る", "A・Bで区間を囲んで保存", "翌日からワンタップで練習"];
@@ -45,7 +47,7 @@ const TODAY_PICK_REASONS: Record<Exclude<TodayMenuPriority, "graduated">, string
 };
 
 type Props = {
-  onStartPhrase: (phrase: PracticePhrase, startBpm: TodayGoalBpm) => void;
+  onStartPhrase: (phrase: PracticePhrase, startBpm: TodayGoalBpm, playbackRate: PlaybackRate) => void;
   /** 空状態でサンプル動画から練習を試すためのコールバック */
   onTryPreset: () => void;
   /** 空状態・全卒業時の主ボタンから動画追加シートを開くためのコールバック */
@@ -94,7 +96,7 @@ export function TodayPickCard({ onStartPhrase, onTryPreset, onOpenAddVideo, onEd
   if (!todayPick || !progress) {
     const extra = pickExtraEntry(menuItems);
     if (extra) {
-      return <TodayDoneCard onStartExtra={() => onStartPhrase(extra.phrase, extra.today.targetBeforeToday)} />;
+      return <TodayDoneCard onStartExtra={() => onStartPhrase(extra.phrase, extra.today.targetBeforeToday, extra.playbackRate)} />;
     }
     return (
       <Card style={{ gap: 12 }}>
@@ -109,7 +111,7 @@ export function TodayPickCard({ onStartPhrase, onTryPreset, onOpenAddVideo, onEd
     );
   }
 
-  const { phrase, priority } = todayPick;
+  const { phrase, priority, playbackRate } = todayPick;
   const rangeWithHours = shouldShowHours(phrase.startSec, phrase.endSec);
   const { targetBeforeToday, reachedBeforeToday } = todayPick.today;
   const bpmToGoal = Math.max(0, phrase.targetBpm - targetBeforeToday);
@@ -149,7 +151,7 @@ export function TodayPickCard({ onStartPhrase, onTryPreset, onOpenAddVideo, onEd
 
         <View
           accessible
-          accessibilityLabel={`${phrase.name}、${phrase.videoTitle}、${formatSpokenDuration(phrase.startSec)}から${formatSpokenDuration(phrase.endSec)}`}
+          accessibilityLabel={`${phrase.name}、${phrase.videoTitle}、${formatSpokenDuration(phrase.startSec)}から${formatSpokenDuration(phrase.endSec)}${playbackRate === 1 ? "" : `、${spokenPlaybackRate(playbackRate)}`}`}
         >
           <Text
             testID="today-pick-phrase-name"
@@ -165,6 +167,7 @@ export function TodayPickCard({ onStartPhrase, onTryPreset, onOpenAddVideo, onEd
             <Text style={{ fontSize: 13, color: colors.onSurfaceVariant }}>・</Text>
             <Text style={{ fontSize: 13, color: colors.onSurfaceVariant, fontVariant: ["tabular-nums"] }}>
               {formatDuration(phrase.startSec, { withHours: rangeWithHours })}-{formatDuration(phrase.endSec, { withHours: rangeWithHours })}
+              {playbackRate === 1 ? "" : `・${playbackRateText(playbackRate)}`}
             </Text>
           </View>
         </View>
@@ -231,7 +234,7 @@ export function TodayPickCard({ onStartPhrase, onTryPreset, onOpenAddVideo, onEd
 
         <Button
           label="この1本から始める"
-          onPress={() => onStartPhrase(phrase, targetBeforeToday)}
+          onPress={() => onStartPhrase(phrase, targetBeforeToday, playbackRate)}
           onLongPress={() => organizePhrase(phrase)}
           accessibilityHint={PHRASE_ROW_HINT}
           {...phraseRowAccessibilityActionProps((action) => organizePhrase(phrase, action))}

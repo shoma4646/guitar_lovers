@@ -2,6 +2,7 @@
  * YouTubeプレイヤーWebViewの遷移制御とメッセージ検証
  */
 
+import { isPlaybackRate, type PlaybackRate } from "@/shared/constants/playback";
 import { Linking } from "react-native";
 import { YOUTUBE_EMBED_ORIGIN } from "@/features/practice/lib/youtubeHtml";
 
@@ -134,12 +135,13 @@ export function handlePlayerNavigationRequest(req: { url: string; isTopFrame?: b
   return false;
 }
 
-/** プレイヤーHTMLから届くメッセージ。ready の duration は長さがまだ分からなければ null、state の playing は再生中か */
+/** プレイヤーHTMLから届くメッセージ。ready の duration は長さがまだ分からなければ null、state の playing は再生中か、rate は変わった後の再生速度 */
 export type PlayerMessage =
   | { type: "time"; currentTime: number }
   | { type: "state"; playing: boolean }
   | { type: "ready"; duration: number | null }
   | { type: "duration"; duration: number }
+  | { type: "rate"; rate: PlaybackRate }
   | { type: "error"; code: number };
 
 function isKnownDuration(value: unknown): value is number {
@@ -148,7 +150,7 @@ function isKnownDuration(value: unknown): value is number {
 
 /**
  * WebViewのメッセージを検証して取り出す
- * 送信元がプレイヤーHTMLのoriginでない、JSONでない、値が有限の数値（stateは真偽値）でないものはnullを返す
+ * 送信元がプレイヤーHTMLのoriginでない、JSONでない、値が有限の数値（stateは真偽値、rateはアプリで選べる速度）でないものはnullを返す
  * @param message.data - postMessageの本文
  * @param message.url - 送信元ページのURL
  */
@@ -177,6 +179,9 @@ export function parsePlayerMessage(message: { data: string; url?: string }): Pla
   }
   if (record.type === "state") {
     return typeof record.playing === "boolean" ? { type: "state", playing: record.playing } : null;
+  }
+  if (record.type === "rate") {
+    return typeof record.rate === "number" && isPlaybackRate(record.rate) ? { type: "rate", rate: record.rate } : null;
   }
   if (record.type === "error") {
     return { type: "error", code: Number.isFinite(record.code) ? (record.code as number) : -1 };

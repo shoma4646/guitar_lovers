@@ -18,6 +18,7 @@ import { usePracticeStore, type PlaybackRate } from "@/stores/practice";
 import { colors, radius, textStyles } from "@/shared/theme";
 import { IconButton } from "@/shared/components/atoms/IconButton";
 import { toPracticeDay } from "@/shared/lib/practiceDay";
+import { phrasePracticeSeconds } from "@/features/practice/lib/phrasePracticeSeconds";
 import type { PracticePhrase, TodayGoalBpm } from "@/shared/types/models";
 import { useSavePracticePhrase } from "@/features/practice/api/useSavePracticePhrase";
 import { useRecordPhraseResult } from "@/features/practice/api/useRecordPhraseResult";
@@ -96,10 +97,10 @@ function nextPhraseNotice(phraseName: string, startBpm: number): string {
   return `${FINISH_NOTICE}。次は「${truncatePhraseName(phraseName)}」、${startBpm} BPM`;
 }
 
-/** 練習中のヘッダーに出す、今日の分の進み具合 */
+/** 練習中のヘッダーに出す、今日の分の進み具合。幅が狭いと後ろから切れるため、残り本数を先に書く */
 function practiceSubtitle({ total, remaining }: TodayMenuCounts, isInTodaySet: boolean): string {
   if (total > 0 && remaining === 0) return "今日の分は完了";
-  return isInTodaySet || total === 0 ? `今日の1本・残り${remaining}本` : `今日の分は残り${remaining}本`;
+  return isInTodaySet || total === 0 ? `残り${remaining}本・今日の1本` : `残り${remaining}本・今日の分`;
 }
 
 /** 記録の知らせと、出したときの練習状態。練習状態が変わったら取り消しの受け付けを終える */
@@ -168,7 +169,7 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
   const [showSavePhrase, setShowSavePhrase] = useState(false);
   const [isSubmittingResult, setIsSubmittingResult] = useState(false);
   const isSubmittingResultRef = useRef(false);
-  const [phraseElapsedSeconds, setPhraseElapsedSeconds] = useState(0);
+  const [phraseElapsedSeconds, setPhraseElapsedSeconds] = useState<number | null>(null);
   const playerError = usePracticeStore((s) => s.playerError);
   const setPlayerError = usePracticeStore((s) => s.setPlayerError);
   const reloadVideo = usePracticeStore((s) => s.reloadVideo);
@@ -382,8 +383,8 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
   // 確認ダイアログを経由せずフレーズ練習を開始する。「記録して次の1本へ」など、直前に
   // recordResultAsyncで保存済みで未保存の記録が無いことが分かっている遷移から使う
   const startPhraseDirectly = useCallback(
-    (phrase: PracticePhrase, startBpm: TodayGoalBpm) => {
-      startPhrasePractice(phrase, startBpm);
+    (phrase: PracticePhrase, startBpm: TodayGoalBpm, playbackRate: PlaybackRate) => {
+      startPhrasePractice(phrase, startBpm, playbackRate);
       // 読み込み前の一覧はScrollViewだが、読み込み後は同じ画面のまま切り替わるため
       // 一覧を開いていた場合に備えて先頭へ戻しておく（読み込み後は無関係でno-op）
       scrollViewRef.current?.scrollTo({ y: 0, animated: true });
@@ -392,13 +393,13 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
   );
 
   const handleStartPhrase = useCallback(
-    (phrase: PracticePhrase, startBpm: TodayGoalBpm) => {
+    (phrase: PracticePhrase, startBpm: TodayGoalBpm, playbackRate: PlaybackRate) => {
       // 今練習中のフレーズを選び直したときは、回数を残したまま区間・速度・BPMだけを戻す
       if (activePractice?.phrase.id === phrase.id) {
-        restorePhraseSettings(phrase, startBpm);
+        restorePhraseSettings(phrase, startBpm, playbackRate);
         return;
       }
-      confirmSwitch(() => startPhraseDirectly(phrase, startBpm));
+      confirmSwitch(() => startPhraseDirectly(phrase, startBpm, playbackRate));
     },
     [activePractice, confirmSwitch, restorePhraseSettings, startPhraseDirectly],
   );
@@ -435,9 +436,7 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
 
   const handleFinishPractice = useCallback(() => {
     beginResultEntry(randomUUID());
-    setPhraseElapsedSeconds(
-      activePractice ? Math.max(0, Math.floor((Date.now() - activePractice.startedAt) / 1000)) : 0,
-    );
+    setPhraseElapsedSeconds(activePractice ? phrasePracticeSeconds(activePractice.startedAt, Date.now()) : null);
     metronomeEnabledBeforeFinishRef.current = metronomeEnabled;
     videoPlayingBeforeFinishRef.current = isVideoPlayingRef.current;
     sendToPlayer({ action: "pause" });
@@ -496,6 +495,8 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
           completedReps: activePractice.completedReps,
           rebased,
           goalBpm: todayMenu.find((entry) => entry.phrase.id === activePractice.phrase.id)?.today.targetBeforeToday,
+          durationSec: phraseElapsedSeconds,
+          playbackRate,
         });
         try {
           await recordResultAsync(attempt);
@@ -538,7 +539,7 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
           const isPracticingAnother = usePracticeStore.getState().activePhrasePractice !== null;
           if (action === "next" && plan.next && !isPracticingAnother) {
             // 直前に保存が成功しており未保存の記録は無いため、確認ダイアログを経由せず開始する
-            startPhraseDirectly(plan.next.phrase, plan.next.startBpm);
+            startPhraseDirectly(plan.next.phrase, plan.next.startBpm, plan.next.playbackRate);
             setMetronomeEnabled(metronomeEnabledBeforeFinishRef.current);
             showRecorded(nextPhraseNotice(plan.next.phrase.name, usePracticeStore.getState().metronomeBpm));
             void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -594,6 +595,8 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
       recordResultAsync,
       setActivePractice,
       setMetronomeEnabled,
+      phraseElapsedSeconds,
+      playbackRate,
       metronomeBpm,
       todayMenu,
       startPhraseDirectly,
@@ -818,9 +821,9 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
         <AllPhrasesSheet
           visible={showAllPhrases}
           onClose={() => setShowAllPhrases(false)}
-          onStartPhrase={(phrase, startBpm) => {
+          onStartPhrase={(phrase, startBpm, rate) => {
             setShowAllPhrases(false);
-            handleStartPhrase(phrase, startBpm);
+            handleStartPhrase(phrase, startBpm, rate);
           }}
           onEditPhrase={(request) => {
             runAfterAllPhrasesDismissed(() => setEditRequest(request));
@@ -847,14 +850,15 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
               <Text accessibilityRole="header" style={styles.headerTitle} numberOfLines={1} maxFontSizeMultiplier={1.3}>
                 {headerTitle}
               </Text>
-              {headerSubtitle && (
-                <Text style={styles.headerSubtitle} numberOfLines={1} maxFontSizeMultiplier={1.3}>
-                  {headerSubtitle}
-                </Text>
-              )}
+              <View style={styles.headerSubRow}>
+                {headerSubtitle && (
+                  <Text style={styles.headerSubtitle} numberOfLines={1} maxFontSizeMultiplier={1.3}>
+                    {headerSubtitle}
+                  </Text>
+                )}
+                <PracticeTimerText style={styles.headerTimer} maxFontSizeMultiplier={1.3} />
+              </View>
             </View>
-            <PracticeTimerText style={styles.headerTimer} maxFontSizeMultiplier={1.3} />
-            <IconButton name="tune" accessibilityLabel="チューナーを開く" onPress={() => router.push("/(tabs)/tuner")} />
             <IconButton name="settings" accessibilityLabel="設定を開く" onPress={() => router.push("/settings")} />
           </View>
 
@@ -865,7 +869,12 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
               onEditPhrase={setEditRequest}
               onStartNextPhrase={
                 nextMenuEntry
-                  ? () => handleStartPhrase(nextMenuEntry.phrase, nextMenuEntry.today.targetBeforeToday)
+                  ? () =>
+                      handleStartPhrase(
+                        nextMenuEntry.phrase,
+                        nextMenuEntry.today.targetBeforeToday,
+                        nextMenuEntry.playbackRate,
+                      )
                   : undefined
               }
             />
@@ -887,6 +896,7 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
                 onUnexpectedNavigation={reloadVideo}
                 onProcessGone={handlePlayerProcessGone}
                 onPlayingChange={handlePlayingChange}
+                onRateChange={setPlaybackRate}
               />
 
               <PlaybackRateChips
@@ -1055,7 +1065,13 @@ const styles = StyleSheet.create({
     fontWeight: "800",
     color: colors.onSurface,
   },
+  headerSubRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
   headerSubtitle: {
+    flexShrink: 1,
     ...textStyles.labelXs,
     color: colors.onSurfaceVariant,
   },
@@ -1064,6 +1080,5 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     color: colors.onSurfaceVariant,
     fontVariant: ["tabular-nums"],
-    marginRight: 4,
   },
 });

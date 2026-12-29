@@ -16,12 +16,13 @@ import { usePhraseLongPressActions } from "@/features/practice/hooks/usePhraseLo
 import { useTodayMenu } from "@/features/practice/hooks/useTodayMenu";
 import { PhraseMenuRow, needsLeadingIcon } from "./PhraseMenuRow";
 import type { PhraseEditRequest } from "@/features/practice/lib/phraseEdit";
+import type { PlaybackRate } from "@/shared/constants/playback";
 import type { PracticePhrase, TodayGoalBpm } from "@/shared/types/models";
 
 type Props = {
   visible: boolean;
   onClose: () => void;
-  onStartPhrase: (phrase: PracticePhrase, startBpm: TodayGoalBpm) => void;
+  onStartPhrase: (phrase: PracticePhrase, startBpm: TodayGoalBpm, playbackRate: PlaybackRate) => void;
   /** 整理メニューで編集を選んだときに呼ぶ */
   onEditPhrase: (request: PhraseEditRequest) => void;
   /** シートが閉じ終わった後に呼ぶ */
@@ -74,7 +75,7 @@ export function AllPhrasesSheet({ visible, onClose, onStartPhrase, onEditPhrase,
                 entry={entry}
                 isFirst={index === 0}
                 reserveLeadingSlot={hasLeadingIcon}
-                onPress={() => onStartPhrase(entry.phrase, entry.today.targetBeforeToday)}
+                onPress={() => onStartPhrase(entry.phrase, entry.today.targetBeforeToday, entry.playbackRate)}
                 onLongPress={() => handleLongPress(entry.phrase)}
                 onOrganize={(action) => handleLongPress(entry.phrase, action)}
               />

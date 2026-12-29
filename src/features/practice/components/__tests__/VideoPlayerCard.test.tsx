@@ -48,6 +48,7 @@ function renderCard({ isLoading = false, compact }: { isLoading?: boolean; compa
   const onUnexpectedNavigation = jest.fn();
   const onProcessGone = jest.fn();
   const onPlayingChange = jest.fn();
+  const onRateChange = jest.fn();
   const ref = createRef<WebView>();
   render(
     <VideoPlayerCard
@@ -62,6 +63,7 @@ function renderCard({ isLoading = false, compact }: { isLoading?: boolean; compa
       onUnexpectedNavigation={onUnexpectedNavigation}
       onProcessGone={onProcessGone}
       onPlayingChange={onPlayingChange}
+      onRateChange={onRateChange}
     />,
   );
   return {
@@ -71,6 +73,7 @@ function renderCard({ isLoading = false, compact }: { isLoading?: boolean; compa
     onPlayerError,
     onUnexpectedNavigation,
     onPlayingChange,
+    onRateChange,
     ref,
   };
 }
@@ -254,6 +257,13 @@ describe("VideoPlayerCard のプレイヤーからの知らせの振り分け", 
     expect(onTimeUpdate).not.toHaveBeenCalled();
     expect(onPlayerReady).not.toHaveBeenCalled();
     expect(onPlayerError).not.toHaveBeenCalled();
+  });
+
+  it("再生速度の知らせは、再生速度のコールバックに渡す", () => {
+    const { onRateChange, onPlayingChange } = renderCard();
+    receiveMessage({ type: "rate", rate: 0.5 });
+    expect(onRateChange).toHaveBeenCalledWith(0.5);
+    expect(onPlayingChange).not.toHaveBeenCalled();
   });
 
   it.each([

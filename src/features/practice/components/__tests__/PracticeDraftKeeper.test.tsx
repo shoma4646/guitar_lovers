@@ -1,5 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { act, render, waitFor } from "@testing-library/react-native";
+import { AppState } from "react-native";
 import { STORAGE_KEYS, getPracticeDraft } from "@/shared/services/storage";
 import { practiceTimerSeconds, usePracticeStore } from "@/stores/practice";
 import type { PracticePhrase } from "@/shared/types/models";
@@ -102,7 +103,7 @@ describe("終了した後の起動で練習の続きを戻す", () => {
       videoTitle: s.videoTitle,
       abLoop: s.abLoop,
       bookmarks: s.bookmarks,
-      activePhrasePractice: s.activePhrasePractice,
+      activePhrasePractice: { ...s.activePhrasePractice, startedAt: undefined },
       elapsedMs: s.elapsedMs,
       practiceStartTime: s.practiceStartTime,
       playbackRate: s.playbackRate,
@@ -110,12 +111,33 @@ describe("終了した後の起動で練習の続きを戻す", () => {
     expect(before.activePhrasePractice?.completedReps).toBe(2);
     expect(before.elapsedMs).toBe(5000);
     expect(kept(after)).toEqual(kept(before));
+    // 終了していた1分は、フレーズの練習時間に数えない
+    expect((after.activePhrasePractice?.startedAt ?? 0) - (before.activePhrasePractice?.startedAt ?? 0)).toBe(60_000);
     expect(after.playerReady).toBe(false);
     expect(after.duration).toBeNull();
     expect(after.metronomeEnabled).toBe(false);
     expect(after.videoInitialRate).toBe(1.25);
     expect(after.videoStartSeconds).toBe(10.1);
     expect(after.restoredNoticePending).toBe(true);
+  });
+
+  it("最後の操作の後も練習してから裏に回って終了したら、その間も練習時間に数える", async () => {
+    const addListener = jest.spyOn(AppState, "addEventListener");
+    const { unmount } = render(<PracticeDraftKeeper />);
+    await settle();
+    act(() => practiceFully());
+    await settle();
+    const startedAt = store().activePhrasePractice?.startedAt;
+    jest.advanceTimersByTime(5 * 60_000);
+    act(() => addListener.mock.calls.forEach(([, listener]) => listener("background")));
+    await settle();
+    unmount();
+    usePracticeStore.setState(initialState, true);
+    jest.advanceTimersByTime(60 * 60_000);
+
+    await launch();
+
+    expect(store().activePhrasePractice?.startedAt).toBe((startedAt ?? 0) + 60 * 60_000);
   });
 
   it("記録されるBPMが既定値に化けないようメトロノームのBPMと、重複記録を防ぐ記録IDも戻す", async () => {

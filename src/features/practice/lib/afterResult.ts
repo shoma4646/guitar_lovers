@@ -1,9 +1,10 @@
 import type { PracticePhrase, TodayGoalBpm } from "@/shared/types/models";
+import type { PlaybackRate } from "@/shared/constants/playback";
 import { isOpenToday, type TodayMenuEntry } from "./progression";
 
 /** 結果を記録した後に行うこと。nextがあれば次の1本の候補 */
 export type AfterResultPlan = {
-  next?: { phrase: PracticePhrase; startBpm: TodayGoalBpm };
+  next?: { phrase: PracticePhrase; startBpm: TodayGoalBpm; playbackRate: PlaybackRate };
 };
 
 /**
@@ -46,7 +47,7 @@ export function pickNextMenuEntry(
 }
 
 /**
- * 練習結果を保存した直後に、次の1本（開始BPMは今日の目標）を決める
+ * 練習結果を保存した直後に、次の1本（開始BPMは今日の目標、速度は前回の記録の速度）を決める
  * @param input.phrase - 記録したフレーズ
  * @param input.todayMenu - 記録前に組んだ今日のメニュー（buildTodayMenuの戻り値）
  */
@@ -61,7 +62,11 @@ export function planAfterResult({
 
   const nextEntry = pickNextMenuEntry(todayMenu, phrase.id);
   if (nextEntry) {
-    plan.next = { phrase: nextEntry.phrase, startBpm: nextEntry.today.targetBeforeToday };
+    plan.next = {
+      phrase: nextEntry.phrase,
+      startBpm: nextEntry.today.targetBeforeToday,
+      playbackRate: nextEntry.playbackRate,
+    };
   }
 
   return plan;

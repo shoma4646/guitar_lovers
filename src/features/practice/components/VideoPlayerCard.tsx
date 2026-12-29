@@ -19,6 +19,7 @@ import {
 } from "@/features/practice/lib/webViewNavigation";
 import { PLAYER_LOAD_FAILED_CODE } from "@/features/practice/lib/playerError";
 import { buildYouTubeHtml, YOUTUBE_EMBED_ORIGIN } from "@/features/practice/lib/youtubeHtml";
+import type { PlaybackRate } from "@/shared/constants/playback";
 import { SCREEN_HORIZONTAL_PADDING } from "@/shared/constants/layout";
 import { colors } from "@/shared/theme";
 
@@ -47,6 +48,8 @@ type Props = {
   onProcessGone: () => void;
   /** 再生が始まった（true）・一時停止や終了で止まった（false）とき。読み込み待ちでは呼ばない */
   onPlayingChange: (playing: boolean) => void;
+  /** 再生速度が、アプリで選べる別の速度に変わったとき。プレイヤーの設定メニューで変えた場合も含む */
+  onRateChange: (rate: PlaybackRate) => void;
 };
 
 /** YouTube API の Required Minimum Functionality が定める埋め込みプレイヤーの最小の縦横（200×200） */
@@ -77,6 +80,7 @@ export const VideoPlayerCard = memo(
       onUnexpectedNavigation,
       onProcessGone,
       onPlayingChange,
+      onRateChange,
     },
     ref,
   ) {
@@ -141,6 +145,8 @@ export const VideoPlayerCard = memo(
               onDurationKnown(message.duration);
             } else if (message?.type === "state") {
               onPlayingChange(message.playing);
+            } else if (message?.type === "rate") {
+              onRateChange(message.rate);
             } else if (message?.type === "error") {
               onPlayerError(message.code);
             }
