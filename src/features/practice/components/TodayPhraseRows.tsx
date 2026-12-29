@@ -81,7 +81,6 @@ export function TodayPhraseRows({ onStartPhrase, onOpenAllPhrases, onEditPhrase 
 
   const rows = rest.map((entry) => ({
     entry,
-    currentBpm: entry.resolvedCurrentBpm,
     status: entry.today,
   }));
   const counts = todayMenuCounts(menuItems);
@@ -115,11 +114,10 @@ export function TodayPhraseRows({ onStartPhrase, onOpenAllPhrases, onEditPhrase 
       </View>
 
       <View>
-        {visibleRows.map(({ entry, currentBpm, status }, index) => (
+        {visibleRows.map(({ entry, status }, index) => (
           <PhraseMenuRow
             key={entry.phrase.id}
             entry={entry}
-            currentBpm={currentBpm}
             isFirst={index === 0}
             reserveLeadingSlot={hasVisibleLeadingIcon}
             onPress={() => onStartPhrase(entry.phrase, status.targetBeforeToday)}

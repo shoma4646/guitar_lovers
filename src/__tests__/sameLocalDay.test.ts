@@ -77,7 +77,7 @@ describe("1年前の同じ日付の記録を今日として扱わない", () => 
       now,
     );
 
-    expect(progress).toEqual({ targetBeforeToday: 135, todayBestOkBpm: undefined, reached: false });
+    expect(progress).toEqual({ targetBeforeToday: 135, reachedBeforeToday: 130, todayBestOkBpm: undefined, reached: false });
   });
 
   it("calcStats は今日と1年前の前日の記録で連続日数を1日と数える", () => {

@@ -88,12 +88,14 @@ describe("buildPhraseAttempt", () => {
     bpm: fc.integer({ min: BPM_MIN, max: BPM_MAX }),
     result: fc.constantFrom("ok" as const, "partial" as const, "ng" as const),
     completedReps: fc.nat({ max: 1_000 }),
+    rebased: fc.boolean(),
+    goalBpm: fc.option(fc.integer({ min: BPM_MIN, max: BPM_MAX }), { nil: undefined }),
   });
 
-  it("どの入力でも記録スキーマを通り、弾いた回数が1回以上のときだけその回数を reps に入れる", () => {
+  it("どの入力でも記録スキーマを通り、弾いた回数が1回以上のときだけその回数を reps に、基準を置き直すときだけ rebased を入れる", () => {
     fc.assert(
-      fc.property(paramsArb, ({ id, phraseId, bpm, result, completedReps }) => {
-        const attempt = buildPhraseAttempt({ id, phraseId, date: NOW, bpm, result, completedReps });
+      fc.property(paramsArb, ({ id, phraseId, bpm, result, completedReps, rebased, goalBpm }) => {
+        const attempt = buildPhraseAttempt({ id, phraseId, date: NOW, bpm, result, completedReps, rebased, goalBpm });
 
         expect(phraseAttemptSchema.safeParse(attempt).success).toBe(true);
         expect(attempt).toMatchObject({ id, phraseId, date: NOW, bpm, result });
@@ -102,6 +104,8 @@ describe("buildPhraseAttempt", () => {
         } else {
           expect(attempt).not.toHaveProperty("reps");
         }
+        expect(attempt.rebased).toBe(rebased ? true : undefined);
+        expect(attempt.goalBpm).toBe(rebased ? undefined : goalBpm);
       }),
     );
   });

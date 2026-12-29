@@ -14,6 +14,10 @@ export const phraseAttemptSchema = z.object({
   // 必須にすると回数を持たない既存レコードがreadListで全件退避される
   /** その回に弾いた回数（任意） */
   reps: z.number().int().positive().optional(),
+  /** この記録のBPMを到達BPMの新しい基準にしたか（任意。resultがokのときだけ効く） */
+  rebased: z.boolean().optional(),
+  /** 記録したときに出していた今日の目標BPM（任意）。基準を置き直した記録には付けない */
+  goalBpm: z.number().int().min(BPM_MIN).max(BPM_MAX).optional(),
 });
 
 export const phraseAttemptsSchema = z.array(phraseAttemptSchema);

@@ -70,7 +70,7 @@ jest.mock("../PracticeSessionBar", () => ({
 }));
 type ResultSheetProps = {
   onClose: () => void;
-  onSubmit: (input: { result: "ok" | "partial" | "ng" }, action: "next" | "finish") => Promise<void>;
+  onSubmit: (input: { result: "ok" | "partial" | "ng"; rebased: boolean }, action: "next" | "finish") => Promise<void>;
 };
 const mockResultSheet: { props: ResultSheetProps | null } = { props: null };
 jest.mock("../PhraseResultSheet", () => ({
@@ -144,10 +144,10 @@ async function openWithPhrase() {
   await waitFor(() => expect(queryClient.isFetching()).toBe(0));
 }
 
-async function record(action: "next" | "finish") {
+async function record(action: "next" | "finish", rebased = false) {
   act(() => sessionBar().onFinish());
   await act(async () => {
-    await resultSheet().onSubmit({ result: "ok" }, action);
+    await resultSheet().onSubmit({ result: "ok", rebased }, action);
   });
 }
 
@@ -245,5 +245,25 @@ describe("PracticeTab の記録直後の取り消し", () => {
     fireEvent.press(screen.getByRole("button", { name: "元に戻す" }));
     await screen.findByText("「イントロ」の記録を取り消しました");
     expect(await attemptIds()).toEqual(["earlier"]);
+  });
+});
+
+describe("PracticeTab が保存する練習結果", () => {
+  it("その日の目標BPMを残す", async () => {
+    await openWithPhrase();
+    await record("finish");
+
+    const [saved] = await getPhraseAttempts();
+    expect(saved).toMatchObject({ id: "uuid-1", goalBpm: 105 });
+    expect(saved).not.toHaveProperty("rebased");
+  });
+
+  it("基準を置き直すと、その印を残し、置き直す前の目標は残さない", async () => {
+    await openWithPhrase();
+    await record("finish", true);
+
+    const [saved] = await getPhraseAttempts();
+    expect(saved).toMatchObject({ id: "uuid-1", rebased: true });
+    expect(saved).not.toHaveProperty("goalBpm");
   });
 });

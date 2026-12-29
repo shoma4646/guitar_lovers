@@ -103,7 +103,7 @@ describe("PhraseResultSheet の結果の3択", () => {
     expect(screen.getByRole("radio", { name: "弾けなかった" })).not.toBeChecked();
 
     fireEvent.press(screen.getByText("記録して次の1本へ"));
-    expect(onSubmit).toHaveBeenCalledWith({ result: "ok" }, "next");
+    expect(onSubmit).toHaveBeenCalledWith({ result: "ok", rebased: false }, "next");
   });
 
   it("回数の増減ボタンは3択のradiogroupの外にある", () => {
@@ -152,7 +152,7 @@ describe("PhraseResultSheet の記録ボタン", () => {
     expect(backgroundOf("記録して今日は終わる")).toBe(colors.primary);
 
     fireEvent.press(screen.getByRole("button", { name: "記録して今日は終わる" }));
-    expect(onSubmit).toHaveBeenCalledWith({ result: "ok" }, "finish");
+    expect(onSubmit).toHaveBeenCalledWith({ result: "ok", rebased: false }, "finish");
   });
 
   it("次の1本があるときは「記録して次の1本へ」が主ボタンで、「今日は終わる」は副ボタン", () => {
@@ -202,7 +202,7 @@ describe("PhraseResultSheet の文字を大きくしたときの記録ボタン"
 
     fireEvent.press(within(screen.getByTestId("bottom-sheet-footer")).getByRole("button", { name: "記録して今日は終わる" }));
 
-    expect(onSubmit).toHaveBeenCalledWith({ result: "ok" }, "finish");
+    expect(onSubmit).toHaveBeenCalledWith({ result: "ok", rebased: false }, "finish");
   });
 });
 

@@ -113,7 +113,6 @@ export function PracticeMenuSheet({
     <PhraseMenuRow
       key={entry.phrase.id}
       entry={entry}
-      currentBpm={entry.resolvedCurrentBpm}
       isFirst={index === 0}
       active={entry.phrase.id === activePhraseId}
       reserveLeadingSlot={hasLeadingIcon}

@@ -450,7 +450,7 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
   const todayMenu = useTodayMenu();
 
   const handleSubmitResult = useCallback(
-    async ({ result }: { result: "ok" | "partial" | "ng" }, action: "next" | "finish") => {
+    async ({ result, rebased }: { result: "ok" | "partial" | "ng"; rebased: boolean }, action: "next" | "finish") => {
       // stateの更新は次のレンダーまで反映されないため、同一イベントループ内の二度押しは
       // refで止める。押し分けられた2つのボタンから同時に走るのを防ぐ
       if (!activePractice || isSubmittingResultRef.current) return;
@@ -464,6 +464,8 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
           bpm: metronomeBpm,
           result,
           completedReps: activePractice.completedReps,
+          rebased,
+          goalBpm: todayMenu.find((entry) => entry.phrase.id === activePractice.phrase.id)?.today.targetBeforeToday,
         });
         try {
           await recordResultAsync(attempt);

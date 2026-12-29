@@ -36,7 +36,7 @@ import type { PracticePhrase, TodayGoalBpm } from "@/shared/types/models";
 const FIRST_STEPS = ["YouTubeのURLを貼る", "A・Bで区間を囲んで保存", "翌日からワンタップで練習"];
 
 const TODAY_PICK_REASONS: Record<Exclude<TodayMenuPriority, "graduated">, string> = {
-  retry: "前回はうまくいかなかったので、無理のないテンポでもう一度",
+  retry: "前回はうまくいかなかったフレーズ",
   stale: "前回は弾けたフレーズ",
   fresh: "まだ記録がありません",
 };
@@ -104,7 +104,7 @@ export function TodayPickCard({ onStartPhrase, onTryPreset, onOpenAddVideo, onEd
 
   const { phrase, priority } = todayPick;
   const rangeWithHours = shouldShowHours(phrase.startSec, phrase.endSec);
-  const { targetBeforeToday } = todayPick.today;
+  const { targetBeforeToday, reachedBeforeToday } = todayPick.today;
   const bpmToGoal = Math.max(0, phrase.targetBpm - targetBeforeToday);
   // pickTodayPickはgraduatedを選ばないため、ここでのpriorityは必ずTODAY_PICK_REASONSに存在する
   const reason = TODAY_PICK_REASONS[priority as Exclude<TodayMenuPriority, "graduated">];
@@ -165,7 +165,7 @@ export function TodayPickCard({ onStartPhrase, onTryPreset, onOpenAddVideo, onEd
         <View
           testID="today-pick-bpm-row"
           accessible
-          accessibilityLabel={`前回${progress.currentBpm}BPM、今日の目標${targetBeforeToday}BPM`}
+          accessibilityLabel={`前回${reachedBeforeToday}BPM、今日の目標${targetBeforeToday}BPM`}
           style={{ flexDirection: "row", alignItems: "center", gap: 12 }}
         >
           <View>
@@ -179,7 +179,7 @@ export function TodayPickCard({ onStartPhrase, onTryPreset, onOpenAddVideo, onEd
                 fontVariant: ["tabular-nums"],
               }}
             >
-              {progress.currentBpm}
+              {reachedBeforeToday}
             </Text>
           </View>
           <Text

@@ -35,8 +35,12 @@ export function buildPhraseAttempt(params: {
   bpm: number;
   result: PhraseAttempt["result"];
   completedReps: number;
+  /** このBPMを到達BPMの新しい基準にするか */
+  rebased: boolean;
+  /** 今日の目標BPM。記録を読めておらず分からなければundefined */
+  goalBpm: number | undefined;
 }): PhraseAttempt {
-  const { id, phraseId, date, bpm, result, completedReps } = params;
+  const { id, phraseId, date, bpm, result, completedReps, rebased, goalBpm } = params;
   return {
     id,
     phraseId,
@@ -45,5 +49,7 @@ export function buildPhraseAttempt(params: {
     result,
     // repsは正の整数のみ保存できる（0を渡すと記録の保存自体が失敗する）
     ...(completedReps > 0 ? { reps: completedReps } : {}),
+    // 置き直す前の目標を残すと、置き直したBPMより高い目標がその日の目標になる
+    ...(rebased ? { rebased } : goalBpm !== undefined ? { goalBpm } : {}),
   };
 }
