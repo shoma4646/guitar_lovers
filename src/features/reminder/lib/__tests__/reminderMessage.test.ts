@@ -21,7 +21,7 @@ function makePhrase(overrides: Partial<PracticePhrase> = {}): PracticePhrase {
     name: "イントロのリフ",
     startSec: 10,
     endSec: 20,
-    currentBpm: 90,
+    initialBpm: 90,
     targetBpm: 120,
     playbackRate: 1,
     createdAt: sep(1, 12),
@@ -72,7 +72,7 @@ describe("pickReminderPhrase", () => {
   });
 
   it("卒業済みのフレーズは記録が新しくても選ばない", () => {
-    const graduated = makePhrase({ id: "done", currentBpm: 120, targetBpm: 120 });
+    const graduated = makePhrase({ id: "done", initialBpm: 120, targetBpm: 120 });
     const fresh = makePhrase({ id: "fresh" });
     const attempts = [makeAttempt({ phraseId: "done", bpm: 120, date: sep(16, 20) })];
 
@@ -81,8 +81,8 @@ describe("pickReminderPhrase", () => {
 
   it("全て卒業済みなら最後に作成したフレーズを選ぶ", () => {
     const phrases = [
-      makePhrase({ id: "a", currentBpm: 120, targetBpm: 120, createdAt: sep(10, 9) }),
-      makePhrase({ id: "b", currentBpm: 120, targetBpm: 120, createdAt: sep(12, 9) }),
+      makePhrase({ id: "a", initialBpm: 120, targetBpm: 120, createdAt: sep(10, 9) }),
+      makePhrase({ id: "b", initialBpm: 120, targetBpm: 120, createdAt: sep(12, 9) }),
     ];
 
     expect(pickReminderPhrase(phrases, [])?.id).toBe("b");
@@ -90,10 +90,10 @@ describe("pickReminderPhrase", () => {
 
   it("全て卒業済みなら、アーカイブ済みのほうが作成日時が新しくてもアーカイブしていないフレーズを選ぶ", () => {
     const phrases = [
-      makePhrase({ id: "active", currentBpm: 120, targetBpm: 120, createdAt: sep(10, 9) }),
+      makePhrase({ id: "active", initialBpm: 120, targetBpm: 120, createdAt: sep(10, 9) }),
       makePhrase({
         id: "archived",
-        currentBpm: 120,
+        initialBpm: 120,
         targetBpm: 120,
         createdAt: sep(12, 9),
         archivedAt: sep(13, 9),
@@ -160,7 +160,7 @@ describe("buildReminderMessage", () => {
 
   it("目標BPMに届いて据え置きなら仕上げの文面にする", () => {
     const { body } = buildReminderMessage({
-      phrase: makePhrase({ currentBpm: 120 }),
+      phrase: makePhrase({ initialBpm: 120 }),
       phraseAttempts: [makeAttempt({ bpm: 120 })],
       fireAt,
     });
@@ -170,7 +170,7 @@ describe("buildReminderMessage", () => {
 
   it("最新記録がngでも到達済みなら仕上げの文面にする", () => {
     const { body } = buildReminderMessage({
-      phrase: makePhrase({ currentBpm: 120 }),
+      phrase: makePhrase({ initialBpm: 120 }),
       phraseAttempts: [makeAttempt({ bpm: 100, result: "ng" })],
       fireAt,
     });
@@ -199,7 +199,7 @@ describe("buildReminderMessage", () => {
   });
 
   it("目標BPMは今日の練習メニューと同じ計算で求める", () => {
-    const phrase = makePhrase({ currentBpm: 80 });
+    const phrase = makePhrase({ initialBpm: 80 });
     const attempts = [
       makeAttempt({ id: "1", date: sep(14, 20), bpm: 85, result: "ok" }),
       makeAttempt({ id: "2", date: sep(16, 20), bpm: 85, result: "ok" }),
@@ -224,11 +224,11 @@ describe("buildReminderMessage の性質", () => {
     });
     fc.assert(
       fc.property(bpm, bpm, fc.array(recordArb, { maxLength: 10 }), (initialBpm, targetBpm, records) => {
-        const phrase = makePhrase({ initialBpm, currentBpm: initialBpm, targetBpm });
+        const phrase = makePhrase({ initialBpm, targetBpm });
         const attempts = records.map((r, i) =>
           makeAttempt({ id: `a${i}`, date: sep(r.day, r.hour), bpm: r.bpm, result: r.result }),
         );
-        fc.pre(!isGraduated(resolveCurrentBpm(phrase.currentBpm, attempts), targetBpm));
+        fc.pre(!isGraduated(resolveCurrentBpm(phrase, attempts), targetBpm));
         const fireAt = new Date(2026, 8, 17, 20);
 
         const { body } = buildReminderMessage({ phrase, phraseAttempts: attempts, fireAt });

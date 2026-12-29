@@ -38,7 +38,8 @@ const videoIdArb = fc
   .array(fc.constantFrom(..."ABCXYZabcxyz0189_-".split("")), { minLength: 11, maxLength: 11 })
   .map((chars) => chars.join(""));
 
-const phraseArb = fc
+/** バージョン6までのフレーズ（到達BPMを保存し、保存時のBPMと卒業日時は任意） */
+const legacyPhraseArb = fc
   .record(
     {
       id: fc.string(),
@@ -126,7 +127,9 @@ const recentArb = fc.record({
   lastWatchedAt: legacyDateTimeArb,
 });
 
-const legacyVersionArb = fc.constantFrom(null, "1", "2", "3", "4", "5");
+const versionsUpTo5 = [null, "1", "2", "3", "4", "5"];
+const versionUpTo5Arb = fc.constantFrom(...versionsUpTo5);
+const versionUpTo6Arb = fc.constantFrom(...versionsUpTo5, "6");
 
 function normalizeDates(item: object): Record<string, unknown> {
   return Object.fromEntries(
@@ -145,8 +148,7 @@ async function quarantinedKeys(): Promise<string[]> {
 describe("旧版で保存された正しいデータは移行を通しても変わらない", () => {
   it("生成したデータは今のスキーマを満たす", () => {
     fc.assert(
-      fc.property(phraseArb, attemptArb, sessionArb, (phrase, attempt, session) => {
-        expect(practicePhraseSchema.safeParse(phrase).success).toBe(true);
+      fc.property(attemptArb, sessionArb, (attempt, session) => {
         expect(phraseAttemptSchema.safeParse(attempt).success).toBe(true);
         expect(practiceSessionSchema.safeParse(session).success).toBe(true);
       }),
@@ -156,7 +158,7 @@ describe("旧版で保存された正しいデータは移行を通しても変�
   it("旧版の版番号で保存したお気に入り・最近見た動画が、日時をISO 8601（UTC）にそろえて全件返る", async () => {
     await fc.assert(
       fc.asyncProperty(
-        legacyVersionArb,
+        versionUpTo5Arb,
         fc.array(favoriteArb, { maxLength: 5 }),
         fc.array(recentArb, { maxLength: 5 }),
         async (version, favorites, recents) => {
@@ -187,7 +189,7 @@ describe("旧版で保存された正しいデータは移行を通しても変�
   it("旧版の練習セッションは1件も退避されず、形式に合う動画IDだけが残り、使っていない項目は消える", async () => {
     await fc.assert(
       fc.asyncProperty(
-        legacyVersionArb,
+        versionUpTo5Arb,
         fc.array(legacySessionArb, { maxLength: 5 }),
         async (version, sessions) => {
           await AsyncStorage.clear();
@@ -211,11 +213,11 @@ describe("旧版で保存された正しいデータは移行を通しても変�
     );
   });
 
-  it("旧版の版番号で保存したフレーズ・練習結果・練習セッションが、読み直しても同じ値で返る", async () => {
+  it("旧版の版番号で保存したフレーズ・練習結果・練習セッションが、BPMの持ち方のほかは同じ値で返る", async () => {
     await fc.assert(
       fc.asyncProperty(
-        legacyVersionArb,
-        fc.array(phraseArb, { maxLength: 5 }),
+        versionUpTo6Arb,
+        fc.array(legacyPhraseArb, { maxLength: 5 }),
         fc.array(attemptArb, { maxLength: 5 }),
         fc.array(sessionArb, { maxLength: 5 }),
         async (version, phrases, attempts, sessions) => {
@@ -235,7 +237,15 @@ describe("旧版で保存された正しいデータは移行を通しても変�
           expect(loadedPhrases.map((p) => p.id)).toEqual(phrases.map((p) => p.id));
           expect(loadedAttempts.map((a) => a.id)).toEqual(attempts.map((a) => a.id));
           expect(loadedSessions.map((s) => s.id)).toEqual(sessions.map((s) => s.id));
-          expect(loadedPhrases.map(normalizeDates)).toEqual(phrases.map(normalizeDates));
+          expect(loadedPhrases.map(({ initialBpm: _initialBpm, ...rest }) => normalizeDates(rest))).toEqual(
+            phrases.map(({ initialBpm: _initialBpm, currentBpm: _currentBpm, graduatedAt, ...rest }, i) => {
+              const isGraduatedFromStart = loadedPhrases[i].initialBpm >= rest.targetBpm;
+              return normalizeDates(isGraduatedFromStart && graduatedAt ? { ...rest, updatedAt: graduatedAt } : rest);
+            }),
+          );
+          for (const phrase of loadedPhrases) {
+            expect(practicePhraseSchema.safeParse(phrase).success).toBe(true);
+          }
           expect(loadedAttempts.map(normalizeDates)).toEqual(attempts.map(normalizeDates));
           expect(loadedSessions.map(normalizeDates)).toEqual(sessions.map(normalizeDates));
         },

@@ -5,7 +5,6 @@ import {
   SCHEMA_VERSION,
   STORAGE_KEYS,
   getPhraseAttempts,
-  getPracticePhrases,
   getPracticeSessions,
   recordPhraseResult,
   savePracticeSession,
@@ -22,7 +21,7 @@ const phrase: PracticePhrase = {
   name: "フレーズ",
   startSec: 10,
   endSec: 20,
-  currentBpm: 80,
+  initialBpm: 80,
   targetBpm: 120,
   playbackRate: 1,
   createdAt: "2026-09-01T00:00:00.000Z",
@@ -67,7 +66,6 @@ describe("検証済みの一覧の再利用", () => {
     expect(safeParse).toHaveBeenCalledTimes(1);
     expect(attempts).toHaveLength(51);
     expect(attempts[0].id).toBe("new0");
-    expect((await getPracticePhrases())[0].currentBpm).toBe(85);
   });
 
   it("保存領域が直接別の内容に書き換えられたら、次の読み出しで検証し直す", async () => {

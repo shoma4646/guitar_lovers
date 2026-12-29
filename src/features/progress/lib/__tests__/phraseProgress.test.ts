@@ -9,7 +9,7 @@ function makePhrase(overrides: Partial<PracticePhrase> = {}): PracticePhrase {
     name: "速弾きフレーズ1",
     startSec: 10,
     endSec: 20,
-    currentBpm: 90,
+    initialBpm: 70,
     targetBpm: 110,
     playbackRate: 1.0,
     createdAt: "2026-08-01T00:00:00.000Z",
@@ -30,107 +30,59 @@ function makeAttempt(overrides: Partial<PhraseAttempt> = {}): PhraseAttempt {
 }
 
 describe("summarizePhraseProgress", () => {
-  it("練習結果が無ければ現在BPMを開始BPMとして扱い、達成率は0になる", () => {
-    const phrase = makePhrase({ currentBpm: 70, targetBpm: 110 });
-    const result = summarizePhraseProgress(phrase, []);
-    expect(result.startBpm).toBe(70);
-    expect(result.progressRatio).toBe(0);
+  it("練習結果が無ければ保存時のBPMが開始BPMと現在BPMになり、達成率と上昇幅は0になる", () => {
+    const result = summarizePhraseProgress(makePhrase(), []);
+    expect(result).toMatchObject({ startBpm: 70, currentBpm: 70, progressRatio: 0, gainBpm: 0 });
   });
 
-  it("最初の練習結果のBPMを開始BPMとして使う", () => {
-    const phrase = makePhrase({ currentBpm: 90, targetBpm: 110 });
+  it("開始BPMは保存時のBPMで、記録の内容では変わらない", () => {
     const attempts = [
-      makeAttempt({ id: "a1", date: "2026-08-01T00:00:00.000Z", bpm: 70 }),
+      makeAttempt({ id: "a1", date: "2026-08-01T00:00:00.000Z", bpm: 60 }),
       makeAttempt({ id: "a2", date: "2026-08-03T00:00:00.000Z", bpm: 80 }),
     ];
-    const result = summarizePhraseProgress(phrase, attempts);
-    expect(result.startBpm).toBe(70);
+    expect(summarizePhraseProgress(makePhrase(), attempts).startBpm).toBe(70);
   });
 
-  it("配列の順序に依存せず日時で最初の記録を判定する", () => {
-    const phrase = makePhrase({ currentBpm: 90, targetBpm: 110 });
-    const attempts = [
-      makeAttempt({ id: "a2", date: "2026-08-03T00:00:00.000Z", bpm: 80 }),
-      makeAttempt({ id: "a1", date: "2026-08-01T00:00:00.000Z", bpm: 70 }),
-    ];
-    const result = summarizePhraseProgress(phrase, attempts);
-    expect(result.startBpm).toBe(70);
-  });
-
-  it("開始と目標の中間なら達成率が0と1の間になる", () => {
-    const phrase = makePhrase({ currentBpm: 90, targetBpm: 110 });
-    const attempts = [makeAttempt({ bpm: 70 })];
-    const result = summarizePhraseProgress(phrase, attempts);
-    // (90-70)/(110-70) = 0.5
+  it("上昇幅は現在BPMから開始BPMを引いた値になり、開始と目標の中間なら達成率は0.5になる", () => {
+    const result = summarizePhraseProgress(makePhrase(), [makeAttempt({ bpm: 90 })]);
+    expect(result.gainBpm).toBe(20);
     expect(result.progressRatio).toBeCloseTo(0.5);
   });
 
+  it("保存時のBPMより速くても、弾けなかった記録では現在BPMも上昇幅も変わらない", () => {
+    const result = summarizePhraseProgress(makePhrase(), [makeAttempt({ bpm: 90, result: "ng" })]);
+    expect(result).toMatchObject({ currentBpm: 70, gainBpm: 0 });
+  });
+
   it("現在BPMが目標を超えていても達成率は1でクランプされる", () => {
-    const phrase = makePhrase({ currentBpm: 120, targetBpm: 110 });
-    const attempts = [makeAttempt({ bpm: 70 })];
-    const result = summarizePhraseProgress(phrase, attempts);
-    expect(result.progressRatio).toBe(1);
+    expect(summarizePhraseProgress(makePhrase(), [makeAttempt({ bpm: 120 })]).progressRatio).toBe(1);
   });
 
-  it("目標BPMが開始BPM以下でも0除算せず、達成済みなら1を返す", () => {
-    const phrase = makePhrase({ currentBpm: 90, targetBpm: 70 });
-    const attempts = [makeAttempt({ bpm: 70 })];
-    const result = summarizePhraseProgress(phrase, attempts);
-    expect(result.progressRatio).toBe(1);
-  });
-
-  it("initialBpmがあれば最初の練習結果より優先して開始BPMにする", () => {
-    const phrase = makePhrase({ initialBpm: 60, currentBpm: 90, targetBpm: 110 });
-    const attempts = [makeAttempt({ bpm: 75 })];
-    const result = summarizePhraseProgress(phrase, attempts);
-    expect(result.startBpm).toBe(60);
-    expect(result.gainBpm).toBe(30);
-  });
-
-  it("上昇幅は現在BPMから開始BPMを引いた値になる", () => {
-    const phrase = makePhrase({ initialBpm: 70, currentBpm: 90, targetBpm: 110 });
-    const attempts = [makeAttempt({ bpm: 70 })];
-    expect(summarizePhraseProgress(phrase, attempts).gainBpm).toBe(20);
-  });
-
-  it("最初の練習結果が現在BPMより速くても上昇幅は負にならない", () => {
-    const phrase = makePhrase({ initialBpm: 90, currentBpm: 70, targetBpm: 110 });
-    const attempts = [makeAttempt({ bpm: 90, result: "ng" })];
-    expect(summarizePhraseProgress(phrase, attempts).gainBpm).toBe(0);
-  });
-
-  it("initialBpmが無く最初の練習結果で開始BPMを補完した場合、上昇幅はundefinedにする", () => {
-    const phrase = makePhrase({ currentBpm: 90, targetBpm: 110 });
-    const attempts = [makeAttempt({ bpm: 70 })];
-    const result = summarizePhraseProgress(phrase, attempts);
-    expect(result.startBpm).toBe(70);
-    expect(result.gainBpm).toBeUndefined();
-  });
-
-  it("initialBpmも練習結果も無く現在BPMで開始BPMを補完した場合、上昇幅はundefinedにする", () => {
-    const phrase = makePhrase({ currentBpm: 90, targetBpm: 110 });
-    const result = summarizePhraseProgress(phrase, []);
-    expect(result.startBpm).toBe(90);
-    expect(result.gainBpm).toBeUndefined();
+  it("目標BPMが開始BPM以下でも0除算せず、達成率は1になる", () => {
+    expect(summarizePhraseProgress(makePhrase({ initialBpm: 90, targetBpm: 90 }), []).progressRatio).toBe(1);
+    expect(summarizePhraseProgress(makePhrase({ initialBpm: 90, targetBpm: 70 }), []).progressRatio).toBe(1);
   });
 
   it("未卒業ならgraduatedAtはundefined", () => {
-    const phrase = makePhrase({ currentBpm: 90, targetBpm: 110 });
-    expect(summarizePhraseProgress(phrase, []).graduatedAt).toBeUndefined();
+    expect(summarizePhraseProgress(makePhrase(), []).graduatedAt).toBeUndefined();
   });
 
   it("目標BPMに到達していればgraduatedAtに到達日時が入る", () => {
-    const phrase = makePhrase({ currentBpm: 90, targetBpm: 110 });
     const attempts = [makeAttempt({ bpm: 110, date: "2026-08-07T00:00:00.000Z" })];
-    expect(summarizePhraseProgress(phrase, attempts).graduatedAt).toBe(
-      "2026-08-07T00:00:00.000Z",
-    );
+    expect(summarizePhraseProgress(makePhrase(), attempts).graduatedAt).toBe("2026-08-07T00:00:00.000Z");
   });
 
-  it("目標BPMが開始BPM以下で未達成なら0を返す", () => {
-    const phrase = makePhrase({ currentBpm: 60, targetBpm: 70 });
-    const attempts = [makeAttempt({ bpm: 70, result: "ng" })];
-    const result = summarizePhraseProgress(phrase, attempts);
-    expect(result.progressRatio).toBe(0);
+  it("reachedAtは今の到達BPMで初めて弾けた日時で、同じBPMや遅いBPMの記録を足しても変わらない", () => {
+    const attempts = [
+      makeAttempt({ id: "slow", bpm: 80, date: "2026-08-12T00:00:00.000Z" }),
+      makeAttempt({ id: "again", bpm: 90, date: "2026-08-11T00:00:00.000Z" }),
+      makeAttempt({ id: "first", bpm: 90, date: "2026-08-10T00:00:00.000Z" }),
+    ];
+    expect(summarizePhraseProgress(makePhrase(), attempts).reachedAt).toBe("2026-08-10T00:00:00.000Z");
+  });
+
+  it("保存時のBPMのままなら、reachedAtはフレーズの日時になる", () => {
+    const attempts = [makeAttempt({ bpm: 70, date: "2026-08-10T00:00:00.000Z" })];
+    expect(summarizePhraseProgress(makePhrase(), attempts).reachedAt).toBe("2026-08-05T00:00:00.000Z");
   });
 });

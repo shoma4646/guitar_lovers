@@ -24,13 +24,11 @@ const phrase: PracticePhrase = {
   name: "イントロ",
   startSec: 32,
   endSec: 45,
-  currentBpm: 120,
-  initialBpm: 100,
+  initialBpm: 120,
   targetBpm: 120,
   playbackRate: 1,
   createdAt: "2026-09-01T00:00:00.000Z",
   updatedAt: "2026-09-01T00:00:00.000Z",
-  graduatedAt: "2026-09-05T00:00:00.000Z",
 };
 const other: PracticePhrase = { ...phrase, id: "p2", name: "サビ" };
 const initialState = usePracticeStore.getState();
@@ -83,7 +81,7 @@ function practice(active: PracticePhrase) {
   });
 }
 
-it("名前だけ直すと、名前だけが変わり、保存済みの卒業日と並び順の日時は残る", async () => {
+it("名前だけ直すと、名前だけが変わり、並び順の日時は残る", async () => {
   const onClose = open();
   fireEvent.changeText(nameInput(), "イントロ前半");
   pressSave();
@@ -92,15 +90,13 @@ it("名前だけ直すと、名前だけが変わり、保存済みの卒業日�
   expect(await saved()).toEqual({ ...phrase, name: "イントロ前半" });
 });
 
-it("「目標を上げる」では目標+10が入っていて、そのまま保存すると卒業日が消える", async () => {
+it("「目標を上げる」では目標+10が入っていて、そのまま保存できる", async () => {
   const onClose = open(true);
   expect(targetInput().props.value).toBe("130");
   pressSave();
 
   await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
-  const result = await saved();
-  expect(result?.targetBpm).toBe(130);
-  expect(result?.graduatedAt).toBeUndefined();
+  expect((await saved())?.targetBpm).toBe(130);
 });
 
 it("到達BPM以下の目標はエラーを出して保存しない", async () => {

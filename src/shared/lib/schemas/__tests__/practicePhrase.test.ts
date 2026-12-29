@@ -8,7 +8,7 @@ function makePhrase(overrides: Partial<Record<string, unknown>> = {}) {
     name: "速弾きフレーズ1",
     startSec: 10,
     endSec: 20,
-    currentBpm: 70,
+    initialBpm: 70,
     targetBpm: 110,
     playbackRate: 1.0,
     createdAt: "2026-08-10T00:00:00.000Z",
@@ -29,11 +29,9 @@ describe("practicePhrasesSchema", () => {
     expect(result.success).toBe(true);
   });
 
-  it("initialBpmとgraduatedAtを含めて通る", () => {
-    const data = [
-      makePhrase({ initialBpm: 70, graduatedAt: "2026-08-12T00:00:00.000Z" }),
-    ];
-    expect(practicePhrasesSchema.safeParse(data).success).toBe(true);
+  it("initialBpmが無ければ失敗する", () => {
+    const { initialBpm: _initialBpm, ...withoutInitialBpm } = makePhrase();
+    expect(practicePhrasesSchema.safeParse([withoutInitialBpm]).success).toBe(false);
   });
 
   it("動画IDが11文字の正しい形式でなければ失敗する", () => {
@@ -48,14 +46,8 @@ describe("practicePhrasesSchema", () => {
     );
   });
 
-  it("graduatedAtが日時として不正なら失敗する", () => {
-    expect(
-      practicePhrasesSchema.safeParse([makePhrase({ graduatedAt: "yesterday" })]).success,
-    ).toBe(false);
-  });
-
-  it("currentBpmが0以下のときは失敗する", () => {
-    const data = [makePhrase({ currentBpm: 0 })];
+  it("initialBpmが0以下のときは失敗する", () => {
+    const data = [makePhrase({ initialBpm: 0 })];
     const result = practicePhrasesSchema.safeParse(data);
     expect(result.success).toBe(false);
   });

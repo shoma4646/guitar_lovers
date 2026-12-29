@@ -15,10 +15,7 @@ import { useAnnounceOnChange } from "@/shared/hooks/useAnnounceOnChange";
 import { usePracticeStore } from "@/stores/practice";
 import { usePhraseAttempts } from "@/features/practice/api/usePhraseAttempts";
 import { usePracticePhrases } from "@/features/practice/api/usePracticePhrases";
-import {
-  resetGraduationOnTargetChange,
-  useUpdatePracticePhrase,
-} from "@/features/practice/api/useUpdatePracticePhrase";
+import { useUpdatePracticePhrase } from "@/features/practice/api/useUpdatePracticePhrase";
 import { DUPLICATE_PHRASE_NAME_MESSAGE, findDuplicatePhraseName } from "@/features/practice/lib/phraseName";
 import {
   canRaiseTarget,
@@ -47,7 +44,7 @@ const NO_PHRASES: PracticePhrase[] = [];
 function applyEditToActivePractice(phraseId: string, patch: PhraseEditPatch, attempts: PhraseAttempt[]) {
   const { activePhrasePractice: active, setActivePhrasePractice } = usePracticeStore.getState();
   if (active?.phrase.id !== phraseId) return;
-  const phrase = { ...active.phrase, ...resetGraduationOnTargetChange(patch) };
+  const phrase = { ...active.phrase, ...patch };
   setActivePhrasePractice({
     ...active,
     phrase,
@@ -69,7 +66,7 @@ export function PhraseEditSheet({ request, onClose }: Props) {
 
   const { phrase, raisesTarget } = request;
   const attempts = allAttempts.filter((a) => a.phraseId === phrase.id);
-  const reachedBpm = resolveCurrentBpm(phrase.currentBpm, attempts);
+  const reachedBpm = resolveCurrentBpm(phrase, attempts);
 
   const raisedTarget = canSave && canRaiseTarget(reachedBpm, phrase.targetBpm)
     ? String(raisedTargetBpm(phrase.targetBpm, reachedBpm))

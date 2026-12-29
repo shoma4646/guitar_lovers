@@ -34,7 +34,6 @@ const PHRASE: PracticePhrase = {
   name: "イントロ",
   startSec: 0,
   endSec: 10,
-  currentBpm: 100,
   targetBpm: 160,
   playbackRate: 1,
   createdAt: "2026-11-01T03:00:00.000Z",

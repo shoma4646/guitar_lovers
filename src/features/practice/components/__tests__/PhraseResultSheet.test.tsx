@@ -16,7 +16,7 @@ const phrase: PracticePhrase = {
   name: "イントロ",
   startSec: 0,
   endSec: 10,
-  currentBpm: 80,
+  initialBpm: 80,
   targetBpm: 120,
   playbackRate: 1,
   createdAt: "2026-09-01T00:00:00.000Z",
@@ -213,7 +213,7 @@ describe("PhraseResultSheet の文字を大きくしたときの要約行と結�
         visible
         phrase={phrase}
         bpm={85}
-        progress={{ phrase, startBpm: 80, currentBpm: 80, targetBpm: 120, progressRatio: 0, gainBpm: 0, graduatedAt: undefined }}
+        progress={{ phrase, startBpm: 80, currentBpm: 80, targetBpm: 120, progressRatio: 0, gainBpm: 0, graduatedAt: undefined, reachedAt: phrase.createdAt }}
         attempts={[]}
         phraseElapsedSeconds={60}
         completedReps={2}

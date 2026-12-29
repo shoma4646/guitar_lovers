@@ -1,7 +1,7 @@
 import { act, render, screen } from "@testing-library/react-native";
 import { AccessibilityInfo } from "react-native";
 import { usePracticeStore } from "@/stores/practice";
-import type { PracticeDraft } from "@/shared/lib/schemas/practiceDraft";
+import { PRACTICE_DRAFT_VERSION, type PracticeDraft } from "@/shared/lib/schemas/practiceDraft";
 import { PracticeTab } from "../PracticeTab";
 
 const NOTICE = "前回の続きを復元しました";
@@ -66,7 +66,7 @@ jest.mock("../TodayPhraseRows", () => ({ TodayPhraseRows: () => null }));
 jest.mock("../AllPhrasesSheet", () => ({ AllPhrasesSheet: () => null }));
 
 const VIDEO_DRAFT: PracticeDraft = {
-  version: 1,
+  version: PRACTICE_DRAFT_VERSION,
   savedAt: "2026-09-20T00:00:00.000Z",
   video: {
     id: "abc123def45",

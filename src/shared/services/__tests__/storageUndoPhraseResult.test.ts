@@ -22,7 +22,6 @@ const PHRASE: PracticePhrase = {
   startSec: 10,
   endSec: 20,
   initialBpm: 100,
-  currentBpm: 100,
   targetBpm: 120,
   playbackRate: 1,
   createdAt: "2026-09-01T00:00:00.000Z",
@@ -50,6 +49,11 @@ afterEach(() => {
   setItemMock.mockImplementation(originalSetItemImpl);
 });
 
+async function reachedBpm(id: string): Promise<number> {
+  const phrase = (await getPracticePhrases()).find((p) => p.id === id)!;
+  return resolveCurrentBpm(phrase, (await getPhraseAttempts()).filter((a) => a.phraseId === id));
+}
+
 describe("undoPhraseResult", () => {
   it("記録してから取り消すと、保存されたフレーズと記録が記録前と同じになる", async () => {
     const phrases = await getPracticePhrases();
@@ -62,46 +66,33 @@ describe("undoPhraseResult", () => {
     expect(await getPhraseAttempts()).toEqual(attempts);
   });
 
-  it.each([STORAGE_KEYS.PRACTICE_PHRASES, STORAGE_KEYS.PHRASE_ATTEMPTS])(
-    "%s の書き込みに失敗したら取り消し前の到達BPMに見え、再実行で完了する",
-    async (failingKey) => {
-      await recordPhraseResult(WRONG);
-      setItemMock.mockImplementation((key, value) =>
-        key === failingKey ? Promise.reject(new Error("disk full")) : originalSetItemImpl(key, value),
-      );
+  it("書き込みは1回だけで、失敗したら取り消し前のまま残り、再実行で完了する", async () => {
+    await recordPhraseResult(WRONG);
+    setItemMock.mockImplementation(() => Promise.reject(new Error("disk full")));
 
-      await expect(undoPhraseResult(WRONG)).rejects.toThrow("disk full");
+    await expect(undoPhraseResult(WRONG)).rejects.toThrow("disk full");
+    expect(await reachedBpm("p")).toBe(125);
 
-      const phrase = (await getPracticePhrases()).find((p) => p.id === "p")!;
-      const attempts = (await getPhraseAttempts()).filter((a) => a.phraseId === "p");
-      expect(resolveCurrentBpm(phrase.currentBpm, attempts)).toBe(125);
-
-      setItemMock.mockImplementation(originalSetItemImpl);
-      await undoPhraseResult(WRONG);
-      expect((await getPracticePhrases()).find((p) => p.id === "p")).toEqual(PHRASE);
-      expect((await getPhraseAttempts()).map((a) => a.id)).toEqual(["other-ok"]);
-    },
-  );
-
-  it.each([
-    { label: "弾けなかった", wrong: { ...WRONG, result: "ng" as const } },
-    { label: "あやしい", wrong: { ...WRONG, result: "partial" as const } },
-    { label: "到達BPMより遅い弾けた", wrong: { ...WRONG, bpm: 110 } },
-    { label: "到達BPMと同じ弾けた", wrong: { ...WRONG, bpm: 120 } },
-  ])("過去の記録が壊れて欠けていても、「$label」の取り消しでは到達BPMと卒業を変えない", async ({ wrong }) => {
-    const reached = { ...PHRASE, id: "reached", currentBpm: 120 };
-    await savePracticePhrase(reached);
-    await AsyncStorage.removeItem(STORAGE_KEYS.PHRASE_ATTEMPTS);
-    const attempt = { ...wrong, phraseId: "reached" };
-    await recordPhraseResult(attempt);
-
-    await undoPhraseResult(attempt);
-
-    expect((await getPracticePhrases()).find((p) => p.id === "reached")).toEqual(reached);
-    expect(await getPhraseAttempts()).toEqual([]);
+    setItemMock.mockImplementation(originalSetItemImpl);
+    setItemMock.mockClear();
+    await undoPhraseResult(WRONG);
+    expect(setItemMock.mock.calls.map(([key]) => key)).toEqual([STORAGE_KEYS.PHRASE_ATTEMPTS]);
+    expect((await getPhraseAttempts()).map((a) => a.id)).toEqual(["other-ok"]);
   });
 
-  it("記録した後に名前と目標BPMを編集していても、編集を残して到達BPMを戻す", async () => {
+  it("到達BPMを上げた記録を取り消すと、残りの弾けた記録の最大BPMまで下がる", async () => {
+    await recordPhraseResult({ ...WRONG, id: "earlier", bpm: 110 });
+    await recordPhraseResult(WRONG);
+    expect(await reachedBpm("p")).toBe(125);
+
+    await undoPhraseResult(WRONG);
+    expect(await reachedBpm("p")).toBe(110);
+
+    await undoPhraseResult({ id: "earlier" });
+    expect(await reachedBpm("p")).toBe(100);
+  });
+
+  it("記録した後に名前と目標BPMを編集していても、編集は残る", async () => {
     await recordPhraseResult(WRONG);
     await updatePracticePhrase("p", { name: "サビ", targetBpm: 140 });
 
@@ -114,8 +105,8 @@ describe("undoPhraseResult", () => {
     });
   });
 
-  it("フレーズが削除済みなら、ほかのフレーズと記録を変えない", async () => {
-    await undoPhraseResult({ id: "wrong", phraseId: "missing" });
+  it("記録が保存されていなければ、フレーズと記録を変えない", async () => {
+    await undoPhraseResult({ id: "wrong" });
 
     expect((await getPracticePhrases()).map((p) => p.id)).toEqual(["p", "other"]);
     expect((await getPhraseAttempts()).map((a) => a.id)).toEqual(["other-ok"]);

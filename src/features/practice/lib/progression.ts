@@ -52,21 +52,20 @@ export function getLatestAttempt(
 }
 
 /**
- * 記録を加味した到達BPMを返す
+ * フレーズの到達BPMを返す（到達BPMの唯一の算出元）
  *
- * 結果の保存と到達BPMの更新は別々の書き込みなので、記録だけ残って到達BPMが
- * 未更新の状態がありうる。「弾けた」記録の最大BPMと保存済みの到達BPMの大きい方を採る
- * @param currentBpm - フレーズに保存されている到達BPM
- * @param attempts - 対象フレーズの練習結果一覧
+ * 保存時のBPMと「弾けた」記録の最大BPMの大きい方。保存はしないため、記録を消せばその分だけ下がる
+ * @param phrase - 対象フレーズ
+ * @param attempts - 対象フレーズの練習結果一覧（順不同で可）
  */
 export function resolveCurrentBpm(
-  currentBpm: number,
+  phrase: Pick<PracticePhrase, "initialBpm">,
   attempts: PhraseAttempt[],
 ): number {
   return attempts.reduce(
     (max, attempt) =>
       attempt.result === "ok" && attempt.bpm > max ? attempt.bpm : max,
-    currentBpm,
+    phrase.initialBpm,
   );
 }
 
@@ -97,19 +96,19 @@ export function computeTodayTargetBpm(
  * フレーズの当日の目標達成状況を計算する（今日の目標BPMの唯一の算出元）
  *
  * 当日の記録を含めて目標を求めると、今日ok記録を残すたびに目標が前進して達成判定がずれるため、
- * 目標は当日より前の記録だけから求める。起点の到達BPMは保存時のBPM（initialBpm）と当日より前のok記録の大きい方
+ * 目標は当日より前の記録だけから求める
  * @param phrase - 対象フレーズ
  * @param attempts - 対象フレーズの練習結果一覧（順不同で可）
  * @param now - 「今日」を決める基準日時（通知文面なら通知が届く日時）
  */
 export function resolveTodayProgress(
-  phrase: Pick<PracticePhrase, "currentBpm" | "targetBpm" | "initialBpm">,
+  phrase: Pick<PracticePhrase, "targetBpm" | "initialBpm">,
   attempts: PhraseAttempt[],
   now: Date,
 ): TodayProgress {
   const attemptsBeforeToday = attempts.filter((a) => !isSameLocalDay(new Date(a.date), now));
   const targetBeforeToday = computeTodayTargetBpm(
-    resolveCurrentBpmBeforeToday(phrase, attemptsBeforeToday),
+    resolveCurrentBpm(phrase, attemptsBeforeToday),
     getLatestAttempt(attemptsBeforeToday),
     phrase.targetBpm,
   ) as TodayGoalBpm;
@@ -128,15 +127,13 @@ export function resolveTodayProgress(
 
 /**
  * 今回の結果を記録したと仮定したときの、翌日の目標BPMを返す
- *
- * initialBpmを持たない古いフレーズは到達BPMを起点にするため、実際の翌日の目標と異なることがある
  * @param phrase - 対象フレーズ
  * @param attempts - 対象フレーズの保存済みの練習結果一覧（順不同で可。今回の結果は含めない）
  * @param current - これから記録するBPMと結果
  * @param now - 記録する日時
  */
 export function previewNextTargetBpm(
-  phrase: Pick<PracticePhrase, "id" | "currentBpm" | "targetBpm" | "initialBpm">,
+  phrase: Pick<PracticePhrase, "id" | "targetBpm" | "initialBpm">,
   attempts: PhraseAttempt[],
   current: Pick<PhraseAttempt, "bpm" | "result">,
   now: Date,
@@ -149,28 +146,12 @@ export function previewNextTargetBpm(
     result: current.result,
   };
   const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 12);
-  // initialBpmが無いまま渡すと、到達BPMより遅いok記録だけのときに表示が到達BPMを下回る
-  const initialBpm = phrase.initialBpm ?? phrase.currentBpm;
-  return resolveTodayProgress({ ...phrase, initialBpm }, [recorded, ...attempts], tomorrow)
-    .targetBeforeToday;
-}
-
-function resolveCurrentBpmBeforeToday(
-  phrase: Pick<PracticePhrase, "currentBpm" | "initialBpm">,
-  attemptsBeforeToday: PhraseAttempt[],
-): number {
-  if (phrase.initialBpm !== undefined) {
-    return resolveCurrentBpm(phrase.initialBpm, attemptsBeforeToday);
-  }
-  // initialBpmを持たない古いデータでは、当日のok記録で書き換わったcurrentBpmを起点にすると当日分が混ざるため、
-  // 当日より前のok記録があればそれだけから再構築する
-  const okBpmsBeforeToday = attemptsBeforeToday.filter((a) => a.result === "ok").map((a) => a.bpm);
-  return okBpmsBeforeToday.length > 0 ? Math.max(...okBpmsBeforeToday) : phrase.currentBpm;
+  return resolveTodayProgress(phrase, [recorded, ...attempts], tomorrow).targetBeforeToday;
 }
 
 /**
  * フレーズが目標BPMに到達済み（卒業）かを返す
- * @param resolvedCurrentBpm - resolveCurrentBpmで記録を加味した到達BPM
+ * @param resolvedCurrentBpm - resolveCurrentBpmで求めた到達BPM
  * @param targetBpm - フレーズの目標BPM
  */
 export function isGraduated(resolvedCurrentBpm: number, targetBpm: number): boolean {
@@ -228,7 +209,7 @@ export function buildTodayMenu(
     .map((phrase) => {
       const phraseAttempts = attemptsByPhrase.get(phrase.id) ?? [];
       const latest = getLatestAttempt(phraseAttempts);
-      const resolvedCurrentBpm = resolveCurrentBpm(phrase.currentBpm, phraseAttempts);
+      const resolvedCurrentBpm = resolveCurrentBpm(phrase, phraseAttempts);
       return {
         phrase,
         attempts: phraseAttempts,
@@ -254,21 +235,20 @@ export function pickTodayPick(menu: TodayMenuEntry[]): TodayMenuEntry | undefine
 /**
  * 卒業していればその日時を返し、未卒業ならundefinedを返す
  *
- * 日時は graduatedAt → 目標BPM以上で弾けた最初の記録 → createdAt の順に採る。
- * 目標BPMを引き上げて未到達になった場合は graduatedAt が残っていても undefined を返す
+ * 日時は目標BPM以上で弾けた最初の記録の日時。保存時のBPMで既に目標に届いていれば、その到達日時との早い方
  * @param phrase - 対象フレーズ
  * @param attempts - 対象フレーズの練習結果一覧（順不同で可）
  */
 export function resolveGraduatedAt(
-  phrase: Pick<PracticePhrase, "currentBpm" | "targetBpm" | "graduatedAt" | "createdAt">,
+  phrase: Pick<PracticePhrase, "initialBpm" | "targetBpm" | "updatedAt">,
   attempts: PhraseAttempt[],
 ): string | undefined {
-  if (!isGraduated(resolveCurrentBpm(phrase.currentBpm, attempts), phrase.targetBpm)) {
+  if (!isGraduated(resolveCurrentBpm(phrase, attempts), phrase.targetBpm)) {
     return undefined;
   }
-  if (phrase.graduatedAt) return phrase.graduatedAt;
-  const firstReached = attempts
+  const reachedDates = attempts
     .filter((a) => a.result === "ok" && a.bpm >= phrase.targetBpm)
-    .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())[0];
-  return firstReached?.date ?? phrase.createdAt;
+    .map((a) => a.date);
+  if (isGraduated(phrase.initialBpm, phrase.targetBpm)) reachedDates.push(phrase.updatedAt);
+  return reachedDates.sort((a, b) => Date.parse(a) - Date.parse(b))[0];
 }

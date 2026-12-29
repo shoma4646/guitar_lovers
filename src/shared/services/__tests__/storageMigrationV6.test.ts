@@ -1,6 +1,7 @@
 import mockAsyncStorage from "@react-native-async-storage/async-storage/jest/async-storage-mock";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
+  SCHEMA_VERSION,
   STORAGE_KEYS,
   StorageValidationError,
   addFavoriteVideo,
@@ -80,7 +81,7 @@ describe("バージョン6への移行（お気に入り・最近見た動画の
     ]);
   });
 
-  it("移行後の保存値そのものも新しい形式になり、schema_versionが6になる", async () => {
+  it("移行後の保存値そのものも新しい形式になり、schema_versionが今の版になる", async () => {
     await migrateIfNeeded();
 
     expect(JSON.parse((await AsyncStorage.getItem(STORAGE_KEYS.PRACTICE_SESSIONS))!)).toEqual([
@@ -88,7 +89,7 @@ describe("バージョン6への移行（お気に入り・最近見た動画の
       { id: "s-no-video", date: "2026-10-21T07:45:00.000Z", duration: 60 },
       { id: "s-short-id", date: "2026-10-22T12:00:00.000Z", duration: 90 },
     ]);
-    expect(await AsyncStorage.getItem(STORAGE_KEYS.SCHEMA_VERSION)).toBe("6");
+    expect(await AsyncStorage.getItem(STORAGE_KEYS.SCHEMA_VERSION)).toBe(String(SCHEMA_VERSION));
   });
 
   it("日時として解釈できない値のお気に入りは、従来どおり退避キーへ移す", async () => {

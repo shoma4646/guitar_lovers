@@ -44,7 +44,6 @@ const phrase: PracticePhrase = {
   startSec: 10,
   endSec: 20,
   initialBpm: 100,
-  currentBpm: 100,
   targetBpm: 120,
   playbackRate: 1,
   createdAt: "2026-09-01T03:00:00.000Z",

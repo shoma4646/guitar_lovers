@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import { PLAYER_LOAD_TIMEOUT_MS } from "@/features/practice/hooks/usePlayerLoadTimeout";
 import { YOUTUBE_EMBED_ORIGIN } from "@/features/practice/lib/youtubeHtml";
 import { todayGoalBpm } from "@/features/practice/testing/todayGoalBpm";
-import type { PracticeDraft } from "@/shared/lib/schemas/practiceDraft";
+import { PRACTICE_DRAFT_VERSION, type PracticeDraft } from "@/shared/lib/schemas/practiceDraft";
 import type { PracticePhrase } from "@/shared/types/models";
 import { usePracticeStore } from "@/stores/practice";
 import { PracticeTab } from "../PracticeTab";
@@ -84,7 +84,7 @@ const PHRASE: PracticePhrase = {
   name: "イントロ",
   startSec: 10,
   endSec: 20,
-  currentBpm: 80,
+  initialBpm: 80,
   targetBpm: 120,
   playbackRate: 1,
   createdAt: "2026-09-01T00:00:00.000Z",
@@ -248,7 +248,7 @@ describe.each(PROCESS_GONE_EVENTS)("PracticeTab で動画の表示が落ちた�
 
 describe("前回の続きを戻した動画", () => {
   const DRAFT: PracticeDraft = {
-    version: 1,
+    version: PRACTICE_DRAFT_VERSION,
     savedAt: "2026-09-20T00:00:00.000Z",
     video: {
       id: "abc123def45",

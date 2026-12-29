@@ -57,7 +57,6 @@ describe("buildPracticePhrase", () => {
         expect(phrase.startSec).toBe(range.pointA);
         expect(phrase.endSec).toBe(range.pointB);
         expect(phrase.playbackRate).toBe(playbackRate);
-        expect(phrase.currentBpm).toBe(input.currentBpm);
         expect(phrase.initialBpm).toBe(input.currentBpm);
         expect(phrase.targetBpm).toBe(input.targetBpm);
         expect(phrase.videoTitle).not.toBe("");

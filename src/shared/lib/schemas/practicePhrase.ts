@@ -15,20 +15,17 @@ export const practicePhraseSchema = z
     startSec: z.number().nonnegative(),
     /** 区間終了（秒） */
     endSec: z.number().nonnegative(),
-    /** 現在の到達BPM */
-    currentBpm: z.number().int().min(BPM_MIN).max(BPM_MAX),
+    /** 保存時のBPM。到達BPMは保存せず、この値と「弾けた」記録から求める */
+    initialBpm: z.number().int().min(BPM_MIN).max(BPM_MAX),
     /** 目標BPM */
     targetBpm: z.number().int().min(BPM_MIN).max(BPM_MAX),
     /** 区間再生時の再生速度 */
     playbackRate: z.union(PLAYBACK_RATES.map((rate) => z.literal(rate))),
     createdAt: z.iso.datetime(),
+    /** 保存時のBPMに到達した日時。記録や編集では変えないため、新しいフレーズではcreatedAtと同じ */
     updatedAt: z.iso.datetime(),
     /** アーカイブ日時（任意）。設定されていれば今日の練習メニューと進捗一覧に表示しない（記録は保持） */
     archivedAt: z.iso.datetime().optional(),
-    /** 保存時のBPM（任意）。導入前に保存したフレーズには無い */
-    initialBpm: z.number().int().min(BPM_MIN).max(BPM_MAX).optional(),
-    /** 目標BPMに到達した日時（任意）。新たには書き込まず、卒業日は記録から求める。以前に保存された値がある既存データでは表示に使う */
-    graduatedAt: z.iso.datetime().optional(),
   })
   .refine((phrase) => phrase.startSec < phrase.endSec, {
     message: "区間の終了点は開始点より後である必要があります",

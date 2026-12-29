@@ -9,14 +9,14 @@ import { phraseAttemptsQueryKey } from "./usePhraseAttempts";
 import { practicePhrasesQueryKey } from "./usePracticePhrases";
 
 /**
- * フレーズ練習の結果を記録し、弾けた場合はフレーズの到達BPMも更新する
+ * フレーズ練習の結果を記録する
  * 対象フレーズが削除済みの場合はPhraseNotFoundErrorで失敗し、呼び出し側で案内する
  */
 export function useRecordPhraseResult() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (attempt: PhraseAttempt) => recordPhraseResult(attempt),
-    // 途中で失敗しても結果だけは保存済みのことがあるため、成否によらず取り直す
+    // 削除済みで失敗したときに一覧からも消えるよう、成否によらずフレーズも取り直す
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: phraseAttemptsQueryKey });
       queryClient.invalidateQueries({ queryKey: practicePhrasesQueryKey });

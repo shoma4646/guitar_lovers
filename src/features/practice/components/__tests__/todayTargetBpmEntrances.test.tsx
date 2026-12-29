@@ -34,7 +34,6 @@ function phrase(id: string, name: string, overrides: Partial<PracticePhrase> = {
     name,
     startSec: 10,
     endSec: 20,
-    currentBpm: REACHED_BPM,
     initialBpm: REACHED_BPM,
     targetBpm: 160,
     playbackRate: 1,
@@ -140,11 +139,10 @@ describe("練習タブの入口から始めるときのメトロノームのBPM"
 
 describe("TodayPhraseRows（全フレーズ卒業済み）", () => {
   it("練習すべき行は出さず「すべてのフレーズ N本」だけを出し、押すと全件シートを開く", () => {
-    const graduatedAt = "2026-09-02T00:00:00.000Z";
     setPhrases(
       [
-        phrase("p1", "イントロ", { currentBpm: 160, graduatedAt }),
-        phrase("p2", "サビのリフ", { currentBpm: 160, graduatedAt }),
+        phrase("p1", "イントロ", { initialBpm: 160 }),
+        phrase("p2", "サビのリフ", { initialBpm: 160 }),
       ],
       [],
     );
@@ -161,14 +159,12 @@ describe("TodayPhraseRows（全フレーズ卒業済み）", () => {
 });
 
 describe("TodayPhraseRows（今日の1本のほかに上達中が無い）", () => {
-  const graduatedAt = "2026-09-02T00:00:00.000Z";
-
   it("上達中1本＋卒業2本なら、行は出さず「すべてのフレーズ 3本」を出し、押すと全件シートを開く", () => {
     setPhrases(
       [
         phrase("p1", "イントロ"),
-        phrase("p2", "サビのリフ", { currentBpm: 160, graduatedAt }),
-        phrase("p3", "ソロ", { currentBpm: 160, graduatedAt }),
+        phrase("p2", "サビのリフ", { initialBpm: 160 }),
+        phrase("p3", "ソロ", { initialBpm: 160 }),
       ],
       [okYesterday("p1")],
     );

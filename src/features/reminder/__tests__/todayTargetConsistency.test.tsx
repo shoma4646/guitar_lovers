@@ -16,7 +16,6 @@ const mockPhrase: PracticePhrase = {
   startSec: 10,
   endSec: 20,
   initialBpm: 100,
-  currentBpm: 100,
   targetBpm: 120,
   playbackRate: 1,
   createdAt: new Date(2026, 8, 1, 12).toISOString(),

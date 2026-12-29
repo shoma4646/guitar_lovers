@@ -3,7 +3,7 @@ import { fireEvent, render, screen } from "@testing-library/react-native";
 import { BPM_MAX, BPM_MIN } from "@/shared/constants/bpm";
 import type { PhraseAttempt, PracticePhrase } from "@/shared/types/models";
 import { summarizePhraseProgress } from "@/features/progress/lib/phraseProgress";
-import { resolveCurrentBpm, resolveTodayProgress } from "@/features/practice/lib/progression";
+import { resolveTodayProgress } from "@/features/practice/lib/progression";
 import { PhraseResultSheet } from "../PhraseResultSheet";
 
 jest.mock("react-native-safe-area-context", () => ({
@@ -23,7 +23,6 @@ const basePhrase: PracticePhrase = {
   startSec: 0,
   endSec: 10,
   initialBpm: 100,
-  currentBpm: 100,
   targetBpm: 150,
   playbackRate: 1,
   createdAt: "2026-01-01T00:00:00.000Z",
@@ -87,12 +86,11 @@ describe("PhraseResultSheet の次回の目標", () => {
           initialBpm: bpmArb,
           targetBpm: bpmArb,
           records: fc.array(recordArb, { maxLength: 8 }),
-          isCurrentBpmSaved: fc.boolean(),
           bpm: bpmArb,
           result: resultArb,
           nextDayHour: fc.integer({ min: 0, max: 23 }),
         }),
-        ({ now, initialBpm, targetBpm, records, isCurrentBpmSaved, bpm, result, nextDayHour }) => {
+        ({ now, initialBpm, targetBpm, records, bpm, result, nextDayHour }) => {
           jest.setSystemTime(now);
           const attempts = records.map<PhraseAttempt>((r, i) => ({
             id: `a${i}`,
@@ -101,17 +99,13 @@ describe("PhraseResultSheet の次回の目標", () => {
             bpm: r.bpm,
             result: r.result,
           }));
-          const currentBpm = isCurrentBpmSaved ? resolveCurrentBpm(initialBpm, attempts) : initialBpm;
-          const phrase: PracticePhrase = { ...basePhrase, initialBpm, currentBpm, targetBpm };
+          const phrase: PracticePhrase = { ...basePhrase, initialBpm, targetBpm };
 
           const shown = readNextTarget(phrase, attempts, bpm, result);
 
           const recorded: PhraseAttempt = { id: "new", phraseId: phrase.id, date: now.toISOString(), bpm, result };
-          const savedPhrase = { ...phrase, currentBpm: resolveCurrentBpm(currentBpm, [recorded]) };
           const nextDay = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, nextDayHour);
-          expect(shown).toBe(
-            resolveTodayProgress(savedPhrase, [recorded, ...attempts], nextDay).targetBeforeToday,
-          );
+          expect(shown).toBe(resolveTodayProgress(phrase, [recorded, ...attempts], nextDay).targetBeforeToday);
         },
       ),
       { numRuns: 300 },

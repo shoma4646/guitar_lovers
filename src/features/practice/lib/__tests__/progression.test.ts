@@ -14,16 +14,13 @@ import type { PhraseAttempt, PracticePhrase } from "@/shared/types/models";
 /** どの記録よりも後の日時（記録はすべて「今日より前」になる） */
 const NOW = new Date("2026-09-30T12:00:00.000Z");
 
-type GraduationInput = Pick<
-  PracticePhrase,
-  "currentBpm" | "targetBpm" | "graduatedAt" | "createdAt"
->;
+type GraduationInput = Pick<PracticePhrase, "initialBpm" | "targetBpm" | "updatedAt">;
 
 function makeGraduationInput(overrides: Partial<GraduationInput> = {}): GraduationInput {
   return {
-    currentBpm: 90,
+    initialBpm: 90,
     targetBpm: 110,
-    createdAt: "2026-08-01T00:00:00.000Z",
+    updatedAt: "2026-08-01T00:00:00.000Z",
     ...overrides,
   };
 }
@@ -47,7 +44,7 @@ function makePhrase(overrides: Partial<PracticePhrase> = {}): PracticePhrase {
     name: "フレーズ",
     startSec: 10,
     endSec: 20,
-    currentBpm: 70,
+    initialBpm: 70,
     targetBpm: 120,
     playbackRate: 1,
     createdAt: "2026-08-01T00:00:00.000Z",
@@ -75,20 +72,20 @@ describe("getLatestAttempt", () => {
 });
 
 describe("resolveCurrentBpm", () => {
-  it("記録が無ければ保存済みの到達BPMを返す", () => {
-    expect(resolveCurrentBpm(80, [])).toBe(80);
+  it("記録が無ければ保存時のBPMを返す", () => {
+    expect(resolveCurrentBpm({ initialBpm: 80 }, [])).toBe(80);
   });
 
-  it("弾けた記録の最大BPMが保存済みより高ければそちらを採る", () => {
+  it("弾けた記録の最大BPMが保存時のBPMより高ければそちらを採る", () => {
     const attempts = [
       makeAttempt({ id: "1", bpm: 120, result: "ok" }),
       makeAttempt({ id: "2", bpm: 150, result: "ng" }),
     ];
-    expect(resolveCurrentBpm(80, attempts)).toBe(120);
+    expect(resolveCurrentBpm({ initialBpm: 80 }, attempts)).toBe(120);
   });
 
-  it("弾けた記録が保存済みより低ければ後退しない", () => {
-    expect(resolveCurrentBpm(80, [makeAttempt({ bpm: 60, result: "ok" })])).toBe(80);
+  it("弾けた記録が保存時のBPMより低ければ後退しない", () => {
+    expect(resolveCurrentBpm({ initialBpm: 80 }, [makeAttempt({ bpm: 60, result: "ok" })])).toBe(80);
   });
 });
 
@@ -151,7 +148,7 @@ describe("isGraduated", () => {
 
 describe("buildTodayMenu", () => {
   it("各行の到達BPMは、ok・partial・ngが混ざった記録のうちそのフレーズのokだけを反映する", () => {
-    const phrases = [makePhrase({ id: "p1", currentBpm: 90 }), makePhrase({ id: "p2", currentBpm: 100 })];
+    const phrases = [makePhrase({ id: "p1", initialBpm: 90 }), makePhrase({ id: "p2", initialBpm: 100 })];
     const attempts = [
       makeAttempt({ id: "1", phraseId: "p1", result: "ok", bpm: 110, date: "2026-08-02T00:00:00.000Z" }),
       makeAttempt({ id: "2", phraseId: "p1", result: "partial", bpm: 130 }),
@@ -168,7 +165,7 @@ describe("buildTodayMenu", () => {
     expect(byId.get("p2")?.resolvedCurrentBpm).toBe(100);
     for (const entry of menu) {
       const own = attempts.filter((a) => a.phraseId === entry.phrase.id);
-      expect(entry.resolvedCurrentBpm).toBe(resolveCurrentBpm(entry.phrase.currentBpm, own));
+      expect(entry.resolvedCurrentBpm).toBe(resolveCurrentBpm(entry.phrase, own));
       expect(entry.attempts).toEqual(own);
     }
   });
@@ -189,11 +186,11 @@ describe("buildTodayMenu", () => {
         fc.tuple(...phraseIds.map(() => fc.integer({ min: BPM_MIN, max: BPM_MAX }))),
         fc.array(attemptArb, { maxLength: 30 }),
         (currentBpms, attempts) => {
-          const phrases = phraseIds.map((id, i) => makePhrase({ id, currentBpm: currentBpms[i] }));
+          const phrases = phraseIds.map((id, i) => makePhrase({ id, initialBpm: currentBpms[i] }));
           for (const entry of buildTodayMenu(phrases, attempts, NOW)) {
             const own = attempts.filter((a) => a.phraseId === entry.phrase.id);
             expect(entry.attempts).toEqual(own);
-            expect(entry.resolvedCurrentBpm).toBe(resolveCurrentBpm(entry.phrase.currentBpm, own));
+            expect(entry.resolvedCurrentBpm).toBe(resolveCurrentBpm(entry.phrase, own));
           }
         },
       ),
@@ -211,7 +208,7 @@ describe("buildTodayMenu", () => {
 
   it("前回あやしい/弾けなかった → 記録あり → 未記録 → 目標到達済みの順に並ぶ", () => {
     const phrases = [
-      makePhrase({ id: "graduated", currentBpm: 120, targetBpm: 120 }),
+      makePhrase({ id: "graduated", initialBpm: 120, targetBpm: 120 }),
       makePhrase({ id: "fresh" }),
       makePhrase({ id: "stale" }),
       makePhrase({ id: "retry" }),
@@ -272,7 +269,7 @@ describe("buildTodayMenu", () => {
 
   it("目標BPM到達済みなら最後の結果がngでも末尾に回る", () => {
     const phrases = [
-      makePhrase({ id: "graduated", currentBpm: 120, targetBpm: 120 }),
+      makePhrase({ id: "graduated", initialBpm: 120, targetBpm: 120 }),
       makePhrase({ id: "fresh" }),
     ];
     const attempts = [makeAttempt({ phraseId: "graduated", result: "ng", bpm: 120 })];
@@ -281,9 +278,9 @@ describe("buildTodayMenu", () => {
     expect(menu[1].priority).toBe("graduated");
   });
 
-  it("保存済みの到達BPMが未更新でも、弾けた記録で目標に届いていれば到達済みとする", () => {
+  it("弾けた記録で目標に届いていれば到達済みとする", () => {
     const menu = buildTodayMenu(
-      [makePhrase({ currentBpm: 100, targetBpm: 120 })],
+      [makePhrase({ initialBpm: 100, targetBpm: 120 })],
       [makeAttempt({ result: "ok", bpm: 120 })],
       NOW,
     );
@@ -302,7 +299,7 @@ describe("buildTodayMenu", () => {
 
   it("今日の目標BPMは記録を加味した到達BPMから算出する", () => {
     const menu = buildTodayMenu(
-      [makePhrase({ currentBpm: 70, targetBpm: 120 })],
+      [makePhrase({ initialBpm: 70, targetBpm: 120 })],
       [makeAttempt({ result: "ok", bpm: 80 })],
       NOW,
     );
@@ -321,7 +318,7 @@ describe("pickTodayPick", () => {
   });
 
   it("全件が目標BPM到達済みならundefinedを返す", () => {
-    const menu = buildTodayMenu([makePhrase({ currentBpm: 120, targetBpm: 120 })], [], NOW);
+    const menu = buildTodayMenu([makePhrase({ initialBpm: 120, targetBpm: 120 })], [], NOW);
     expect(pickTodayPick(menu)).toBeUndefined();
   });
 
@@ -335,16 +332,7 @@ describe("resolveGraduatedAt", () => {
     expect(resolveGraduatedAt(makeGraduationInput(), [])).toBeUndefined();
   });
 
-  it("保存済みのgraduatedAtがあればそれを返す", () => {
-    const phrase = makeGraduationInput({
-      currentBpm: 110,
-      graduatedAt: "2026-08-05T00:00:00.000Z",
-    });
-    const attempts = [makeAttempt({ bpm: 110, date: "2026-08-03T00:00:00.000Z" })];
-    expect(resolveGraduatedAt(phrase, attempts)).toBe("2026-08-05T00:00:00.000Z");
-  });
-
-  it("graduatedAtが無ければ目標BPM以上で弾けた最初の記録の日時を返す", () => {
+  it("目標BPM以上で弾けた最初の記録の日時を返す", () => {
     const attempts = [
       makeAttempt({ id: "late", bpm: 115, date: "2026-08-09T00:00:00.000Z" }),
       makeAttempt({ id: "partial", bpm: 110, result: "partial", date: "2026-08-02T00:00:00.000Z" }),
@@ -356,30 +344,24 @@ describe("resolveGraduatedAt", () => {
     );
   });
 
-  it("記録なしで保存時から目標以上ならcreatedAtを返す", () => {
-    const phrase = makeGraduationInput({ currentBpm: 120, targetBpm: 110 });
+  it("保存時から目標以上なら保存した日時を返し、後から弾けた記録を足しても前進しない", () => {
+    const phrase = makeGraduationInput({ initialBpm: 120, targetBpm: 110 });
     expect(resolveGraduatedAt(phrase, [])).toBe("2026-08-01T00:00:00.000Z");
+    const later = makeAttempt({ bpm: 120, date: "2026-08-20T00:00:00.000Z" });
+    expect(resolveGraduatedAt(phrase, [later])).toBe("2026-08-01T00:00:00.000Z");
   });
 
-  it("目標BPMを引き上げて未到達になれば、古いgraduatedAtが残っていても未卒業", () => {
+  it("目標BPMを引き上げて未到達になれば未卒業", () => {
     const phrase = makeGraduationInput({
-      currentBpm: 110,
+      initialBpm: 110,
       targetBpm: 130,
-      graduatedAt: "2026-08-05T00:00:00.000Z",
     });
     const attempts = [makeAttempt({ bpm: 110 })];
     expect(resolveGraduatedAt(phrase, attempts)).toBeUndefined();
   });
 
-  it("到達BPMが未更新でも弾けた記録で目標に届いていれば卒業", () => {
-    const attempts = [makeAttempt({ bpm: 110, date: "2026-08-06T00:00:00.000Z" })];
-    expect(resolveGraduatedAt(makeGraduationInput({ currentBpm: 90 }), attempts)).toBe(
-      "2026-08-06T00:00:00.000Z",
-    );
-  });
-
-  it("graduatedAt未保存の到達済みフレーズへ新しい記録を追加しても、卒業日は最初の到達日のまま", () => {
-    const phrase = makeGraduationInput({ currentBpm: 90 });
+  it("到達済みフレーズへ新しい記録を追加しても、卒業日は最初の到達日のまま", () => {
+    const phrase = makeGraduationInput({ initialBpm: 90 });
     const firstReached = makeAttempt({ id: "first", bpm: 110, date: "2026-08-04T00:00:00.000Z" });
     const today = makeAttempt({ id: "today", bpm: 115, date: "2026-08-20T00:00:00.000Z" });
     expect(resolveGraduatedAt(phrase, [firstReached, today])).toBe("2026-08-04T00:00:00.000Z");
@@ -402,13 +384,10 @@ describe("「あやしい」「弾けなかった」の記録は到達BPMを上�
   const phraseArb = fc
     .record({
       id: fc.constantFrom(...PHRASE_IDS),
-      currentBpm: bpmArb,
       targetBpm: bpmArb,
-      initialBpm: fc.option(bpmArb, { nil: undefined }),
+      initialBpm: bpmArb,
     })
-    .map(({ id, currentBpm, targetBpm, initialBpm }) =>
-      makePhrase({ id, currentBpm, targetBpm, initialBpm }),
-    );
+    .map((overrides) => makePhrase(overrides));
   const phrasesArb = fc.uniqueArray(phraseArb, {
     minLength: 1,
     maxLength: PHRASE_IDS.length,
@@ -452,8 +431,8 @@ describe("「あやしい」「弾けなかった」の記録は到達BPMを上�
           for (const phrase of phrases) {
             const before = attemptsOf(base, phrase.id);
             const after = attemptsOf(withExtra, phrase.id);
-            const bpmBefore = resolveCurrentBpm(phrase.currentBpm, before);
-            const bpmAfter = resolveCurrentBpm(phrase.currentBpm, after);
+            const bpmBefore = resolveCurrentBpm(phrase, before);
+            const bpmAfter = resolveCurrentBpm(phrase, after);
             expect(bpmAfter).toBe(bpmBefore);
             expect(isGraduated(bpmAfter, phrase.targetBpm)).toBe(
               isGraduated(bpmBefore, phrase.targetBpm),
@@ -477,10 +456,10 @@ describe("「あやしい」「弾けなかった」の記録は到達BPMを上�
   });
 
   it("目標120のフレーズを120で「あやしい」と記録しても卒業しない", () => {
-    const phrase = makePhrase({ currentBpm: 110, targetBpm: 120 });
+    const phrase = makePhrase({ initialBpm: 110, targetBpm: 120 });
     const partial = makeAttempt({ bpm: 120, result: "partial" });
 
-    expect(resolveCurrentBpm(phrase.currentBpm, [partial])).toBe(110);
+    expect(resolveCurrentBpm(phrase, [partial])).toBe(110);
     expect(resolveGraduatedAt(phrase, [partial])).toBeUndefined();
     expect(buildTodayMenu([phrase], [partial], NOW)[0].priority).toBe("retry");
   });

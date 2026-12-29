@@ -13,7 +13,7 @@ function phraseOf(id: string, overrides: Partial<PracticePhrase> = {}): Practice
     name: `フレーズ${id}`,
     startSec: 10,
     endSec: 20,
-    currentBpm: 80,
+    initialBpm: 80,
     targetBpm: 120,
     playbackRate: 1,
     createdAt: "2026-09-01T00:00:00.000Z",
@@ -127,7 +127,7 @@ describe("今日のメニューの本数は、一覧の見出し・練習中の�
   });
 
   it("前に卒業したフレーズが混ざっても、今日の本数には入れず別の見出しに分ける", () => {
-    mockPhrases = [...phrases, phraseOf("4", { currentBpm: 120, initialBpm: 120 })];
+    mockPhrases = [...phrases, phraseOf("4", { initialBpm: 120 })];
     mockAttempts = [];
 
     expect(readCounts(phrases[0])).toEqual({
@@ -153,7 +153,7 @@ describe("今日のメニューの本数は、一覧の見出し・練習中の�
 
 describe("今日の1本が無いとき", () => {
   it("全フレーズ卒業済みなら、一覧の見出しは出さず、練習中のヘッダーは残り0本にする", () => {
-    const graduated = phraseOf("1", { currentBpm: 120 });
+    const graduated = phraseOf("1", { initialBpm: 120 });
     mockPhrases = [graduated];
     mockAttempts = [];
     const rows = render(<TodayPhraseRows onEditPhrase={jest.fn()} onStartPhrase={jest.fn()} onOpenAllPhrases={jest.fn()} />);

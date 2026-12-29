@@ -29,7 +29,6 @@ import {
   type TunerSettings,
 } from "@/shared/lib/schemas/tunerSettings";
 import { isYouTubeVideoId } from "@/shared/lib/schemas/youtubeVideoId";
-import { rebuildReachedState } from "@/shared/lib/reachedState";
 import { clampBpm } from "@/shared/constants/bpm";
 import { PLAYBACK_RATES } from "@/shared/constants/playback";
 
@@ -291,8 +290,9 @@ async function writeObject(key: string, value: unknown): Promise<void> {
  * 5: 保存データの動画IDをYouTubeの11文字に限定した
  * 6: お気に入り・最近視聴した動画の日時をISO 8601に、練習セッションの動画IDをYouTubeの11文字に限定し、
  *    練習セッションの使っていない項目（videoUrl・videoTitle）を除いた
+ * 7: 練習フレーズの保存時のBPM（initialBpm）を必須にし、記録から求める到達BPM（currentBpm）と卒業日時（graduatedAt）を除いた
  */
-export const SCHEMA_VERSION = 6;
+export const SCHEMA_VERSION = 7;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -461,6 +461,64 @@ async function migrateToV6(): Promise<void> {
   });
 }
 
+/**
+ * 到達BPMを保存していた旧データから、保存時のBPMを決める
+ *
+ * 記録から求め直した到達BPMが旧データの到達BPMと同じになる値を返す。
+ * 記録の最大BPMより到達BPMが高いとき（記録が欠けている、または保存時のBPMのまま）は、到達BPMを保存時のBPMとする。
+ * 保存時のBPMが無いときは、到達BPMが一度も上がっていなければその値、上がっていれば最初の記録のBPMで補う
+ * @param wasRaised - 保存してから到達BPMが上がったことがあるか
+ */
+function resolveInitialBpmForV7(
+  currentBpm: number,
+  initialBpm: unknown,
+  wasRaised: boolean,
+  attempts: PhraseAttempt[]
+): number {
+  const okBpms = attempts.filter((a) => a.result === "ok").map((a) => a.bpm);
+  if (currentBpm > Math.max(0, ...okBpms)) return currentBpm;
+  if (typeof initialBpm === "number") return Math.min(initialBpm, currentBpm);
+  if (!wasRaised) return currentBpm;
+  const [first] = [...attempts].sort((a, b) => Date.parse(a.date) - Date.parse(b.date));
+  return Math.min(first.bpm, currentBpm);
+}
+
+/**
+ * バージョン7への移行: 練習フレーズの保存時のBPMを埋め、記録から求める到達BPMと卒業日時を消す
+ * 保存時から目標に届いている扱いになるフレーズは、記録から卒業日を求められないため、卒業日時をupdatedAtへ移して残す
+ */
+async function migrateToV7(): Promise<void> {
+  const attemptsByPhrase = new Map<string, PhraseAttempt[]>();
+  for (const item of (await readRawArray(STORAGE_KEYS.PHRASE_ATTEMPTS)) ?? []) {
+    const attempt = phraseAttemptSchema.safeParse(item).data;
+    if (!attempt) continue;
+    const list = attemptsByPhrase.get(attempt.phraseId);
+    if (list) list.push(attempt);
+    else attemptsByPhrase.set(attempt.phraseId, [attempt]);
+  }
+
+  await rewriteRawList(STORAGE_KEYS.PRACTICE_PHRASES, (item) => {
+    if (!isRecord(item)) return item;
+    const { currentBpm: rawCurrentBpm, graduatedAt: rawGraduatedAt, ...rest } = item;
+    const currentBpm = normalizeBpm(rawCurrentBpm);
+    // 版番号の書き込みだけ失敗した後の再実行では、移行済みのフレーズがここへ来る
+    if (typeof currentBpm !== "number") return item;
+    const initialBpm = resolveInitialBpmForV7(
+      currentBpm,
+      normalizeBpm(item.initialBpm),
+      item.updatedAt !== item.createdAt,
+      attemptsByPhrase.get(String(item.id)) ?? []
+    );
+    const graduatedAt = z.iso.datetime().safeParse(rawGraduatedAt).data;
+    const isGraduatedFromStart = typeof item.targetBpm === "number" && initialBpm >= item.targetBpm;
+    return {
+      ...rest,
+      initialBpm,
+      ...(graduatedAt !== undefined && isGraduatedFromStart ? { updatedAt: graduatedAt } : {}),
+    };
+  });
+}
+
 /** スキーマバージョンを確認し、古ければ移行してバージョンを書く。失敗時は例外を伝播する */
 async function ensureMigratedUnlocked(): Promise<void> {
   const stored = await AsyncStorage.getItem(STORAGE_KEYS.SCHEMA_VERSION);
@@ -481,6 +539,9 @@ async function ensureMigratedUnlocked(): Promise<void> {
   }
   if (version < 6) {
     await migrateToV6();
+  }
+  if (version < 7) {
+    await migrateToV7();
   }
   await AsyncStorage.setItem(STORAGE_KEYS.SCHEMA_VERSION, String(SCHEMA_VERSION));
 }
@@ -828,70 +889,30 @@ async function savePhraseAttemptUnlocked(attempt: PhraseAttempt): Promise<void> 
 }
 
 /**
- * フレーズ練習の結果を記録し、弾けた場合はフレーズの到達BPMを引き上げる
+ * フレーズ練習の結果を記録する。到達BPMは記録から求めるため、書き込みは練習結果の1回だけ
  * 対象フレーズが無ければ例外にする（削除済みフレーズへの孤児記録を防ぐ）。
- * attemptのIDをキーにした置き換え保存なので、途中で失敗しても再実行できる。
- * 結果を先に保存するため、途中失敗で残るのは「記録はあるが到達BPM未更新」の状態だけで、
- * 読み出し側はresolveCurrentBpmで記録から到達BPMを補って整合させる
+ * attemptのIDをキーにした置き換え保存なので、途中で失敗しても再実行できる
  * @param attempt - 記録する練習結果
  */
 export function recordPhraseResult(attempt: PhraseAttempt): Promise<void> {
   return serialized(async () => {
     const phrases = await loadPracticePhrases();
-    const phrase = phrases.find((p) => p.id === attempt.phraseId);
-    if (!phrase) {
+    if (!phrases.some((p) => p.id === attempt.phraseId)) {
       throw new PhraseNotFoundError();
     }
-
-    // 結果の保存はフレーズ一覧を書き換えないため、先に読んだ一覧を書き戻しに使い回せる
     await savePhraseAttemptUnlocked(attempt);
-    if (attempt.result === "ok" && phrase.currentBpm < attempt.bpm) {
-      await writePatchedPhrase(phrases, phrase.id, {
-        currentBpm: attempt.bpm,
-        updatedAt: attempt.date,
-      });
-    }
   });
 }
 
-/** 到達BPMを今の値へ上げた記録か。同じBPMで弾けただけの記録とは、更新日時が記録の日時と一致するかで見分ける */
-function didRaiseReachedBpm(attempt: PhraseAttempt, phrase: PracticePhrase): boolean {
-  if (attempt.result !== "ok") return false;
-  // 到達BPMを書く前に保存が止まった記録は、保存済みの到達BPMより速いまま残る
-  if (attempt.bpm > phrase.currentBpm) return true;
-  return attempt.bpm === phrase.currentBpm && attempt.date === phrase.updatedAt;
-}
-
 /**
- * 記録したフレーズ練習の結果を1件取り消し、フレーズの到達BPMを残りの記録に合わせて戻す
- * フレーズを先に書くため、途中で失敗しても記録が残っている間は読み出し側で取り消し前の値に補われ、再実行で完了できる
+ * 記録したフレーズ練習の結果を1件取り消す。保存されていなければ何もしない
  * @param attempt - 取り消す練習結果
  */
-export function undoPhraseResult(
-  attempt: Pick<PhraseAttempt, "id" | "phraseId">
-): Promise<void> {
+export function undoPhraseResult(attempt: Pick<PhraseAttempt, "id">): Promise<void> {
   return serialized(async () => {
     const attempts = await loadPhraseAttempts();
-    const undone = attempts.find((a) => a.id === attempt.id);
-    if (!undone) return;
-    const remaining = attempts.filter((a) => a.id !== undone.id);
-
-    const phrases = await loadPracticePhrases();
-    const phrase = phrases.find((p) => p.id === undone.phraseId);
-    // 過去の記録が欠けていると求め直した値は下がるため、到達BPMを上げていない記録の取り消しでは触らない
-    if (phrase && didRaiseReachedBpm(undone, phrase)) {
-      const rebuilt = rebuildReachedState(
-        phrase,
-        remaining.filter((a) => a.phraseId === phrase.id)
-      );
-      if (rebuilt !== phrase) {
-        await writeList(
-          STORAGE_KEYS.PRACTICE_PHRASES,
-          phrases.map((p) => (p.id === rebuilt.id ? rebuilt : p))
-        );
-      }
-    }
-
+    const remaining = attempts.filter((a) => a.id !== attempt.id);
+    if (remaining.length === attempts.length) return;
     await writeList(STORAGE_KEYS.PHRASE_ATTEMPTS, remaining);
   });
 }

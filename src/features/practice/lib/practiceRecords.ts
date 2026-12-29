@@ -19,7 +19,6 @@ export function buildPracticePhrase(params: {
     name: input.name,
     startSec: range.pointA,
     endSec: range.pointB,
-    currentBpm: input.currentBpm,
     initialBpm: input.currentBpm,
     targetBpm: input.targetBpm,
     playbackRate,

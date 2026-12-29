@@ -88,11 +88,9 @@ describe("TodayPickCard（全フレーズ卒業済み）", () => {
         name: "速弾きのリフ",
         startSec: 0,
         endSec: 10,
-        currentBpm: 160,
-        initialBpm: 120,
+        initialBpm: 160,
         targetBpm: 160,
         playbackRate: 1,
-        graduatedAt: "2026-09-02T00:00:00.000Z",
         createdAt: "2026-09-01T00:00:00.000Z",
         updatedAt: "2026-09-02T00:00:00.000Z",
       },
@@ -137,7 +135,6 @@ describe("TodayPickCard（今日の1本の進捗バー）", () => {
         name: "速弾きのリフ",
         startSec: 0,
         endSec: 10,
-        currentBpm: 155,
         initialBpm: 120,
         targetBpm: 240,
         playbackRate: 1,
@@ -187,8 +184,7 @@ describe("TodayPickCard（前回BPM → 今日の目標が文字サイズを大�
         name: "速弾きのリフ",
         startSec: 0,
         endSec: 10,
-        currentBpm: 150,
-        initialBpm: 120,
+        initialBpm: 150,
         targetBpm: 180,
         playbackRate: 1,
         createdAt: "2026-09-01T00:00:00.000Z",
@@ -230,7 +226,6 @@ describe("TodayPickCard（理由の行と区間時刻が切れない）", () => 
         name: "速弾きのリフ",
         startSec: 10,
         endSec: 20,
-        currentBpm: 155,
         initialBpm: 120,
         targetBpm: 240,
         playbackRate: 1,
@@ -307,7 +302,6 @@ describe("TodayPickCard（読み上げのまとまり）", () => {
         name: "速弾きのリフ",
         startSec: 12,
         endSec: 80,
-        currentBpm: 100,
         initialBpm: 80,
         targetBpm: 120,
         playbackRate: 1,
@@ -315,16 +309,18 @@ describe("TodayPickCard（読み上げのまとまり）", () => {
         updatedAt: "2026-09-01T00:00:00.000Z",
       },
     ];
-    mockAttemptsQuery.data = [];
+    mockAttemptsQuery.data = [
+      { id: "a1", phraseId: "p1", date: "2026-09-02T00:00:00.000Z", bpm: 100, result: "ok" },
+    ];
     render(<TodayPickCard onEditPhrase={jest.fn()} onStartPhrase={jest.fn()} onTryPreset={jest.fn()} onOpenAddVideo={jest.fn()} />);
   });
 
   it("読み上げ要素は見出し・フレーズ・BPM・進捗バー・開始ボタンの5つ", () => {
     const readable = collectReadableElements(screen.getByTestId("today-pick-card"));
     expect(readable.map((node) => node.props.accessibilityLabel ?? node.props.accessibilityRole)).toEqual([
-      "今日の1本。まだ記録がありません。目標まであと40BPM",
+      "今日の1本。前回は弾けたフレーズ。目標まであと15BPM",
       "速弾きのリフ、練習動画、12秒から1分20秒",
-      "前回100BPM、今日の目標80BPM",
+      "前回100BPM、今日の目標105BPM",
       "速弾きのリフの進捗、開始80から目標120のうち現在100",
       "この1本から始める",
     ]);
@@ -334,7 +330,7 @@ describe("TodayPickCard（読み上げのまとまり）", () => {
     const bpmRow = screen.getByTestId("today-pick-bpm-row");
 
     expect(bpmRow.props.accessible).toBe(true);
-    expect(bpmRow.props.accessibilityLabel).toBe("前回100BPM、今日の目標80BPM");
+    expect(bpmRow.props.accessibilityLabel).toBe("前回100BPM、今日の目標105BPM");
     expect(bpmRow.props.accessibilityLabel).not.toContain("→");
   });
 

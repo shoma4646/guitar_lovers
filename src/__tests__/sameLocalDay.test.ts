@@ -72,7 +72,7 @@ describe("1年前の同じ日付の記録を今日として扱わない", () => 
 
   it("resolveTodayProgress は1年前のok記録を今日の最高BPMに含めず、目標はその記録から前進させる", () => {
     const progress = resolveTodayProgress(
-      { currentBpm: 130, targetBpm: 140, initialBpm: 100 },
+      { targetBpm: 140, initialBpm: 100 },
       [attempt(oneYearAgoEvening, 130)],
       now,
     );

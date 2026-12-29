@@ -92,7 +92,7 @@ React Native の post-install フックがプロジェクト配下の `Info.plis
 除外対象が `build/` `Pods` `.bundle` 等に限られており、ビルド成果物のバイナリ plist に当たって
 `invalid byte sequence in UTF-8` で落ちるため。踏んでしまった場合は該当ディレクトリを削除すれば直る。
 
-- [ ] 注意: 旧ビルドへ戻すとフレーズの初期BPM・卒業日・回数が失われる（`SCHEMA_VERSION`据え置きのため）
+- [ ] 注意: 保存データを`SCHEMA_VERSION` 7へ移行した端末で6以前のビルドへ戻すと、フレーズが形式違反として退避され、一覧から消える
 - [ ] `mise exec -- npx tsc --noEmit` が通ることを確認する
 - [ ] `mise exec -- npx expo lint` が通ることを確認する
 - [ ] テストスイートが通ることを確認する
