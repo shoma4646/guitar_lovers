@@ -124,6 +124,37 @@ describe("useReminderPermissionPrompt", () => {
     expect(Alert.alert).not.toHaveBeenCalled();
   });
 
+  describe("バックアップから別の端末へ移した後（ONなのにOSへ未依頼）", () => {
+    beforeEach(async () => {
+      getPermissionsAsync.mockResolvedValue({ granted: false, canAskAgain: true, status: "undetermined" });
+      await updateReminderSettings({ enabled: true, permissionPromptedAt: "2026-09-01T00:00:00.000Z" });
+    });
+
+    const pressButton = async (text: string) => {
+      const buttons = (Alert.alert as jest.Mock).mock.calls[0][2] as { text: string; onPress: () => void }[];
+      await act(async () => buttons.find((b) => b.text === text)?.onPress());
+    };
+
+    it("もう一度確認を出し、受け取ると答えたらOSへ依頼する", async () => {
+      const prompt = renderPrompt();
+      await act(() => prompt.current());
+      await pressButton("通知を受け取る");
+
+      await waitFor(() => expect(requestPermissionsAsync).toHaveBeenCalledTimes(1));
+    });
+
+    it("今はしないと答えたらOFFにし、次の保存では尋ねない", async () => {
+      const prompt = renderPrompt();
+      await act(() => prompt.current());
+      await pressButton("今はしない");
+      await waitFor(async () => expect((await getReminderSettings()).enabled).toBe(false));
+
+      await act(() => prompt.current());
+
+      expect(Alert.alert).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it("設定画面ですでにONにしていれば何も出さない", async () => {
     getPermissionsAsync.mockResolvedValue({ granted: true, canAskAgain: true, status: "granted" });
     await updateReminderSettings({ enabled: true });

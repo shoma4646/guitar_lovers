@@ -32,11 +32,12 @@ Guitar Loversをストア公開するための作業一覧。上から順に進�
 
 - [ ] Google Cloud Consoleで本アプリ用のプロジェクトを1つ作り、YouTubeの規約上の問い合わせに答えられるようにする（IFrame Player APIと、動画の名前を調べるoEmbedだけを使う今はAPIキーは不要で、アプリにも埋め込まない）
 - [ ] iOS・Androidの実機でプリセット動画（`assets/json/practice_presets.json`）を全て再生し、次を確認する
-  - [ ] エラー（101・150・153）が出ない。再生元として名乗る値をアプリのID（`https://jp.shoma.guitarlovers`）にしてあるため、153が出たら`YOUTUBE_EMBED_ORIGIN`を見直す
+  - [ ] エラー（101・150・153）が出ない。再生元として名乗る値をアプリのID（`https://jp.shoma.guitarlovers`）にしてあるため、153が出たら`YOUTUBE_EMBED_ORIGIN`と、プレイヤーの`host`（`youtube-nocookie.com`）を見直す
+  - [ ] プレイヤーの読み込み先が`youtube-nocookie.com`になっている（iOSはSafariのWebインスペクタ、Androidは`chrome://inspect`で見る）。ポリシーと申告はこれを前提にしている
   - [ ] アプリに出るタイトルが、YouTube上のタイトルと同じになっている（違うものは直し、再生できないものは差し替える）
 - [ ] URLから開いた動画に、数秒でYouTube上の名前が付くことを確認する
 - [ ] 設定の「ご意見・不具合を送る」でメールの作成画面が開き、件名と本文の日本語・改行が崩れないことを確認する。メールアプリの無い端末では、アドレスをコピーできる案内が出ることを確認する
-- [ ] iPhoneをiCloudかパソコンのバックアップから復元し、フレーズと練習の記録が戻ることを確認する（入れ替えられる端末があるとき）
+- [ ] iPhoneをiCloudかパソコンのバックアップから復元し、フレーズと練習の記録が戻ること、リマインドがONだったときはフレーズを保存すると通知の許可をもう一度尋ねることを確認する（入れ替えられる端末があるとき）
 - [ ] 初回の起動で同意画面が出て、3つのリンクが開け、同意した後は起動し直しても出ないことを確認する
 
 ## (d) App Store Connect
@@ -53,11 +54,13 @@ Guitar Loversをストア公開するための作業一覧。上から順に進�
 - [ ] App Privacy（プライバシー情報）は「データを収集する」とし、次のとおり答える。アプリの機能として使うWebViewでの収集は、YouTube/Googleによるものでも申告の対象になる（[App privacy details](https://developer.apple.com/support/app-privacy-on-the-app-store/)の「Your app has web views」）
   - 使用状況データ（Usage Data）: 製品の操作（Product Interaction。動画の視聴）、広告データ（Advertising Data）
   - 識別子（Identifiers）: デバイスID（Device ID）
+  - 位置情報（Location）: おおよその位置（Coarse Location。IPアドレスからYouTube/Googleが地域を推定しうるため）
   - 診断（Diagnostics）: その他の診断データ（Other Diagnostic Data）
   - 目的: アプリの機能、分析、サードパーティ広告（YouTubeのプレイヤー内の広告）
   - ユーザーにリンクされるか: はい（YouTube/Google側で切り離されると確かめられないため、控えめに答える）
-  - トラッキングに使うか: いいえ。視聴を広告の個人向け表示に使わないプライバシー強化モード（`youtube-nocookie.com`）で埋め込んでいるため。`youtube.com`へ戻すなら、答えを「はい」にしてApp Tracking Transparencyの許可も実装する
-  - 練習の記録・マイクの音声: 端末の外へ送らないため申告しない。問い合わせのメールは、利用者がメールアプリから自分で送るため申告しない
+  - トラッキングに使うか: いいえ。視聴を広告の個人向け表示に使わないプライバシー強化モード（`youtube-nocookie.com`）で埋め込んでいるため。広告の効果測定に使われないことまでは確かめられておらず、`iframe_api`・サムネイル・名前の問い合わせは通常のドメインのままなので、提出の前に本人が判断する。`youtube.com`へ戻すなら、答えを「はい」にしてApp Tracking Transparencyの許可も実装する
+  - 練習の記録・マイクの音声: 端末の外へ送らないため申告しない。問い合わせのメールは、広告やトラッキングに使わず、まれで任意で、主な機能ではなく、利用者が内容を見て毎回自分で送るため、任意開示の条件を満たすとみて申告しない
+- [ ] App Privacyの回答が決まったら、同じ内容を`app.json`の`ios.privacyManifests`の`NSPrivacyCollectedDataTypes`に書く
 - [ ] `app.json` の `ios.privacyManifests`（使用APIの理由の申告）が依存ライブラリの申告と一致しているか確認する（依存を更新したときも。`npx jest src/__tests__/privacyManifest.test.ts` が通れば一致）
 - [ ] 輸出コンプライアンス（Export Compliance）が設定済みであることを確認する（`app.json`の`ITSAppUsesNonExemptEncryption: false`と整合させる）
 - [ ] アプリ名・サブタイトルに「YouTube」を含めない（YouTubeブランドガイドライン抵触回避）
@@ -118,7 +121,7 @@ Steps to create a practice phrase:
 - [ ] フィーチャーグラフィック（1024x500）を用意する
 - [ ] Data safety（データセーフティ）フォームは次のとおり答える。アプリが動きを決めているWebViewでの収集・共有は申告の対象になる（[Data safety](https://support.google.com/googleplay/android-developer/answer/10787469)のwebviewの項）
   - データを収集・共有するか: はい
-  - 収集し、第三者（YouTube/Google）と共有するもの: アプリのアクティビティ（アプリの操作）、アプリの情報とパフォーマンス（診断）、デバイスまたはその他のID
+  - 収集し、第三者（YouTube/Google）と共有するもの: アプリのアクティビティ（アプリの操作）、アプリの情報とパフォーマンス（診断）、デバイスまたはその他のID、おおよその位置情報
   - 目的: アプリの機能、分析、広告またはマーケティング（YouTubeのプレイヤー内の広告）。収集は必須（動画の再生に伴うため）
   - 転送中の暗号化: はい
   - 削除を依頼する方法: いいえ。開発者はデータを受け取っておらず、端末内のデータは設定画面から消せる。YouTube/Googleが持つ情報はGoogleの方法で消す
