@@ -78,7 +78,7 @@ jest.mock("../SavePhraseSheet", () => ({
 
 const initialState = usePracticeStore.getState();
 const INPUT: SavePhraseInput = { name: "サビ", currentBpm: 90, targetBpm: 130 };
-const SAVED_NOTICE = "保存しました。「サビ」を今日の練習メニューに追加しました";
+const SAVED_NOTICE = "保存しました。「サビ」を練習メニューに追加しました";
 
 beforeEach(() => {
   usePracticeStore.setState(initialState, true);

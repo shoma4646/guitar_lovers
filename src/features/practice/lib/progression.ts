@@ -6,6 +6,12 @@ import { isSameLocalDay } from "@/features/reminder/lib/reminderTime";
 /** 今日の目標を達成した次の練習で引き上げるBPMの幅 */
 const BPM_STEP = 5;
 
+/** 今日の分のうち、並び順の先頭から選ぶ本数 */
+const TODAY_PRIORITY_SLOTS = 2;
+
+/** 今日の分として出すフレーズの最大本数。並び順の先頭に、いちばん長く練習していない1本を足す */
+export const TODAY_MENU_SIZE = TODAY_PRIORITY_SLOTS + 1;
+
 /** 今日の練習メニューでの優先区分。retry=前回あやしい/弾けなかった, stale=記録あり, fresh=未記録, graduated=目標BPM到達済み */
 export type TodayMenuPriority = "retry" | "stale" | "fresh" | "graduated";
 
@@ -30,6 +36,8 @@ export type TodayMenuEntry = {
   /** 今日の目標と達成状況。目標BPMはどの導線でもここを使う */
   today: TodayProgress;
   priority: TodayMenuPriority;
+  /** 今日の分に入っているか。今日の練習を始める前の状態で選ぶため、当日の記録では変わらない */
+  isInTodaySet: boolean;
 };
 
 const PRIORITY_ORDER: Record<TodayMenuPriority, number> = {
@@ -240,7 +248,9 @@ function classifyTodayMenuPriority(
   return latest.result === "ok" ? "stale" : "retry";
 }
 
-function compareTodayMenuEntries(a: TodayMenuEntry, b: TodayMenuEntry): number {
+type MenuSortKey = Pick<TodayMenuEntry, "phrase" | "latest" | "priority">;
+
+function compareTodayMenuEntries(a: MenuSortKey, b: MenuSortKey): number {
   const byPriority = PRIORITY_ORDER[a.priority] - PRIORITY_ORDER[b.priority];
   if (byPriority !== 0) return byPriority;
   if (a.latest && b.latest) {
@@ -276,31 +286,78 @@ export function buildTodayMenu(
     }
   }
 
-  return phrases
-    .filter((phrase) => !phrase.archivedAt)
+  // 今日の分を終えたあとに整理しても次のフレーズが繰り上がらないよう、当日にアーカイブしたものも選ぶところまでは含める
+  const entries = phrases
+    .filter((phrase) => !phrase.archivedAt || isSameLocalDay(new Date(phrase.archivedAt), now))
     .map((phrase) => {
       const phraseAttempts = attemptsByPhrase.get(phrase.id) ?? [];
       const latest = getLatestAttempt(phraseAttempts);
-      const resolvedCurrentBpm = resolveCurrentBpm(phrase, phraseAttempts);
       return {
         phrase,
         attempts: phraseAttempts,
         latest,
         today: resolveTodayProgress(phrase, phraseAttempts, now),
-        priority: classifyTodayMenuPriority(latest, resolvedCurrentBpm, phrase.targetBpm),
+        priority: classifyTodayMenuPriority(latest, resolveCurrentBpm(phrase, phraseAttempts), phrase.targetBpm),
       };
-    })
+    });
+  const todaySetIds = pickTodaySetIds(entries, now);
+  return entries
+    .filter((entry) => !entry.phrase.archivedAt)
+    .map((entry) => ({ ...entry, isInTodaySet: todaySetIds.has(entry.phrase.id) }))
     .sort(compareTodayMenuEntries);
 }
 
 /**
+ * 今日の分に入るフレーズのidを、当日より前の状態から選ぶ
+ *
+ * 並び順の先頭だけで選ぶと、前回うまくいかなかったフレーズや練習済みのフレーズが毎日枠を占め、
+ * 未記録のフレーズがいつまでも出ない。残りの1枠を、最後に練習した日時（未記録なら保存日時）が最も古いものに充てる
+ */
+function pickTodaySetIds(entries: Omit<TodayMenuEntry, "isInTodaySet">[], now: Date): Set<string> {
+  const beforeToday = entries
+    .map(({ phrase, attempts, today }) => {
+      const latest = getLatestAttempt(attempts.filter((a) => !isSameLocalDay(new Date(a.date), now)));
+      return {
+        phrase,
+        latest,
+        priority: classifyTodayMenuPriority(latest, today.reachedBeforeToday, phrase.targetBpm),
+      };
+    })
+    .filter(({ priority }) => priority !== "graduated")
+    .sort(compareTodayMenuEntries);
+  const prioritized = beforeToday.slice(0, TODAY_PRIORITY_SLOTS);
+  const lastTouched = ({ phrase, latest }: MenuSortKey) => Date.parse(latest?.date ?? phrase.createdAt);
+  const longestUntouched = beforeToday
+    .slice(TODAY_PRIORITY_SLOTS)
+    .sort((a, b) => lastTouched(a) - lastTouched(b))
+    .slice(0, TODAY_MENU_SIZE - TODAY_PRIORITY_SLOTS);
+  return new Set([...prioritized, ...longestUntouched].map(({ phrase }) => phrase.id));
+}
+
+/** 今日の分のうち、まだ今日の目標に届いていない行かを返す */
+export function isOpenToday(entry: TodayMenuEntry): boolean {
+  return entry.isInTodaySet && entry.priority !== "graduated" && !entry.today.reached;
+}
+
+/**
  * 並び替え済みメニューから今日の1本を返す
- * 目標BPM到達済みのフレーズは選ばない（全件到達済み・空ならundefined）
+ *
+ * 今日の分のうち、まだ今日の目標に届いていない先頭。今日の分を終えたか、練習するフレーズが無ければundefined
  * @param menu - buildTodayMenuの戻り値
  */
 export function pickTodayPick(menu: TodayMenuEntry[]): TodayMenuEntry | undefined {
-  const first = menu[0];
-  return first && first.priority !== "graduated" ? first : undefined;
+  return menu.find(isOpenToday);
+}
+
+/**
+ * 今日の分を終えたあとに「もう1本」として勧める行を返す
+ *
+ * 未卒業のうち、今日まだ目標に届いていない先頭。全て届いていれば並び順の先頭。全て卒業済みならundefined
+ * @param menu - buildTodayMenuの戻り値
+ */
+export function pickExtraEntry(menu: TodayMenuEntry[]): TodayMenuEntry | undefined {
+  const notGraduated = menu.filter((entry) => entry.priority !== "graduated");
+  return notGraduated.find((entry) => !entry.today.reached) ?? notGraduated[0];
 }
 
 /**

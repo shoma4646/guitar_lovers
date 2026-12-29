@@ -37,7 +37,7 @@ import { usePracticePhrases } from "@/features/practice/api/usePracticePhrases";
 import { usePhraseAttempts } from "@/features/practice/api/usePhraseAttempts";
 import { PhraseEditSheet } from "@/features/practice/components/PhraseEditSheet";
 import type { PhraseEditRequest } from "@/features/practice/lib/phraseEdit";
-import { pickTodayPick } from "@/features/practice/lib/progression";
+import { pickExtraEntry, pickTodayPick } from "@/features/practice/lib/progression";
 import { useTodayMenu } from "@/features/practice/hooks/useTodayMenu";
 import { calcStats } from "@/features/progress/lib/calcStats";
 import { fitListRows, legacyListRows } from "@/features/progress/lib/fitListRows";
@@ -105,6 +105,7 @@ export function ProgressScreen() {
 
   const todayMenu = useTodayMenu();
   const todayPick = useMemo(() => pickTodayPick(todayMenu), [todayMenu]);
+  const entryToOpen = useMemo(() => todayPick ?? pickExtraEntry(todayMenu), [todayPick, todayMenu]);
 
   const handleDelete = useCallback(
     (id: string) => {
@@ -142,7 +143,7 @@ export function ProgressScreen() {
   }, [stats]);
 
   const handleOpenToday = useCallback(() => {
-    if (!todayPick) {
+    if (!entryToOpen) {
       setPracticeSubTab("practice");
       setAddVideoSheetOpen(true);
       router.push("/(tabs)/practice");
@@ -150,20 +151,20 @@ export function ProgressScreen() {
     }
     // すでに同じフレーズを練習中なら、completedReps/startedAtをリセットしないよう
     // startPhrasePracticeを呼ばずに練習タブへ戻るだけにする
-    if (usePracticeStore.getState().activePhrasePractice?.phrase.id === todayPick.phrase.id) {
+    if (usePracticeStore.getState().activePhrasePractice?.phrase.id === entryToOpen.phrase.id) {
       router.push("/(tabs)/practice");
       return;
     }
     confirmSwitch(
       () => {
-        startPhrasePractice(todayPick.phrase, todayPick.today.targetBeforeToday);
+        startPhrasePractice(entryToOpen.phrase, entryToOpen.today.targetBeforeToday);
         router.push("/(tabs)/practice");
       },
       undefined,
       { onRecordChosen: () => router.push("/(tabs)/practice") },
     );
   }, [
-    todayPick,
+    entryToOpen,
     confirmSwitch,
     startPhrasePractice,
     setPracticeSubTab,
@@ -232,11 +233,11 @@ export function ProgressScreen() {
   const hasNoPhrases = inProgress.length === 0 && graduated.length === 0;
   const primaryButton = (
     <Button
-      label={todayPick ? "今日の1本を開く" : "フレーズを追加する"}
+      label={todayPick ? "今日の1本を開く" : entryToOpen ? "もう1本練習する" : "フレーズを追加する"}
       onPress={handleOpenToday}
       variant="primary"
       size="lg"
-      icon={todayPick ? "play_arrow" : "add"}
+      icon={entryToOpen ? "play_arrow" : "add"}
       fullWidth
     />
   );

@@ -1,9 +1,10 @@
 /**
  * 今日の1本カード
  *
- * 練習タブの主役。今日の練習メニューの先頭（今日の1本）を大きく見せ、
+ * 練習タブの主役。今日の分でまだ目標に届いていない先頭（今日の1本）を大きく見せ、
  * 前回BPM → 今日の目標BPMと進捗バー、開始ボタンをまとめる。
  * フレーズが0本のときは、動画の追加からフレーズ保存までの流れを案内する「はじめに」カードになる。
+ * 今日の分を終えたら、完了を伝えるカードに替わる。
  * 全フレーズが卒業済みのときは、次のフレーズを足すための動画追加ボタンを出す。
  * 長押しと読み上げ用の操作で、他のフレーズ行と同じ整理（編集・アーカイブ・削除）ができる。
  */
@@ -19,6 +20,7 @@ import { NUMERIC_MAX_FONT_SIZE_MULTIPLIER } from "@/shared/constants/layout";
 import { usePracticePhrases } from "@/features/practice/api/usePracticePhrases";
 import { usePhraseAttempts } from "@/features/practice/api/usePhraseAttempts";
 import {
+  pickExtraEntry,
   pickTodayPick,
   type TodayMenuPriority,
 } from "@/features/practice/lib/progression";
@@ -30,6 +32,7 @@ import {
 } from "@/features/practice/lib/phraseRowLabel";
 import { usePhraseLongPressActions } from "@/features/practice/hooks/usePhraseLongPressActions";
 import { useTodayMenu } from "@/features/practice/hooks/useTodayMenu";
+import { TodayDoneCard } from "./TodayDoneCard";
 import type { PhraseEditRequest } from "@/features/practice/lib/phraseEdit";
 import type { PracticePhrase, TodayGoalBpm } from "@/shared/types/models";
 
@@ -89,6 +92,10 @@ export function TodayPickCard({ onStartPhrase, onTryPreset, onOpenAddVideo, onEd
   }
 
   if (!todayPick || !progress) {
+    const extra = pickExtraEntry(menuItems);
+    if (extra) {
+      return <TodayDoneCard onStartExtra={() => onStartPhrase(extra.phrase, extra.today.targetBeforeToday)} />;
+    }
     return (
       <Card style={{ gap: 12 }}>
         <Text style={{ fontSize: 15, fontWeight: "700", color: colors.onSurface }}>

@@ -25,6 +25,7 @@ function entry(
     attempts: [],
     latest: undefined,
     priority: "stale",
+    isInTodaySet: true,
     ...overrides,
     today: {
       targetBeforeToday: todayGoalBpm(117),

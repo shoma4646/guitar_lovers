@@ -12,6 +12,12 @@ const mockAttempts: PhraseAttempt[] = [];
 jest.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
+jest.mock("@/features/progress/api/usePracticeSessions", () => ({
+  usePracticeSessions: () => ({ data: [] }),
+}));
+jest.mock("@/features/reminder/api/useNextReminderPlan", () => ({
+  useNextReminderPlan: () => ({ data: undefined }),
+}));
 jest.mock("@/features/practice/api/usePracticePhrases", () => ({
   usePracticePhrases: () => ({ data: mockPhrases, isLoading: false, refetch: jest.fn() }),
 }));

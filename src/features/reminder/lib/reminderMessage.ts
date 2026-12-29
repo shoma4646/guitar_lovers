@@ -4,7 +4,6 @@ import {
   buildTodayMenu,
   getLatestAttempt,
   isGraduated,
-  pickTodayPick,
   resolveCurrentBpm,
   resolveTodayProgress,
 } from "@/features/practice/lib/progression";
@@ -16,7 +15,7 @@ export const REMINDER_TITLE = "今日の練習";
 /**
  * リマインドに出すフレーズを選ぶ
  *
- * 今日の練習メニューの「今日の1本」と同じフレーズを返す。
+ * 通知が届く日の「今日の1本」になる、練習メニューの未卒業の先頭を返す。
  * 全て卒業済みなら最後に作成した未アーカイブのフレーズ、対象が無ければnullを返す
  * @param phrases - 全フレーズ
  * @param attempts - 全フレーズの練習結果
@@ -25,7 +24,8 @@ export function pickReminderPhrase(
   phrases: PracticePhrase[],
   attempts: PhraseAttempt[],
 ): PracticePhrase | null {
-  const pick = pickTodayPick(buildTodayMenu(phrases, attempts, new Date()));
+  // 通知は次の練習日に届くため、今日すでに目標に届いたフレーズも候補に残す
+  const pick = buildTodayMenu(phrases, attempts, new Date()).find((entry) => entry.priority !== "graduated");
   if (pick) return pick.phrase;
 
   const active = phrases.filter((phrase) => !phrase.archivedAt);

@@ -40,6 +40,12 @@ const mockAttempts: PhraseAttempt[] = [
   { id: "a1", phraseId: "p1", date: yesterday, bpm: 100, result: "ng" },
 ];
 
+jest.mock("@/features/progress/api/usePracticeSessions", () => ({
+  usePracticeSessions: () => ({ data: [] }),
+}));
+jest.mock("@/features/reminder/api/useNextReminderPlan", () => ({
+  useNextReminderPlan: () => ({ data: undefined }),
+}));
 jest.mock("@/features/practice/api/usePracticePhrases", () => ({
   usePracticePhrases: () => ({ data: mockPhrases, isLoading: false }),
 }));

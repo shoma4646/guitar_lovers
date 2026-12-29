@@ -29,7 +29,7 @@ import { useVideoPresets } from "@/features/practice/api/useVideoPresets";
 import { useReminderPermissionPrompt } from "@/features/reminder/hooks/useReminderPermissionPrompt";
 import { resolveCurrentBpm, resolveTodayProgress } from "@/features/practice/lib/progression";
 import { buildPhraseAttempt, buildPracticePhrase } from "@/features/practice/lib/practiceRecords";
-import { pickNextMenuEntry, planAfterResult, todayMenuCounts } from "@/features/practice/lib/afterResult";
+import { pickNextMenuEntry, planAfterResult, todayMenuCounts, type TodayMenuCounts } from "@/features/practice/lib/afterResult";
 import { summarizePhraseProgress } from "@/features/progress/lib/phraseProgress";
 import { formatSpokenDuration } from "@/features/practice/lib/formatters";
 import {
@@ -92,6 +92,12 @@ const NOTICE_VISIBLE_MS = 4000;
 /** 「記録して次の1本へ」で、記録できたことと次に始まるフレーズ・BPMを伝える文 */
 function nextPhraseNotice(phraseName: string, startBpm: number): string {
   return `${FINISH_NOTICE}。次は「${truncatePhraseName(phraseName)}」、${startBpm} BPM`;
+}
+
+/** 練習中のヘッダーに出す、今日の分の進み具合 */
+function practiceSubtitle({ total, remaining }: TodayMenuCounts, isInTodaySet: boolean): string {
+  if (total > 0 && remaining === 0) return "今日の分は完了";
+  return isInTodaySet || total === 0 ? `今日の1本・残り${remaining}本` : `今日の分は残り${remaining}本`;
 }
 
 /** 記録の知らせと、出したときの練習状態。練習状態が変わったら取り消しの受け付けを終える */
@@ -345,7 +351,7 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
         ),
       );
       setShowSavePhrase(false);
-      showNotice(`保存しました。「${truncatePhraseName(input.name)}」を今日の練習メニューに追加しました`);
+      showNotice(`保存しました。「${truncatePhraseName(input.name)}」を練習メニューに追加しました`);
     },
     [
       loadedVideoId,
@@ -630,10 +636,15 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
       }
     : null;
 
-  const { remaining: remainingCount } = todayMenuCounts(todayMenu);
+  const todayCounts = todayMenuCounts(todayMenu);
   const nextMenuEntry = activePractice ? pickNextMenuEntry(todayMenu, activePractice.phrase.id) : undefined;
   const headerTitle = activePractice?.phrase.name ?? (videoTitle || "動画を再生中");
-  const headerSubtitle = activePractice ? `今日の1本・残り${remainingCount}本` : null;
+  const headerSubtitle = activePractice
+    ? practiceSubtitle(
+        todayCounts,
+        todayMenu.some((entry) => entry.isInTodaySet && entry.phrase.id === activePractice.phrase.id),
+      )
+    : null;
 
   const noticeBanner = shownNotice !== null && (
     <View testID="practice-notice" style={styles.notice}>

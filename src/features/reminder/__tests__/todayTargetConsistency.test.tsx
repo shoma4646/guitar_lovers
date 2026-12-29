@@ -22,15 +22,21 @@ const mockPhrase: PracticePhrase = {
   updatedAt: new Date(2026, 8, 1, 12).toISOString(),
 };
 
-// 前日にメトロノームを下げて ok@90、今日すでに ok@100 を記録済み
+// 前日にメトロノームを下げて ok@90、今日は目標に届かない ok@95 を記録済み
 const mockAttempts: PhraseAttempt[] = [
   { id: "y", phraseId: "p1", date: new Date(2026, 8, 23, 20).toISOString(), bpm: 90, result: "ok" },
-  { id: "t", phraseId: "p1", date: new Date(2026, 8, 24, 9).toISOString(), bpm: 100, result: "ok" },
+  { id: "t", phraseId: "p1", date: new Date(2026, 8, 24, 9).toISOString(), bpm: 95, result: "ok" },
 ];
 
 jest.mock("@/shared/services/storage", () => ({
   getPracticePhrases: jest.fn(async () => [mockPhrase]),
   getPhraseAttempts: jest.fn(async () => mockAttempts),
+}));
+jest.mock("@/features/progress/api/usePracticeSessions", () => ({
+  usePracticeSessions: () => ({ data: [] }),
+}));
+jest.mock("@/features/reminder/api/useNextReminderPlan", () => ({
+  useNextReminderPlan: () => ({ data: undefined }),
 }));
 jest.mock("@/features/practice/api/usePracticePhrases", () => ({
   usePracticePhrases: () => ({ data: [mockPhrase], isLoading: false }),

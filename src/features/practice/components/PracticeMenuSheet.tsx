@@ -21,7 +21,6 @@ import { Divider } from "@/shared/components/atoms/Divider";
 import { colors, radius } from "@/shared/theme";
 import { usePracticePhrases } from "@/features/practice/api/usePracticePhrases";
 import { usePhraseAttempts } from "@/features/practice/api/usePhraseAttempts";
-import { countsInTodayMenu } from "@/features/practice/lib/afterResult";
 import type { TodayMenuEntry } from "@/features/practice/lib/progression";
 import { useTodayMenu } from "@/features/practice/hooks/useTodayMenu";
 import { usePracticeTimerSeconds } from "@/features/practice/hooks/usePracticeTimerSeconds";
@@ -107,8 +106,9 @@ export function PracticeMenuSheet({
   const menuItems = useTodayMenu({ enabled: visible });
   const hasLeadingIcon = menuItems.some((entry) => needsLeadingIcon(entry, entry.phrase.id === activePhraseId));
 
-  const todayItems = menuItems.filter(countsInTodayMenu);
-  const graduatedItems = menuItems.filter((entry) => !countsInTodayMenu(entry));
+  const todayItems = menuItems.filter((entry) => entry.isInTodaySet);
+  const extraItems = menuItems.filter((entry) => !entry.isInTodaySet && entry.priority !== "graduated");
+  const graduatedItems = menuItems.filter((entry) => !entry.isInTodaySet && entry.priority === "graduated");
   const renderRow = (entry: TodayMenuEntry, index: number) => (
     <PhraseMenuRow
       key={entry.phrase.id}
@@ -196,6 +196,12 @@ export function PracticeMenuSheet({
             ) : (
               <>
                 {todayItems.map(renderRow)}
+                {extraItems.length > 0 && (
+                  <>
+                    <SectionLabel style={{ marginTop: 12, marginBottom: 4 }}>ほかのフレーズ</SectionLabel>
+                    {extraItems.map(renderRow)}
+                  </>
+                )}
                 {graduatedItems.length > 0 && (
                   <>
                     <SectionLabel style={{ marginTop: 12, marginBottom: 4 }}>卒業済み</SectionLabel>

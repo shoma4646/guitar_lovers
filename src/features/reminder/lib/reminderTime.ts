@@ -175,3 +175,9 @@ export function formatReminderTime(time: ReminderTime): string {
 export function formatReminderTimeForSpeech(time: ReminderTime): string {
   return time.minute === 0 ? `${time.hour}時` : `${time.hour}時${time.minute}分`;
 }
+
+/** 通知の予約日時を「12/30 20:00」の形にする */
+export function formatFireAt(date: Date): string {
+  const time = `${date.getHours()}:${String(date.getMinutes()).padStart(2, "0")}`;
+  return `${date.getMonth() + 1}/${date.getDate()} ${time}`;
+}
