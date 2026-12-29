@@ -57,8 +57,12 @@ it("どんなエラーの文でもURLが壊れず、項目と本文の行数が�
   );
 });
 
-it("対になっていないサロゲートを含むエラーでも例外を投げない", () => {
-  expect(parse(buildFeedbackMailUrl({ kind: "error", errorSummary: "a\uD800b" })).lines.at(-1)).toBe("エラー: a\uFFFDb");
+it.each([
+  ["a\uD800b", "a\uFFFDb"],
+  ["a\uDC00\uDC00b", "a\uFFFD\uFFFDb"],
+  ["\u{1F600}\uDC00b", "\u{1F600}\uFFFDb"],
+])("対になっていないサロゲートだけを置き換え、例外を投げない（%j）", (errorSummary, expected) => {
+  expect(parse(buildFeedbackMailUrl({ kind: "error", errorSummary })).lines.at(-1)).toBe(`エラー: ${expected}`);
 });
 
 it("メールの作成画面を開けたら、案内は出さない", async () => {

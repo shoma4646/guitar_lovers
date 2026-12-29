@@ -6,6 +6,7 @@ import { useRecentVideos } from "@/features/practice/api/useRecentVideos";
 import { createTestQueryClient } from "@/shared/testing/createTestQueryClient";
 import {
   addFavoriteVideo,
+  addRecentVideo,
   getFavoriteVideos,
   getPracticePhrases,
   getRecentVideos,
@@ -74,11 +75,10 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-it("仮の名前で開くと、画面・最近見た動画・お気に入り・フレーズの仮の名前だけを置き換える", async () => {
+it("仮の名前で開くと、画面・最近見た動画・お気に入り・フレーズに残るその動画の仮の名前を置き換える", async () => {
   mockFetchVideoTitle.mockResolvedValue("本当の名前");
   await addFavoriteVideo({ id: "f1", videoId: ID, title: PROVISIONAL, addedAt: NOW });
   await savePracticePhrase(phrase("p1", ID, PROVISIONAL));
-  await savePracticePhrase(phrase("p2", ID, "前に付いた名前"));
   await savePracticePhrase(phrase("p3", OTHER, `YouTube動画 (${OTHER})`));
   renderResolver();
 
@@ -90,7 +90,6 @@ it("仮の名前で開くと、画面・最近見た動画・お気に入り・�
   expect((await getFavoriteVideos())[0].title).toBe("本当の名前");
   expect((await getPracticePhrases()).map((p) => [p.id, p.videoTitle])).toEqual([
     ["p3", `YouTube動画 (${OTHER})`],
-    ["p2", "前に付いた名前"],
     ["p1", "本当の名前"],
   ]);
 });
@@ -155,6 +154,49 @@ it("取得中に最近見た動画から消した動画は、名前が分かっ�
   await settle();
 
   expect(await getRecentVideos()).toEqual([]);
+});
+
+it("取得に失敗した動画を、閉じずに同じURLから開き直してももう一度調べる", async () => {
+  mockFetchVideoTitle.mockRejectedValueOnce(new Error("offline")).mockResolvedValue("本当の名前");
+  renderResolver();
+  act(() => store().loadVideo(ID, PROVISIONAL));
+  await settle();
+
+  act(() => store().loadVideo(ID, PROVISIONAL));
+
+  await waitFor(() => expect(store().videoTitle).toBe("本当の名前"));
+});
+
+it.each(["最近見た動画", "お気に入り", "フレーズ"])(
+  "%sに名前が残っている動画は、通信できないときに仮の名前で開き直しても名前を失わない",
+  async (place) => {
+    mockFetchVideoTitle.mockRejectedValue(new Error("offline"));
+    if (place === "最近見た動画") await addRecentVideo({ videoId: ID, title: "本当の名前", lastWatchedAt: NOW });
+    if (place === "お気に入り") await addFavoriteVideo({ id: "f1", videoId: ID, title: "本当の名前", addedAt: NOW });
+    if (place === "フレーズ") await savePracticePhrase(phrase("p1", ID, "本当の名前"));
+    renderResolver();
+
+    act(() => store().loadVideo(ID, PROVISIONAL));
+    await settle();
+
+    expect(store().videoTitle).toBe("本当の名前");
+    expect((await getRecentVideos())[0].title).toBe("本当の名前");
+    expect(mockFetchVideoTitle).not.toHaveBeenCalled();
+  },
+);
+
+it("取得中に、メニュー集などから同じ動画を名前付きで開いたら、その名前を残す", async () => {
+  let respond: (title: string) => void = () => {};
+  mockFetchVideoTitle.mockReturnValue(new Promise((resolve) => (respond = resolve)));
+  renderResolver();
+  act(() => store().loadVideo(ID, PROVISIONAL));
+  await settle();
+  act(() => store().loadVideo(ID, "メニュー集の名前"));
+
+  await act(async () => respond("本当の名前"));
+  await settle();
+
+  expect(store().videoTitle).toBe("メニュー集の名前");
 });
 
 it("一度分かった名前は、古い仮の名前で開き直しても問い合わせずに使う", async () => {

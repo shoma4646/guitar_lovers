@@ -1,4 +1,4 @@
-import { Alert, Linking, Platform } from "react-native";
+import { AccessibilityInfo, Alert, Linking, Platform } from "react-native";
 import * as Clipboard from "expo-clipboard";
 import Constants from "expo-constants";
 import { SUPPORT_EMAIL } from "@/shared/constants/links";
@@ -13,9 +13,15 @@ type FeedbackMail = {
 /** 本文に入れるエラーの概要の長さの上限。長すぎるURLはメールアプリが開けないことがある */
 const MAX_ERROR_SUMMARY_LENGTH = 200;
 
-/** 対になっていないサロゲートがあるとencodeURIComponentが例外を投げるため、置き換えてから渡す */
+/**
+ * 対になっていないサロゲートがあるとencodeURIComponentが例外を投げるため、置き換えてから渡す
+ * uフラグの正規表現は、実機向けのビルドで隣の文字を巻き込む形に変換されるため使わない
+ */
 function encode(text: string): string {
-  return encodeURIComponent(text.replace(/[\uD800-\uDFFF]/gu, "\uFFFD"));
+  const wellFormed = Array.from(text, (char) =>
+    char.length === 1 && char >= "\uD800" && char <= "\uDFFF" ? "\uFFFD" : char,
+  );
+  return encodeURIComponent(wellFormed.join(""));
 }
 
 /**
@@ -47,7 +53,9 @@ export function openFeedbackMail(mail: FeedbackMail): void {
       {
         text: "アドレスをコピー",
         onPress: () => {
-          Clipboard.setStringAsync(SUPPORT_EMAIL).catch(() => {});
+          Clipboard.setStringAsync(SUPPORT_EMAIL)
+            .then(() => AccessibilityInfo.announceForAccessibility("アドレスをコピーしました"))
+            .catch(() => {});
         },
       },
     ]);

@@ -16,7 +16,8 @@ export async function fetchVideoTitle(videoId: string): Promise<string> {
   try {
     const response = await fetch(
       `https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(watchUrl)}`,
-      { signal: controller.signal },
+      // プレイヤーが保存したYouTubeのCookieを、名前の問い合わせには付けない
+      { signal: controller.signal, credentials: "omit" },
     );
     if (!response.ok) throw new Error(`動画の名前を取得できませんでした（${response.status}）`);
     return oEmbedSchema.parse(await response.json()).title;

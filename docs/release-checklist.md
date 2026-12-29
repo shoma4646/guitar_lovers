@@ -27,10 +27,12 @@ Guitar Loversをストア公開するための作業一覧。上から順に進�
 - [ ] expo-notificationsのconfig pluginが`aps-environment`を追加するため、App IDでPush Notificationsのcapabilityが有効か確認する（EAS Buildは自動同期、ローカルのXcode署名では手動で有効化）
 - [ ] Androidの通知用小アイコン（96x96の白い透過PNG）を用意し、`app.json`の`expo-notifications`プラグインの`icon`に設定する
 
-- [ ] Google Cloud Consoleで本アプリ用のプロジェクトを1つ作り、YouTubeの規約上の問い合わせに答えられるようにする（IFrame Player APIだけを使う今はAPIキーは不要で、アプリにも埋め込まない）
+- [ ] Google Cloud Consoleで本アプリ用のプロジェクトを1つ作り、YouTubeの規約上の問い合わせに答えられるようにする（IFrame Player APIと、動画の名前を調べるoEmbedだけを使う今はAPIキーは不要で、アプリにも埋め込まない）
 - [ ] iOS・Androidの実機でプリセット動画（`assets/json/practice_presets.json`）を全て再生し、次を確認する
   - [ ] エラー（101・150・153）が出ない。再生元として名乗る値をアプリのID（`https://jp.shoma.guitarlovers`）にしてあるため、153が出たら`YOUTUBE_EMBED_ORIGIN`を見直す
   - [ ] アプリに出るタイトルが、YouTube上のタイトルと同じになっている（違うものは直し、再生できないものは差し替える）
+- [ ] URLから開いた動画に、数秒でYouTube上の名前が付くことを確認する
+- [ ] 設定の「ご意見・不具合を送る」でメールの作成画面が開き、件名と本文の日本語・改行が崩れないことを確認する。メールアプリの無い端末では、アドレスをコピーできる案内が出ることを確認する
 - [ ] 初回の起動で同意画面が出て、3つのリンクが開け、同意した後は起動し直しても出ないことを確認する
 
 ## (d) App Store Connect
@@ -54,11 +56,11 @@ Guitar Loversをストア公開するための作業一覧。上から順に進�
 ### 日本語
 
 ```
-本アプリはYouTube公式のIFrame Player APIのみを使用し、公開された再生制御メソッド
+本アプリは動画の再生にYouTube公式のIFrame Player APIのみを使用し、公開された再生制御メソッド
 （playVideo / pauseVideo / seekTo による区間再生、setPlaybackRate による再生速度変更、
 getCurrentTime / getDuration による再生位置の取得）だけを呼び出しています。動画のダウンロードや
 バックグラウンド再生は行わず、プレイヤーの標準コントロール・ブランディングも
-改変していません。
+改変していません。動画の名前は、YouTubeが公開している埋め込み情報（oEmbed）から取得して表示します。
 
 アプリ内でWebを閲覧する機能はありません。アプリ内のWeb表示はYouTubeの埋め込みプレイヤー専用で、
 外部へのリンクはYouTubeアプリかブラウザで開きます。利用者は練習したい動画のYouTubeのURLを
@@ -76,12 +78,13 @@ getCurrentTime / getDuration による再生位置の取得）だけを呼び出
 ### English
 
 ```
-This app uses only the official YouTube IFrame Player API and calls only its
+For playback, this app uses only the official YouTube IFrame Player API and its
 documented playback methods: playVideo, pauseVideo, seekTo (for A/B loop
 playback), setPlaybackRate (for playback speed control), and getCurrentTime /
 getDuration (to read the playback position).
 It does not download videos or play audio in the background, and it does not
-modify the player's standard controls or branding.
+modify the player's standard controls or branding. Video titles come from
+YouTube's public oEmbed endpoint.
 
 The app has no web browsing feature. Its only web view is the embedded YouTube
 player, and external links open in the YouTube app or the browser. Users

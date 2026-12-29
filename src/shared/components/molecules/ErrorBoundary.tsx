@@ -33,7 +33,10 @@ export class ErrorBoundary extends Component<Props, State> {
 
   openSupport = () => {
     const { error } = this.state;
-    openFeedbackMail({ kind: "error", errorSummary: error ? `${error.name}: ${error.message}` : undefined });
+    openFeedbackMail({
+      kind: "error",
+      errorSummary: error instanceof Error ? `${error.name}: ${error.message}` : String(error),
+    });
   };
 
   render() {

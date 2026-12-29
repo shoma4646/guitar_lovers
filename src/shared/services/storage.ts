@@ -937,15 +937,17 @@ export function getRecentVideos(): Promise<RecentVideo[]> {
 
 /**
  * 最近視聴した動画を記録する
- * 同じ動画が既にある場合は先頭に移動する
+ * 同じ動画が既にある場合は先頭に移動する。仮の名前で開き直しただけなら、分かっている名前を残す
  * @param video - 記録する動画
  */
 export function addRecentVideo(video: RecentVideo): Promise<void> {
   return serialized(async () => {
     const valid = parseForWrite(STORAGE_KEYS.RECENT_VIDEOS, recentVideoSchema, video);
     const recents = await loadRecentVideos();
+    const known = recents.find((r) => r.videoId === valid.videoId);
+    const title = known && isProvisionalVideoTitle(valid.title, valid.videoId) ? known.title : valid.title;
     const filtered = recents.filter((r) => r.videoId !== valid.videoId);
-    filtered.unshift(valid);
+    filtered.unshift({ ...valid, title });
     await writeList(
       STORAGE_KEYS.RECENT_VIDEOS,
       filtered.slice(0, MAX_RECENT_VIDEOS)
@@ -1054,6 +1056,19 @@ export function updatePracticePhrase(
  */
 export function archivePracticePhrase(id: string): Promise<void> {
   return updatePracticePhrase(id, { archivedAt: new Date().toISOString() });
+}
+
+/** 最近見た動画・お気に入り・練習フレーズから、指定した動画の仮ではない名前を探す。無ければnull */
+export function findKnownVideoTitle(videoId: string): Promise<string | null> {
+  return serialized(async () => {
+    const titles = [
+      ...(await loadRecentVideos()).map((r) => [r.videoId, r.title]),
+      ...(await loadFavoriteVideos()).map((f) => [f.videoId, f.title]),
+      ...(await loadPracticePhrases()).map((p) => [p.videoId, p.videoTitle]),
+    ];
+    const known = titles.find(([id, title]) => id === videoId && !isProvisionalVideoTitle(title, id));
+    return known?.[1] ?? null;
+  });
 }
 
 /** 最近見た動画・お気に入り・練習フレーズに残っている、指定した動画の仮の名前を置き換える */
