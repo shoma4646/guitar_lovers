@@ -69,7 +69,7 @@ function PracticeScreenProbe({ onRender }: { onRender: (screen: Screen) => void 
 }
 
 function readsOf(key: string): number {
-  return (AsyncStorage.getItem as jest.Mock).mock.calls.filter(([k]) => k === key).length;
+  return (AsyncStorage.getItem as jest.Mock).mock.calls.filter(([k]) => k === key || k.startsWith(`${key}:`)).length;
 }
 
 /** 読み込み・予約の作り直しがすべて終わるまで待つ */

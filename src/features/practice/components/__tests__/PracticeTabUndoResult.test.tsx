@@ -251,13 +251,13 @@ describe("PracticeTab の記録直後の取り消し", () => {
     await record("finish");
     const alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
     jest.spyOn(console, "error").mockImplementation(() => {});
-    setItemMock.mockImplementation(() => Promise.reject(new Error("disk full")));
+    // この月の記録は1件だけなので、取り消すと月の枠ごと消す
+    (AsyncStorage.removeItem as jest.Mock).mockImplementationOnce(() => Promise.reject(new Error("disk full")));
 
     fireEvent.press(screen.getByRole("button", { name: "元に戻す" }));
     await waitFor(() => expect(alertSpy).toHaveBeenCalledWith("保存に失敗しました", expect.any(String)));
     expect(await attemptIds()).toEqual(["uuid-1", "earlier"]);
 
-    setItemMock.mockImplementation(originalSetItemImpl);
     fireEvent.press(screen.getByRole("button", { name: "元に戻す" }));
     await screen.findByText("「イントロ」の記録を取り消しました");
     expect(await attemptIds()).toEqual(["earlier"]);

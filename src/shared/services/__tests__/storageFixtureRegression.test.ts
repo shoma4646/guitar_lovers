@@ -14,7 +14,9 @@ import {
   getRecentVideos,
   getReminderSettings,
   getTunerSettings,
+  phraseAttemptsKey,
 } from "../storage";
+import type { PhraseAttempt } from "@/shared/types/models";
 
 jest.mock("@react-native-async-storage/async-storage", () => mockAsyncStorage);
 
@@ -63,10 +65,22 @@ const fixtures = fs
     return { name, fixture };
   });
 
+/** 練習結果を月ごとの枠に分けて保存するようになった版 */
+const MONTHLY_ATTEMPTS_VERSION = 9;
+
+function toMonthlyEntries(attempts: PhraseAttempt[]): [string, string][] {
+  const keys = [...new Set(attempts.map((a) => phraseAttemptsKey(a.date)))];
+  return keys.map((key) => [key, JSON.stringify(attempts.filter((a) => phraseAttemptsKey(a.date) === key))]);
+}
+
 async function seed(fixture: StorageFixture): Promise<void> {
   await AsyncStorage.multiSet([
     [STORAGE_KEYS.SCHEMA_VERSION, String(fixture.schemaVersion)],
-    ...DATA_KEYS.map(({ storageKey, field }): [string, string] => [storageKey, JSON.stringify(fixture[field])]),
+    ...DATA_KEYS.flatMap(({ storageKey, field }): [string, string][] =>
+      field === "phraseAttempts" && fixture.schemaVersion >= MONTHLY_ATTEMPTS_VERSION
+        ? toMonthlyEntries(fixture.phraseAttempts as PhraseAttempt[])
+        : [[storageKey, JSON.stringify(fixture[field])]],
+    ),
   ]);
 }
 
@@ -123,7 +137,13 @@ describe("過去の版で保存されたデータの見本を今の読み出し�
       await seed(fixture);
 
       const { schemaVersion: _schemaVersion, ...expected } = fixture;
-      expect(await readAll()).toEqual(expected);
+      const loaded = await readAll();
+      const sortById = (value: unknown) =>
+        [...(value as PhraseAttempt[])].sort((a, b) => a.id.localeCompare(b.id));
+      expect({ ...loaded, phraseAttempts: sortById(loaded.phraseAttempts) }).toEqual({
+        ...expected,
+        phraseAttempts: sortById(expected.phraseAttempts),
+      });
     },
   );
 });

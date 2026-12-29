@@ -18,6 +18,7 @@ import {
   getRecentVideos,
   getReminderSettings,
   migrateIfNeeded,
+  phraseAttemptsKey,
   recordPhraseResult,
   removeFavoriteVideo,
   savePracticePhrase,
@@ -39,6 +40,8 @@ import {
 } from "@/features/practice/lib/progression";
 
 jest.mock("@react-native-async-storage/async-storage", () => mockAsyncStorage);
+
+const ATTEMPTS_KEY = phraseAttemptsKey("2026-09-01T00:00:00.000Z");
 
 function makePhrase(id: string): PracticePhrase {
   return {
@@ -234,14 +237,14 @@ describe("recordPhraseResult", () => {
 
     await recordPhraseResult({ ...makeAttempt("a1", "p"), bpm: 90, result: "ok" });
 
-    expect(setItem.mock.calls.map(([key]) => key)).toEqual([STORAGE_KEYS.PHRASE_ATTEMPTS]);
+    expect(setItem.mock.calls.map(([key]) => key)).toEqual([ATTEMPTS_KEY]);
     expect(await reachedBpm()).toBe(90);
   });
 
   it("保存に失敗したら何も残らず、同じ入力の再実行で1件だけ残る", async () => {
     await savePracticePhrase(makePhrase("p"));
     const attempt = { ...makeAttempt("a1", "p"), bpm: 120, result: "ok" as const };
-    const restore = failSetItemOnce(STORAGE_KEYS.PHRASE_ATTEMPTS);
+    const restore = failSetItemOnce(ATTEMPTS_KEY);
 
     try {
       await expect(recordPhraseResult(attempt)).rejects.toThrow("disk full");
@@ -295,7 +298,7 @@ describe("recordPhraseResult", () => {
   it("弾いた回数付きの記録は回数を保ったまま読み出せ、回数なしの既存記録も退避されない", async () => {
     await savePracticePhrase(makePhrase("p"));
     await AsyncStorage.setItem(
-      STORAGE_KEYS.PHRASE_ATTEMPTS,
+      ATTEMPTS_KEY,
       JSON.stringify([makeAttempt("legacy", "p")]),
     );
 
@@ -754,7 +757,7 @@ describe("読み出し失敗時の扱い（上書き消失防止）", () => {
     await AsyncStorage.setItem(STORAGE_KEYS.SCHEMA_VERSION, String(SCHEMA_VERSION));
     await AsyncStorage.setItem(STORAGE_KEYS.PRACTICE_PHRASES, JSON.stringify([makePhrase("p1")]));
     await AsyncStorage.setItem(
-      STORAGE_KEYS.PHRASE_ATTEMPTS,
+      ATTEMPTS_KEY,
       JSON.stringify([makeAttempt("a1", "p1")]),
     );
     await AsyncStorage.setItem(
@@ -784,11 +787,11 @@ describe("読み出し失敗時の扱い（上書き消失防止）", () => {
   });
 
   const writes: [string, string, () => Promise<unknown>][] = [
-    ["recordPhraseResult（結果の読み出し失敗）", STORAGE_KEYS.PHRASE_ATTEMPTS, () => recordPhraseResult({ ...makeAttempt("a2", "p1"), bpm: 90 })],
+    ["recordPhraseResult（結果の読み出し失敗）", ATTEMPTS_KEY, () => recordPhraseResult({ ...makeAttempt("a2", "p1"), bpm: 90 })],
     ["recordPhraseResult（フレーズの読み出し失敗）", STORAGE_KEYS.PRACTICE_PHRASES, () => recordPhraseResult({ ...makeAttempt("a2", "p1"), bpm: 90 })],
     ["savePracticeSession", STORAGE_KEYS.PRACTICE_SESSIONS, () => savePracticeSession(session)],
     ["deletePracticeSession", STORAGE_KEYS.PRACTICE_SESSIONS, () => deletePracticeSession("s1")],
-    ["deletePracticePhrase（結果の読み出し失敗）", STORAGE_KEYS.PHRASE_ATTEMPTS, () => deletePracticePhrase("p1")],
+    ["deletePracticePhrase（結果の読み出し失敗）", ATTEMPTS_KEY, () => deletePracticePhrase("p1")],
     ["deletePracticePhrase（フレーズの読み出し失敗）", STORAGE_KEYS.PRACTICE_PHRASES, () => deletePracticePhrase("p1")],
     ["savePracticePhrase", STORAGE_KEYS.PRACTICE_PHRASES, () => savePracticePhrase(makePhrase("p2"))],
     ["updatePracticePhrase", STORAGE_KEYS.PRACTICE_PHRASES, () => updatePracticePhrase("p1", { name: "改名" })],
@@ -811,7 +814,7 @@ describe("読み出し失敗時の扱い（上書き消失防止）", () => {
   });
 
   const reads: [string, string, () => Promise<unknown>][] = [
-    ["getPhraseAttempts", STORAGE_KEYS.PHRASE_ATTEMPTS, getPhraseAttempts],
+    ["getPhraseAttempts", ATTEMPTS_KEY, getPhraseAttempts],
     ["getPracticePhrases", STORAGE_KEYS.PRACTICE_PHRASES, getPracticePhrases],
     ["getPracticeSessions", STORAGE_KEYS.PRACTICE_SESSIONS, getPracticeSessions],
     ["getFavoriteVideos", STORAGE_KEYS.FAVORITE_VIDEOS, getFavoriteVideos],
@@ -829,7 +832,7 @@ describe("読み出し失敗時の扱い（上書き消失防止）", () => {
   });
 
   it("読み出しが回復すれば、以前の記録がそのまま読める", async () => {
-    const restore = failGetItemFor(STORAGE_KEYS.PHRASE_ATTEMPTS);
+    const restore = failGetItemFor(ATTEMPTS_KEY);
     await expect(recordPhraseResult(makeAttempt("a2", "p1"))).rejects.toBeInstanceOf(StorageReadError);
     restore();
 

@@ -7,6 +7,7 @@ import {
   getPracticePhrases,
   getPracticeSessions,
   getReminderSettings,
+  phraseAttemptsKey,
 } from "../storage";
 import { DEFAULT_REMINDER_SETTINGS } from "@/shared/lib/schemas/reminderSettings";
 
@@ -83,10 +84,10 @@ const cases: QuarantineCase[] = [
   },
   {
     name: "配列ではない",
-    seed: { [STORAGE_KEYS.PHRASE_ATTEMPTS]: notArray },
+    seed: { [phraseAttemptsKey("2026-09")]: notArray },
     read: getPhraseAttempts,
     recovered: [],
-    backups: { [STORAGE_KEYS.PHRASE_ATTEMPTS]: [notArray] },
+    backups: { [phraseAttemptsKey("2026-09")]: [notArray] },
   },
   {
     name: "配列の一部の要素が不正",

@@ -6,6 +6,7 @@ import {
   STORAGE_KEYS,
   getPhraseAttempts,
   getPracticeSessions,
+  phraseAttemptsKey,
   recordPhraseResult,
   savePracticeSession,
 } from "../storage";
@@ -13,6 +14,8 @@ import { phraseAttemptSchema } from "@/shared/lib/schemas/phraseAttempt";
 import type { PhraseAttempt, PracticePhrase } from "@/shared/types/models";
 
 jest.mock("@react-native-async-storage/async-storage", () => mockAsyncStorage);
+
+const ATTEMPTS_KEY = phraseAttemptsKey("2026-01-01T00:00:00.000Z");
 
 const phrase: PracticePhrase = {
   id: "p1",
@@ -41,7 +44,7 @@ function makeAttempts(count: number, idPrefix = "a"): PhraseAttempt[] {
 async function seed(attempts: unknown[]): Promise<void> {
   await AsyncStorage.setItem(STORAGE_KEYS.SCHEMA_VERSION, String(SCHEMA_VERSION));
   await AsyncStorage.setItem(STORAGE_KEYS.PRACTICE_PHRASES, JSON.stringify([phrase]));
-  await AsyncStorage.setItem(STORAGE_KEYS.PHRASE_ATTEMPTS, JSON.stringify(attempts));
+  await AsyncStorage.setItem(ATTEMPTS_KEY, JSON.stringify(attempts));
 }
 
 beforeEach(async () => {
@@ -73,7 +76,7 @@ describe("検証済みの一覧の再利用", () => {
     await getPhraseAttempts();
     const safeParse = jest.spyOn(phraseAttemptSchema, "safeParse");
 
-    await AsyncStorage.setItem(STORAGE_KEYS.PHRASE_ATTEMPTS, JSON.stringify(makeAttempts(2, "other")));
+    await AsyncStorage.setItem(ATTEMPTS_KEY, JSON.stringify(makeAttempts(2, "other")));
     const attempts = await getPhraseAttempts();
 
     expect(safeParse).toHaveBeenCalledTimes(2);
@@ -85,12 +88,12 @@ describe("検証済みの一覧の再利用", () => {
     await getPhraseAttempts();
 
     const broken = { id: "broken", phraseId: phrase.id, bpm: "fast" };
-    await AsyncStorage.setItem(STORAGE_KEYS.PHRASE_ATTEMPTS, JSON.stringify([...makeAttempts(2), broken]));
+    await AsyncStorage.setItem(ATTEMPTS_KEY, JSON.stringify([...makeAttempts(2), broken]));
     const attempts = await getPhraseAttempts();
 
     expect(attempts.map((a) => a.id)).toEqual(["a0", "a1"]);
     const backupKeys = (await AsyncStorage.getAllKeys()).filter((k) =>
-      k.startsWith(`${STORAGE_KEYS.PHRASE_ATTEMPTS}__dropped_`),
+      k.startsWith(`${ATTEMPTS_KEY}__dropped_`),
     );
     expect(backupKeys).toHaveLength(1);
     expect(JSON.parse((await AsyncStorage.getItem(backupKeys[0]))!)).toEqual([broken]);
@@ -142,7 +145,7 @@ describe("検証済みの一覧の再利用", () => {
     await recordPhraseResult({ ...makeAttempts(1, "new")[0], reps: undefined });
     const recalled = await getPhraseAttempts();
 
-    await AsyncStorage.setItem(STORAGE_KEYS.PHRASE_ATTEMPTS, ` ${await AsyncStorage.getItem(STORAGE_KEYS.PHRASE_ATTEMPTS)}`);
+    await AsyncStorage.setItem(ATTEMPTS_KEY, ` ${await AsyncStorage.getItem(ATTEMPTS_KEY)}`);
     const revalidated = await getPhraseAttempts();
 
     expect(recalled).toStrictEqual(revalidated);
