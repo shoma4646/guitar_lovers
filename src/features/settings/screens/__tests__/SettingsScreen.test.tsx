@@ -3,7 +3,7 @@ import { MIN_TOUCH_TARGET, minTouchTargetSize } from "@/shared/testing/touchTarg
 import { SettingsScreen } from "../SettingsScreen";
 import { ScrollView, StyleSheet } from "react-native";
 import { Card } from "@/shared/components/molecules/Card";
-import { SCREEN_HORIZONTAL_PADDING } from "@/shared/constants/layout";
+import { SCREEN_HORIZONTAL_PADDING, contentWidthStyle } from "@/shared/constants/layout";
 import { colors, textStyles } from "@/shared/theme";
 
 const mockBack = jest.fn();
@@ -78,13 +78,15 @@ describe("SettingsScreen: タブ画面とそろえた見た目", () => {
     }
   });
 
-  it("左右の余白はタブ画面と同じ値にする", () => {
+  it("左右の余白と幅の上限はタブ画面と同じ値にする", () => {
     render(<SettingsScreen />);
 
     const content = StyleSheet.flatten(screen.UNSAFE_getByType(ScrollView).props.contentContainerStyle);
     expect(content.paddingHorizontal).toBe(SCREEN_HORIZONTAL_PADDING);
     const header = StyleSheet.flatten(screen.getByTestId("settings-header").props.style);
     expect(header.paddingHorizontal).toBe(SCREEN_HORIZONTAL_PADDING);
+    expect(content).toMatchObject(contentWidthStyle);
+    expect(header).toMatchObject(contentWidthStyle);
   });
 
   it("画面見出しはタブ画面と同じ22pt・太さ800で、拡大率に上限を付ける", () => {

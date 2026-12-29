@@ -199,6 +199,8 @@ export function BottomSheet({
 
         <KeyboardAvoidingView
           behavior="padding"
+          // 幅を抑えたシートの左右を押したとき、背景まで届いて閉じられるようにする
+          pointerEvents="box-none"
           // Androidはキーボードが隠れたときの通知の座標が画面の下端と合わず、有効なままだとシートの下に隙間が残る
           enabled={Platform.OS === "ios" || isKeyboardVisible}
           style={{ flexShrink: 1 }}

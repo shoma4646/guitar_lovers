@@ -211,7 +211,7 @@ describe("BottomSheet", () => {
     });
   });
 
-  it("広い画面ではシートの幅を600までに抑えて中央に寄せる", () => {
+  it("シートに幅の上限600と中央寄せを指定する", () => {
     setup(true);
     expect(StyleSheet.flatten(screen.getByTestId("bottom-sheet").props.style)).toMatchObject({
       maxWidth: 600,

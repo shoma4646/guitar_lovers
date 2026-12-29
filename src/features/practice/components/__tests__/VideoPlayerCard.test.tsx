@@ -40,7 +40,11 @@ jest.mock("react-native/Libraries/Utilities/useWindowDimensions", () => ({
   default: () => mockWindow,
 }));
 
-function renderCard({ isLoading = false, compact }: { isLoading?: boolean; compact?: boolean } = {}) {
+function renderCard({
+  isLoading = false,
+  compact,
+  maxHeight,
+}: { isLoading?: boolean; compact?: boolean; maxHeight?: number } = {}) {
   const onTimeUpdate = jest.fn();
   const onPlayerReady = jest.fn();
   const onDurationKnown = jest.fn();
@@ -56,6 +60,7 @@ function renderCard({ isLoading = false, compact }: { isLoading?: boolean; compa
       videoId="abc123def45"
       isLoading={isLoading}
       compact={compact}
+      maxHeight={maxHeight}
       onTimeUpdate={onTimeUpdate}
       onPlayerReady={onPlayerReady}
       onDurationKnown={onDurationKnown}
@@ -166,15 +171,18 @@ describe("VideoPlayerCard の大きさ", () => {
     expect(frameSize()).toEqual({ width: screenWidth, height: expectedHeight });
   });
 
-  it.each([
-    ["横向きのタブレット", 1280, 800, 240],
-    ["縦向きのタブレット", 800, 1280, 338],
-    ["開いた折りたたみ端末", 673, 841, 252],
-  ])("%s（%i×%i）では幅600まで、高さは画面の3割までにする", (_label, width, height, expectedHeight) => {
-    Object.assign(mockWindow, { width, height });
+  it("広い画面では幅を600までにし、渡された上限まで高さを抑える。最小の高さ200は下回らない", () => {
+    Object.assign(mockWindow, { width: 1280, height: 800 });
     renderCard();
+    expect(frameSize()).toEqual({ width: 600, height: 338 });
+    screen.unmount();
 
-    expect(frameSize()).toEqual({ width: 600, height: expectedHeight });
+    renderCard({ maxHeight: 250 });
+    expect(frameSize()).toEqual({ width: 600, height: 250 });
+    screen.unmount();
+
+    renderCard({ maxHeight: 180 });
+    expect(frameSize().height).toBe(200);
   });
 });
 

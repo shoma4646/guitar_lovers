@@ -67,7 +67,7 @@ describe("ScreenFrame のスクロール切り替え", () => {
   });
 });
 
-it("広い画面では中身の幅を600までに抑えて中央に寄せる", () => {
+it("中身に幅の上限600と中央寄せを指定する", () => {
   renderFrame();
   expect(StyleSheet.flatten(screen.getByTestId("screen-frame-content").props.style)).toMatchObject({
     width: "100%",

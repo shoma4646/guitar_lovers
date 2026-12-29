@@ -51,6 +51,9 @@ export const MIN_ONE_SCREEN_BUDGET_WITH_VIDEO_PHRASES = 760;
 /** ScreenFrameの左右パディング。フルブリード表示したい要素はこの値ぶん逆マージンで打ち消す */
 export const SCREEN_HORIZONTAL_PADDING = 16;
 
+/** スマートフォンの縦向きの画面幅の上限。1画面に収めるための作業領域の高さは、この幅までの動画の高さを前提に決めている */
+export const PHONE_MAX_WIDTH = 440;
+
 /** 本文・シート・動画の最大幅。タブレットや開いた折りたたみ端末では、これを超えた分を左右の余白にする */
 export const CONTENT_MAX_WIDTH = 600;
 
