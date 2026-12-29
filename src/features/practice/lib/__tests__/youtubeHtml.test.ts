@@ -400,6 +400,23 @@ describe("プレイヤーHTML内のループの休みと1周の知らせ", () =>
     expect(second.player.playVideo).toHaveBeenCalledTimes(1);
   });
 
+  it("停止を頼んだ後に遅れて再生の知らせが届き、止まる前にB点を過ぎても、再生し直さない", () => {
+    const { player, playTo, send, state, states } = bootLoop({ gapSec: 1, delayMs: 200 });
+    player.currentTime = 11.9;
+    send({ action: "pause" });
+    state(PLAYER_STATE.PLAYING);
+    playTo(12.1);
+
+    jest.advanceTimersByTime(5000);
+    expect(player.seekTo).not.toHaveBeenCalled();
+    expect(player.playVideo).not.toHaveBeenCalled();
+    expect(states().at(-1)).toBe(false);
+
+    send({ action: "play" });
+    jest.advanceTimersByTime(200);
+    expect(states().at(-1)).toBe(true);
+  });
+
   it("休みの秒数だけを変えても、待っている再生は取りやめない", () => {
     const { player, playTo, send } = bootLoop({ gapSec: 1 });
     player.currentTime = 10;

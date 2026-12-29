@@ -220,6 +220,11 @@ export function buildYouTubeHtml(
           onStateChange: function(e) {
             // getDurationはメタデータの読み込み（通常は再生開始直後）まで0を返し、readyは1回しか届かないため
             postDurationOnceKnown();
+            if (isPausing && e.data === YT.PlayerState.PLAYING) {
+              // 停止を頼む前の再生が遅れて届いたもの。ここで再生中に戻すと、B点でループの続きが始まる
+              player.pauseVideo();
+              return;
+            }
             var wasPausing = isPausing;
             if (e.data !== YT.PlayerState.BUFFERING) isPausing = false;
             if (e.data === YT.PlayerState.PLAYING) {
