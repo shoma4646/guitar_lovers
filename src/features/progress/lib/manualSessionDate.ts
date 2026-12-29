@@ -12,15 +12,15 @@ export type ManualSessionDaysAgo = (typeof MANUAL_SESSION_DAYS)[number]["daysAgo
 /**
  * 手動記録の練習日時を決める
  * 今日なら保存する時点の日時、過去の日なら時刻が分からないためその日の正午にする
- * @param openedDay - 入力を始めたときの練習日。入力中に日が変わっても、選んだときに見えていた日へ記録する
+ * @param baseDay - 「今日」とみなす練習日。入力中に日が変わったときは、入力を始めた日のままにする
  */
 export function resolveManualSessionDate(
-  openedDay: PracticeDay,
+  baseDay: PracticeDay,
   daysAgo: ManualSessionDaysAgo,
   now: Date,
 ): { date: string; timeUnknown?: true } {
-  if (daysAgo === 0 && toPracticeDay(now) === openedDay) return { date: now.toISOString() };
-  const day = practiceDayToDate(openedDay);
+  if (daysAgo === 0 && toPracticeDay(now) === baseDay) return { date: now.toISOString() };
+  const day = practiceDayToDate(baseDay);
   day.setDate(day.getDate() - daysAgo);
   return { date: day.toISOString(), timeUnknown: true };
 }

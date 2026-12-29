@@ -1,6 +1,7 @@
 import type { ReminderTime } from "@/shared/lib/schemas/reminderSettings";
 import {
   PRACTICE_DAY_START_HOUR,
+  diffPracticeDays,
   isSamePracticeDay,
   practiceDateOf,
   toPracticeDay,
@@ -18,7 +19,6 @@ const LEAD_MINUTES = 30;
 const ROUND_MINUTES = 15;
 const EARLIEST_MINUTES = 7 * 60;
 const LATEST_MINUTES = 22 * 60;
-const DAY_MS = 24 * 60 * 60 * 1000;
 const MINUTES_PER_DAY = 24 * 60;
 
 // hourがマイナスや24以上になりうる中間値でも hour*60+minute が元のminutesへ正しく戻るよう、
@@ -77,13 +77,13 @@ export function resolveReminderTime({
   targetDay: Date;
   now: Date;
 }): ReminderTime {
-  const since = now.getTime() - LOOKBACK_DAYS * DAY_MS;
   const recent = firstClockPerDay(
     practiceDates
       .map((date) => new Date(date))
       .filter((date) => {
-        const time = date.getTime();
-        return !Number.isNaN(time) && time >= since && time <= now.getTime();
+        if (Number.isNaN(date.getTime()) || date.getTime() > now.getTime()) return false;
+        // 時刻で切ると、端の日だけ朝の記録が落ちて夜の記録が「その日の最初」になる
+        return diffPracticeDays(date, now) <= LOOKBACK_DAYS;
       })
       .map(toPracticeClock),
   );

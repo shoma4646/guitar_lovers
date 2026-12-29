@@ -61,6 +61,18 @@ describe("resolveReminderTime", () => {
     });
   });
 
+  it("28日前の練習日は、計算する時刻によらずその日の最初の記録を使う", () => {
+    // 2026-09-07 は月曜
+    const practiceDates = [sep(7, 7, 40), sep(7, 21), sep(14, 21)];
+
+    for (const hour of [7, 12, 23]) {
+      expect(resolveReminderTime({ practiceDates, targetDay: sepDate(35), now: sepDate(35, hour, 30) })).toEqual({
+        hour: 7,
+        minute: 0,
+      });
+    }
+  });
+
   it("15分単位で切り捨てる", () => {
     const practiceDates = [sep(14, 19, 44), sep(15, 19, 44)];
 

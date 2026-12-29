@@ -15,7 +15,8 @@ import {
   resolveManualSessionDate,
   type ManualSessionDaysAgo,
 } from "@/features/progress/lib/manualSessionDate";
-import { toPracticeDay } from "@/shared/lib/practiceDay";
+import { formatDateShort } from "@/features/progress/lib/formatters";
+import { usePracticeDay } from "@/shared/hooks/usePracticeDay";
 import type { PracticeSession } from "@/shared/types/models";
 
 type Props = {
@@ -32,14 +33,17 @@ export function AddSessionModal({ visible, onClose, onSave }: Props) {
   const [durationMinutes, setDurationMinutes] = useState("");
   const [notes, setNotes] = useState("");
   const [daysAgo, setDaysAgo] = useState<ManualSessionDaysAgo>(0);
-  const [openedDay, setOpenedDay] = useState(() => toPracticeDay(new Date()));
+  const today = usePracticeDay();
+  const [baseDay, setBaseDay] = useState(today);
   const [error, setError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   // 再描画でボタンが無効化される前の連打も弾くため、stateとは別に同期的なフラグを持つ
   const isSavingRef = useRef(false);
+  // 入力中に日が変わっても選んだ日がずれないよう、何か入力するまでだけ今日に追従させる
+  const isUntouched = durationMinutes === "" && notes === "" && daysAgo === 0;
   useEffect(() => {
-    if (visible) setOpenedDay(toPracticeDay(new Date()));
-  }, [visible]);
+    if (isUntouched) setBaseDay(today);
+  }, [isUntouched, today]);
   useAnnounceOnChange(visible ? error : null);
 
   const resetForm = useCallback(() => {
@@ -60,7 +64,7 @@ export function AddSessionModal({ visible, onClose, onSave }: Props) {
       try {
         await onSave({
           id: randomUUID(),
-          ...resolveManualSessionDate(openedDay, daysAgo, new Date()),
+          ...resolveManualSessionDate(baseDay, daysAgo, new Date()),
           duration: minutes * 60,
           notes: notes.trim() || undefined,
         });
@@ -80,7 +84,7 @@ export function AddSessionModal({ visible, onClose, onSave }: Props) {
       resetForm();
       onClose();
     },
-    [daysAgo, notes, openedDay, onSave, onClose, resetForm, runAfterDismissed],
+    [baseDay, daysAgo, notes, onSave, onClose, resetForm, runAfterDismissed],
   );
 
   const handleSave = useCallback(async () => {
@@ -111,6 +115,8 @@ export function AddSessionModal({ visible, onClose, onSave }: Props) {
 
   const hasUnsavedInput = durationMinutes.trim() !== "" || notes.trim() !== "";
 
+  const selectedDate = formatDateShort(resolveManualSessionDate(baseDay, daysAgo, new Date()).date);
+
   return (
     <BottomSheet
       visible={visible}
@@ -121,8 +127,8 @@ export function AddSessionModal({ visible, onClose, onSave }: Props) {
     >
       <View style={styles.body}>
         <View style={styles.field}>
-          <Text style={styles.inputLabel}>練習した日</Text>
-          <View accessibilityRole="radiogroup" accessibilityLabel="練習した日" style={styles.dayChips}>
+          <Text style={styles.inputLabel}>{`練習した日（${selectedDate}）`}</Text>
+          <View accessibilityRole="radiogroup" accessibilityLabel={`練習した日 ${selectedDate}`} style={styles.dayChips}>
             {MANUAL_SESSION_DAYS.map((day) => (
               <Chip
                 key={day.daysAgo}

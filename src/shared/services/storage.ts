@@ -365,6 +365,7 @@ async function writeObject(key: string, value: unknown): Promise<void> {
  * 7: 練習フレーズの保存時のBPM（initialBpm）を必須にし、記録から求める到達BPM（currentBpm）と卒業日時（graduatedAt）を除いた
  * 8: 練習結果に、到達BPMの基準を置き直した印（rebased、任意）と、記録したときの今日の目標BPM（goalBpm、任意）を足した。既存のデータは変換しない
  * 9: 練習結果を月ごとの枠に分けた（Androidでは1つの枠を約2MBまでしか読めないため）。既存のデータは練習結果を読むときに分ける
+ * 10: 練習セッションに、日付だけが正しく時刻は仮のものである印（timeUnknown、任意）を足した。既存のデータは変換しない
  */
 export const SCHEMA_VERSION = 10;
 

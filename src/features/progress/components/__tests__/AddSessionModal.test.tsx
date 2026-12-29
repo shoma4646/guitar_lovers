@@ -505,15 +505,34 @@ describe("AddSessionModal の日付", () => {
   it.each([
     ["今日", new Date(2026, 9, 21, 12)],
     ["昨日", new Date(2026, 9, 20, 12)],
-  ])("入力中に朝4時をまたいでも、開いたときの「%s」に保存する", async (label, expected) => {
+  ])("入力中に朝4時をまたいでも、入力を始めたときの「%s」に保存する", async (label, expected) => {
     jest.useFakeTimers({ now: new Date(2026, 9, 22, 3, 59) });
     const { onSave } = renderSheet();
     fireEvent.press(screen.getByRole("radio", { name: label }));
+    fireEvent.changeText(screen.getByLabelText("メモ入力"), "Aメロ");
 
-    jest.setSystemTime(new Date(2026, 9, 22, 4, 1));
+    act(() => jest.advanceTimersByTime(2 * 60 * 1000));
+    expect(screen.getByText(`練習した日（10/${expected.getDate()}）`)).toBeTruthy();
     await save();
 
     expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ date: expected.toISOString() }));
+  });
+
+  it("何も入力しないまま翌日になると、「今日」は翌日を指す", async () => {
+    jest.useFakeTimers({ now: new Date(2026, 9, 21, 21) });
+    const { onSave } = renderSheet();
+    expect(screen.getByText("練習した日（10/21）")).toBeTruthy();
+
+    act(() => jest.advanceTimersByTime(23 * 60 * 60 * 1000));
+    expect(screen.getByText("練習した日（10/22）")).toBeTruthy();
+    await save();
+
+    expect(onSave).toHaveBeenCalledWith({
+      id: "session-id",
+      date: new Date(2026, 9, 22, 20).toISOString(),
+      duration: 1800,
+      notes: undefined,
+    });
   });
 
   it("閉じて次の日に開き直すと、その日の「今日」に戻る", async () => {
@@ -526,7 +545,7 @@ describe("AddSessionModal の日付", () => {
     rerender(sheet(false));
 
     const nextDay = new Date(2026, 9, 22, 21);
-    jest.setSystemTime(nextDay);
+    act(() => jest.advanceTimersByTime(24 * 60 * 60 * 1000));
     rerender(sheet(true));
     expect(screen.getByRole("radio", { name: "今日" })).toBeChecked();
     await save();

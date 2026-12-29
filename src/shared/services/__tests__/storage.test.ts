@@ -26,6 +26,7 @@ import {
   updatePracticePhrase,
   updateReminderSettings,
 } from "../storage";
+import { calcStats } from "@/features/progress/lib/calcStats";
 import { DEFAULT_REMINDER_SETTINGS } from "@/shared/lib/schemas/reminderSettings";
 import type {
   FavoriteVideo,
@@ -207,6 +208,21 @@ describe("フレーズの削除とアーカイブ", () => {
     expect((await getPracticePhrases()).map((p) => p.id)).toEqual(["keep"]);
     expect((await getPhraseAttempts()).map((a) => a.id)).toEqual(["a2", "a1"]);
     await expect(recordPhraseResult(makeAttempt("a3", "gone"))).rejects.toThrow();
+  });
+
+  it("月〜水に記録したフレーズを木曜に削除しても、練習日数・週の印・連続日数は変わらない", async () => {
+    await savePracticePhrase(makePhrase("gone"));
+    // 2026-09-07 は月曜
+    for (const day of [7, 8, 9]) {
+      await recordPhraseResult({ ...makeAttempt(`a${day}`, "gone"), date: new Date(2026, 8, day, 21).toISOString() });
+    }
+    const thursday = new Date(2026, 8, 10, 21);
+    const before = calcStats([], await getPhraseAttempts(), thursday);
+    expect(before).toMatchObject({ weeklyPracticeDays: 3, streakDays: 3 });
+
+    await deletePracticePhrase("gone");
+
+    expect(calcStats([], await getPhraseAttempts(), thursday)).toEqual(before);
   });
 
   it("archivePracticePhraseでarchivedAtが設定される", async () => {

@@ -184,7 +184,8 @@ export function resolveTodayProgress(
   attempts: PhraseAttempt[],
   now: Date,
 ): TodayProgress {
-  const isToday = (date: string) => isSamePracticeDay(new Date(date), now);
+  const practiceDay = toPracticeDay(now);
+  const isToday = (date: string) => toPracticeDay(new Date(date)) === practiceDay;
   const baseline = resolveBaseline(phrase, attempts);
   const todayAttempts = baseline.attempts.filter((a) => isToday(a.date));
   const beforeToday =
@@ -314,9 +315,10 @@ export function buildTodayMenu(
  * 未記録のフレーズがいつまでも出ない。残りの1枠を、最後に練習した日時（未記録なら保存日時）が最も古いものに充てる
  */
 function pickTodaySetIds(entries: Omit<TodayMenuEntry, "isInTodaySet">[], now: Date): Set<string> {
+  const practiceDay = toPracticeDay(now);
   const beforeToday = entries
     .map(({ phrase, attempts, today }) => {
-      const latest = getLatestAttempt(attempts.filter((a) => !isSamePracticeDay(new Date(a.date), now)));
+      const latest = getLatestAttempt(attempts.filter((a) => toPracticeDay(new Date(a.date)) !== practiceDay));
       return {
         phrase,
         latest,
