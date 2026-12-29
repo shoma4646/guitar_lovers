@@ -1,5 +1,5 @@
 import type { PracticePhrase, TodayGoalBpm } from "@/shared/types/models";
-import type { TodayMenuEntry } from "./progression";
+import { isOpenToday, type TodayMenuEntry } from "./progression";
 
 /** 結果を記録した後に行うこと。nextがあれば次の1本の候補 */
 export type AfterResultPlan = {
@@ -7,23 +7,14 @@ export type AfterResultPlan = {
 };
 
 /**
- * 今日のメニューのうち、卒業済みと当日すでに目標へ到達したものを除いた「今日まだ残っている」行を返す
+ * 今日の分のうち、まだ今日の目標に届いていない「今日まだ残っている」行を返す
  * @param todayMenu - buildTodayMenuの戻り値
  */
 export function filterOpenMenuEntries(todayMenu: TodayMenuEntry[]): TodayMenuEntry[] {
-  return todayMenu.filter((entry) => entry.priority !== "graduated" && !entry.today.reached);
+  return todayMenu.filter(isOpenToday);
 }
 
-/**
- * 今日のメニューの1本として数えるかを返す
- *
- * 卒業済みは数えない。ただし今日の目標に届いた分は、今日の練習で卒業しても完了として数え続ける
- */
-export function countsInTodayMenu(entry: TodayMenuEntry): boolean {
-  return entry.priority !== "graduated" || entry.today.reached;
-}
-
-/** 今日のメニューの本数。今日の1本も含む */
+/** 今日の分の本数。今日の1本も含み、今日の練習で卒業したフレーズも完了として数え続ける */
 export type TodayMenuCounts = {
   total: number;
   /** 当日の目標へ到達した本数 */
@@ -33,11 +24,11 @@ export type TodayMenuCounts = {
 };
 
 /**
- * 今日のメニューの本数を数える。今日の本数を出す画面はどこでもここを使う
+ * 今日の分の本数を数える。今日の本数を出す画面はどこでもここを使う
  * @param todayMenu - buildTodayMenuの戻り値
  */
 export function todayMenuCounts(todayMenu: TodayMenuEntry[]): TodayMenuCounts {
-  const total = todayMenu.filter(countsInTodayMenu).length;
+  const total = todayMenu.filter((entry) => entry.isInTodaySet).length;
   const remaining = filterOpenMenuEntries(todayMenu).length;
   return { total, completed: total - remaining, remaining };
 }

@@ -1,7 +1,7 @@
 /**
- * 今日のフレーズ一覧（今日の1本・卒業済みを除く先頭3件）
+ * 今日のフレーズ一覧
  *
- * 今日の練習メニューから「今日の1本」と卒業済みフレーズを除いた残りを一覧表示する。
+ * 今日の分から「今日の1本」を除いた残りを一覧表示する。
  * 行タップで練習を再開し、長押しで編集・アーカイブ・削除できる。全件は別シートへ逃がす。
  */
 
@@ -18,9 +18,6 @@ import { useTodayMenu } from "@/features/practice/hooks/useTodayMenu";
 import { PhraseMenuRow, needsLeadingIcon } from "./PhraseMenuRow";
 import type { PhraseEditRequest } from "@/features/practice/lib/phraseEdit";
 import type { PracticePhrase, TodayGoalBpm } from "@/shared/types/models";
-
-/** カード内に表示する行数。それ以上は「すべてのフレーズ」シートへ */
-const VISIBLE_COUNT = 3;
 
 type Props = {
   onStartPhrase: (phrase: PracticePhrase, startBpm: TodayGoalBpm) => void;
@@ -64,28 +61,14 @@ export function TodayPhraseRows({ onStartPhrase, onOpenAllPhrases, onEditPhrase 
     </Card>
   );
 
-  if (!todayPick) {
-    // 保存済みフレーズが1件も無ければ、TodayPickCard側の案内で十分なのでここは何も出さない
-    if (menuItems.length === 0) return null;
-    // 全件卒業済み: 練習すべき行は無いので、全件シートへの導線だけ残す
-    return allPhrasesOnlyCard;
+  const rows = menuItems.filter((entry) => entry.isInTodaySet && entry !== todayPick);
+  if (rows.length === 0) {
+    // 1本だけのときは今日の1本のカードで足りる。それ以外は、卒業したフレーズの一覧と整理への導線を残す
+    return menuItems.length === 0 || (todayPick && menuItems.length === 1) ? null : allPhrasesOnlyCard;
   }
 
-  const rest = menuItems.filter(
-    (entry) => entry !== todayPick && entry.priority !== "graduated",
-  );
-  if (rest.length === 0) {
-    // 今日の1本のほかは卒業済みだけ: 行は無いが、卒業したフレーズの一覧と整理への導線は残す
-    return menuItems.length >= 2 ? allPhrasesOnlyCard : null;
-  }
-
-  const rows = rest.map((entry) => ({
-    entry,
-    status: entry.today,
-  }));
   const counts = todayMenuCounts(menuItems);
-  const visibleRows = rows.slice(0, VISIBLE_COUNT);
-  const hasVisibleLeadingIcon = visibleRows.some((row) => needsLeadingIcon(row.entry));
+  const hasLeadingIcon = rows.some((entry) => needsLeadingIcon(entry));
 
   return (
     <Card background={colors.surfaceContainerLow} style={{ gap: 8 }}>
@@ -114,13 +97,13 @@ export function TodayPhraseRows({ onStartPhrase, onOpenAllPhrases, onEditPhrase 
       </View>
 
       <View>
-        {visibleRows.map(({ entry, status }, index) => (
+        {rows.map((entry, index) => (
           <PhraseMenuRow
             key={entry.phrase.id}
             entry={entry}
             isFirst={index === 0}
-            reserveLeadingSlot={hasVisibleLeadingIcon}
-            onPress={() => onStartPhrase(entry.phrase, status.targetBeforeToday)}
+            reserveLeadingSlot={hasLeadingIcon}
+            onPress={() => onStartPhrase(entry.phrase, entry.today.targetBeforeToday)}
             onLongPress={() => handleLongPress(entry.phrase)}
             onOrganize={(action) => handleLongPress(entry.phrase, action)}
           />

@@ -77,11 +77,13 @@ beforeEach(() => {
   usePracticeStore.setState(initialState, true);
 });
 
-/** メニューシートの行数を、「今日のメニュー」と「卒業済み」に分けて数える */
-function menuRowCounts(): { today: number; graduated: number } {
+/** メニューシートの行数を、見出しごとに分けて数える */
+function menuRowCounts(): { today: number; graduated: number; extra?: number } {
   const texts = within(screen.getByTestId("practice-menu-scroll"))
-    .getAllByText(/^(フレーズ|卒業・フレーズ|卒業済み$)/)
+    .getAllByText(/^(フレーズ|卒業・フレーズ|卒業済み$|ほかのフレーズ$)/)
     .map((node) => [node.props.children].flat(3).filter((child) => typeof child === "string").join(""));
+  const extraDivider = texts.indexOf("ほかのフレーズ");
+  if (extraDivider >= 0) return { today: extraDivider, graduated: 0, extra: texts.length - extraDivider - 1 };
   const divider = texts.indexOf("卒業済み");
   return divider < 0
     ? { today: texts.length, graduated: 0 }
@@ -148,6 +150,38 @@ describe("今日のメニューの本数は、一覧の見出し・練習中の�
       remaining: 2,
       menuRows: { today: 3, graduated: 0 },
     });
+  });
+});
+
+describe("フレーズを12本ためたとき", () => {
+  const many = Array.from({ length: 12 }, (_, i) => phraseOf(String(i + 1), { updatedAt: new Date(2026, 8, i + 1).toISOString() }));
+
+  it("今日の分は3本だけで、残りはメニューシートの「ほかのフレーズ」に出る", () => {
+    mockPhrases = many;
+    mockAttempts = [];
+    expect(readCounts(many[0])).toEqual({
+      total: 3,
+      completed: 0,
+      remaining: 3,
+      menuRows: { today: 3, graduated: 0, extra: 9 },
+    });
+  });
+
+  it.each([
+    ["今日の分が残っているあいだ", 0, "今日の分は残り3本"],
+    ["今日の分を終えたあと", 3, "今日の分は完了"],
+  ])("今日の分の外のフレーズを%s練習すると、ヘッダーで今日の1本とは書かない", (_label, doneCount, subtitle) => {
+    mockPhrases = many;
+    mockAttempts = many.slice(0, doneCount).map((phrase) => ({
+      id: `done-${phrase.id}`,
+      phraseId: phrase.id,
+      date: new Date().toISOString(),
+      bpm: 80,
+      result: "ok",
+    }));
+    act(() => usePracticeStore.getState().startPhrasePractice(many[5], todayGoalBpm(80)));
+    render(<PracticeTab onOpenAddVideo={jest.fn()} />);
+    expect(screen.getByText(subtitle)).toBeTruthy();
   });
 });
 

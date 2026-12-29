@@ -19,6 +19,7 @@ import { useUpdateReminderSettings } from "@/features/reminder/api/useUpdateRemi
 import { useRetryReminderSync } from "@/features/reminder/api/useRetryReminderSync";
 import { ensureReminderPermission } from "@/features/reminder/services/reminderScheduler";
 import {
+  formatFireAt,
   formatReminderTime,
   formatReminderTimeForSpeech,
   shiftReminderTime,
@@ -31,11 +32,6 @@ const AUTO_TIME_LABEL = "自動（ふだんの練習時刻に合わせる）";
 
 const rowPadding = { paddingHorizontal: spacing.lg, paddingVertical: spacing.md };
 const borderedRow = [rowPadding, { borderBottomWidth: 1, borderBottomColor: colors.divider }];
-
-function formatFireAt(date: Date): string {
-  const time = `${date.getHours()}:${String(date.getMinutes()).padStart(2, "0")}`;
-  return `${date.getMonth() + 1}/${date.getDate()} ${time}`;
-}
 
 type StepButtonProps = {
   icon: "add" | "remove";

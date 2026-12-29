@@ -38,9 +38,11 @@ const mockPhrase: PracticePhrase = {
 };
 
 // 前日に到達BPM 100 で弾けたので、今日の目標は 105
-const mockAttempts: PhraseAttempt[] = [
+const YESTERDAY_OK: PhraseAttempt[] = [
   { id: "a1", phraseId: "p1", date: yesterdayNoon().toISOString(), bpm: 100, result: "ok" },
 ];
+
+let mockAttempts = YESTERDAY_OK;
 
 jest.mock("@/shared/services/storage", () => ({
   getPracticeSessions: jest.fn(async () => []),
@@ -58,6 +60,7 @@ let alertSpy: jest.SpyInstance;
 beforeEach(() => {
   usePracticeStore.setState(initialState, true);
   mockPush.mockClear();
+  mockAttempts = YESTERDAY_OK;
   alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
 });
 
@@ -155,5 +158,25 @@ describe("進捗タブの「今日の1本を開く」", () => {
     }
 
     expect(commits).toBe(commitsBeforeReps);
+  });
+});
+
+describe("進捗タブの下端のボタン（今日の分を終えたあと）", () => {
+  it("動画の追加ではなく「もう1本練習する」を出し、押すと今日の目標BPMで始める", async () => {
+    mockAttempts = [
+      ...YESTERDAY_OK,
+      { id: "a2", phraseId: "p1", date: new Date().toISOString(), bpm: 105, result: "ok" },
+    ];
+    client = createTestQueryClient();
+    render(
+      <QueryClientProvider client={client}>
+        <ProgressScreen />
+      </QueryClientProvider>,
+    );
+
+    fireEvent.press(await screen.findByRole("button", { name: /もう1本練習する/ }));
+
+    expect(usePracticeStore.getState().activePhrasePractice?.goalBpm).toBe(105);
+    expect(mockPush).toHaveBeenCalledWith("/(tabs)/practice");
   });
 });

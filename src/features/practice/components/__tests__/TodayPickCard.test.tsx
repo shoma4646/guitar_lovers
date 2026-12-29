@@ -16,6 +16,15 @@ jest.mock("@/features/practice/api/usePhraseAttempts", () => ({
   usePhraseAttempts: () => mockAttemptsQuery,
 }));
 
+const mockSessionsQuery: { data: unknown[] | undefined } = { data: [] };
+const mockNextPlanQuery: { data: { fireAt: Date | null; syncFailed: boolean } | undefined } = { data: undefined };
+jest.mock("@/features/progress/api/usePracticeSessions", () => ({
+  usePracticeSessions: () => mockSessionsQuery,
+}));
+jest.mock("@/features/reminder/api/useNextReminderPlan", () => ({
+  useNextReminderPlan: () => mockNextPlanQuery,
+}));
+
 jest.mock("@/features/practice/api/useArchivePracticePhrase", () => ({
   useArchivePracticePhrase: () => ({ mutate: jest.fn() }),
 }));
@@ -352,8 +361,8 @@ describe("TodayPickCard（読み上げのまとまり）", () => {
   });
 });
 
-describe("TodayPickCard（当日にメトロノームを上げて弾けたあと）", () => {
-  it("「前回」は今日より前の到達BPMのままで、今日の目標を上回らない", () => {
+describe("TodayPickCard（当日に今日の目標より遅いテンポで弾けたあと）", () => {
+  it("「前回」は今日より前の到達BPMのままにする", () => {
     mockPhrasesQuery.data = [
       {
         id: "p1",
@@ -369,13 +378,94 @@ describe("TodayPickCard（当日にメトロノームを上げて弾けたあと
         updatedAt: "2026-09-01T00:00:00.000Z",
       },
     ];
-    const today = new Date().toISOString();
+    const now = new Date();
+    const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1, 12).toISOString();
     mockAttemptsQuery.data = [
-      { id: "a1", phraseId: "p1", date: today, bpm: 100, result: "ok" },
-      { id: "a2", phraseId: "p1", date: today, bpm: 110, result: "ok" },
+      { id: "a1", phraseId: "p1", date: yesterday, bpm: 100, result: "ok" },
+      { id: "a2", phraseId: "p1", date: now.toISOString(), bpm: 103, result: "ok" },
     ];
     render(<TodayPickCard onEditPhrase={jest.fn()} onStartPhrase={jest.fn()} onTryPreset={jest.fn()} onOpenAddVideo={jest.fn()} />);
 
-    expect(screen.getByTestId("today-pick-bpm-row").props.accessibilityLabel).toBe("前回100BPM、今日の目標100BPM");
+    expect(screen.getByTestId("today-pick-bpm-row").props.accessibilityLabel).toBe("前回100BPM、今日の目標105BPM");
+  });
+});
+
+describe("TodayPickCard（今日の分を終えたあと）", () => {
+  const phraseOf = (id: string, initialBpm = 100) => ({
+    id,
+    videoId: "abc123def45",
+    videoTitle: "練習動画",
+    name: `フレーズ${id}`,
+    startSec: 12,
+    endSec: 80,
+    initialBpm,
+    targetBpm: 120,
+    playbackRate: 1,
+    createdAt: "2026-09-01T00:00:00.000Z",
+    updatedAt: `2026-09-0${id}T00:00:00.000Z`,
+  });
+  const okToday = (phraseId: string, bpm = 100) => ({
+    id: `ok-${phraseId}`,
+    phraseId,
+    date: new Date().toISOString(),
+    bpm,
+    result: "ok",
+  });
+  const renderCard = (onStartPhrase = jest.fn()) => {
+    render(<TodayPickCard onEditPhrase={jest.fn()} onStartPhrase={onStartPhrase} onTryPreset={jest.fn()} onOpenAddVideo={jest.fn()} />);
+    return onStartPhrase;
+  };
+
+  beforeEach(() => {
+    mockSessionsQuery.data = [];
+    mockNextPlanQuery.data = undefined;
+    mockPhrasesQuery.data = [phraseOf("1"), phraseOf("2")];
+    mockAttemptsQuery.data = [okToday("1"), okToday("2")];
+  });
+
+  it("「この1本から始める」の代わりに、今週の練習日数と次のお知らせを1つにまとめて伝える", () => {
+    mockNextPlanQuery.data = { fireAt: new Date(2026, 11, 30, 20, 0), syncFailed: false };
+    renderCard();
+
+    expect(screen.queryByRole("button", { name: "この1本から始める" })).toBeNull();
+    const summary = screen.getByTestId("today-done-summary");
+    expect(summary.props.accessible).toBe(true);
+    expect(summary.props.accessibilityLabel).toBe(
+      "今日の練習は完了。今週の練習日数 1日。次は12/30 20:00にお知らせ",
+    );
+  });
+
+  it("お知らせの予約が無いか、練習時間の記録を読めていなければ、その行を出さない", () => {
+    mockSessionsQuery.data = undefined;
+    mockNextPlanQuery.data = { fireAt: null, syncFailed: false };
+    renderCard();
+    expect(screen.getByTestId("today-done-summary").props.accessibilityLabel).toBe("今日の練習は完了");
+  });
+
+  it("文字を大きくしても欠けないよう、行数を制限しない", () => {
+    renderCard();
+    for (const text of within(screen.getByTestId("today-done-summary")).getAllByText(/./)) {
+      expect(text.props.numberOfLines).toBeUndefined();
+    }
+  });
+
+  it("「もう1本練習する」は、今日の分に入らなかったフレーズがあればそれを、無ければ先頭を始める", () => {
+    const first = renderCard();
+    fireEvent.press(screen.getByRole("button", { name: "もう1本練習する" }));
+    expect(first).toHaveBeenCalledWith(expect.objectContaining({ id: "1" }), 100);
+    screen.unmount();
+
+    mockPhrasesQuery.data = ["1", "2", "3", "4"].map((id) => phraseOf(id));
+    mockAttemptsQuery.data = ["1", "2", "3"].map((id) => okToday(id));
+    const extra = renderCard();
+    fireEvent.press(screen.getByRole("button", { name: "もう1本練習する" }));
+    expect(extra).toHaveBeenCalledWith(expect.objectContaining({ id: "4" }), 100);
+  });
+
+  it("最後の1本が今日卒業して未卒業が無くなったら、完了ではなく次のフレーズを足す案内を出す", () => {
+    mockAttemptsQuery.data = [okToday("1", 120), okToday("2", 120)];
+    renderCard();
+    expect(screen.queryByTestId("today-done-summary")).toBeNull();
+    expect(screen.getByRole("button", { name: "動画を追加" })).toBeTruthy();
   });
 });

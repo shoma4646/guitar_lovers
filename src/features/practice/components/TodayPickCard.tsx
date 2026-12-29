@@ -19,6 +19,7 @@ import { NUMERIC_MAX_FONT_SIZE_MULTIPLIER } from "@/shared/constants/layout";
 import { usePracticePhrases } from "@/features/practice/api/usePracticePhrases";
 import { usePhraseAttempts } from "@/features/practice/api/usePhraseAttempts";
 import {
+  pickExtraEntry,
   pickTodayPick,
   type TodayMenuPriority,
 } from "@/features/practice/lib/progression";
@@ -30,6 +31,7 @@ import {
 } from "@/features/practice/lib/phraseRowLabel";
 import { usePhraseLongPressActions } from "@/features/practice/hooks/usePhraseLongPressActions";
 import { useTodayMenu } from "@/features/practice/hooks/useTodayMenu";
+import { TodayDoneCard } from "./TodayDoneCard";
 import type { PhraseEditRequest } from "@/features/practice/lib/phraseEdit";
 import type { PracticePhrase, TodayGoalBpm } from "@/shared/types/models";
 
@@ -89,6 +91,10 @@ export function TodayPickCard({ onStartPhrase, onTryPreset, onOpenAddVideo, onEd
   }
 
   if (!todayPick || !progress) {
+    const extra = pickExtraEntry(menuItems);
+    if (extra) {
+      return <TodayDoneCard onStartExtra={() => onStartPhrase(extra.phrase, extra.today.targetBeforeToday)} />;
+    }
     return (
       <Card style={{ gap: 12 }}>
         <Text style={{ fontSize: 15, fontWeight: "700", color: colors.onSurface }}>
