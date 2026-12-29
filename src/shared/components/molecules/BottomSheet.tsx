@@ -22,6 +22,7 @@ import Animated, { useAnimatedStyle, useSharedValue, withTiming } from "react-na
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { IconButton } from "../atoms/IconButton";
 import { colors, radius } from "@/shared/theme";
+import { contentWidthStyle } from "@/shared/constants/layout";
 import { useKeyboardHeight } from "@/shared/hooks/useKeyboardHeight";
 import { useReducedMotion } from "@/shared/hooks/useReducedMotion";
 import { EASING, ms } from "@/shared/lib/motion";
@@ -208,6 +209,7 @@ export function BottomSheet({
             onAccessibilityEscape={requestClose}
             style={[
               {
+                ...contentWidthStyle,
                 // 割合で書くと高さが中身で決まる親を基準に計算され、シートが中身より縮むため数値で渡す
                 maxHeight,
                 flexShrink: 1,

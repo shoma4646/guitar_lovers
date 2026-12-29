@@ -9,7 +9,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { colors } from "@/shared/theme";
-import { SCREEN_HORIZONTAL_PADDING } from "@/shared/constants/layout";
+import { SCREEN_HORIZONTAL_PADDING, contentWidthStyle } from "@/shared/constants/layout";
 import { useFitsOneScreen } from "@/shared/hooks/useFitsOneScreen";
 
 type Props = {
@@ -47,7 +47,10 @@ export function ScreenFrame({ children, paddingBottom = 12, scrollWhenOverflow =
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={scrollable ? { flexGrow: 1 } : { flex: 1 }}
       >
-        <View style={{ flex: 1, paddingHorizontal: SCREEN_HORIZONTAL_PADDING, paddingBottom, gap: 12 }}>
+        <View
+          testID="screen-frame-content"
+          style={{ ...contentWidthStyle, flex: 1, paddingHorizontal: SCREEN_HORIZONTAL_PADDING, paddingBottom, gap: 12 }}
+        >
           {children}
         </View>
       </ScrollView>

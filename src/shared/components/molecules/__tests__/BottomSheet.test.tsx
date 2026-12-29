@@ -211,6 +211,14 @@ describe("BottomSheet", () => {
     });
   });
 
+  it("広い画面ではシートの幅を600までに抑えて中央に寄せる", () => {
+    setup(true);
+    expect(StyleSheet.flatten(screen.getByTestId("bottom-sheet").props.style)).toMatchObject({
+      maxWidth: 600,
+      alignSelf: "center",
+    });
+  });
+
   describe("シートの高さの上限", () => {
     it("ウィンドウの高さ×既定の割合（0.9）の数値で上限を持つ", () => {
       setup(true);

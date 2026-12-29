@@ -165,6 +165,17 @@ describe("VideoPlayerCard の大きさ", () => {
 
     expect(frameSize()).toEqual({ width: screenWidth, height: expectedHeight });
   });
+
+  it.each([
+    ["横向きのタブレット", 1280, 800, 240],
+    ["縦向きのタブレット", 800, 1280, 338],
+    ["開いた折りたたみ端末", 673, 841, 252],
+  ])("%s（%i×%i）では幅600まで、高さは画面の3割までにする", (_label, width, height, expectedHeight) => {
+    Object.assign(mockWindow, { width, height });
+    renderCard();
+
+    expect(frameSize()).toEqual({ width: 600, height: expectedHeight });
+  });
 });
 
 describe("VideoPlayerCard の事後の遷移の守り", () => {

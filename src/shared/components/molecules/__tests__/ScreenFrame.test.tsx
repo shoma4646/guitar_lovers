@@ -67,6 +67,15 @@ describe("ScreenFrame のスクロール切り替え", () => {
   });
 });
 
+it("広い画面では中身の幅を600までに抑えて中央に寄せる", () => {
+  renderFrame();
+  expect(StyleSheet.flatten(screen.getByTestId("screen-frame-content").props.style)).toMatchObject({
+    width: "100%",
+    maxWidth: 600,
+    alignSelf: "center",
+  });
+});
+
 describe("ScreenFrame とキーボード", () => {
   it.each([
     { label: "1画面に収まる端末", height: 852 },
