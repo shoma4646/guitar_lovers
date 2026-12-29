@@ -180,3 +180,18 @@ describe("進捗タブの下端のボタン（今日の分を終えたあと）"
     expect(mockPush).toHaveBeenCalledWith("/(tabs)/practice");
   });
 });
+
+describe("卒業の知らせから開いた進捗タブ", () => {
+  it("卒業一覧を選んだ状態で開き、頼みごとは1回で消す", async () => {
+    act(() => usePracticeStore.getState().requestGraduatedList());
+    client = createTestQueryClient();
+    render(
+      <QueryClientProvider client={client}>
+        <ProgressScreen />
+      </QueryClientProvider>,
+    );
+
+    expect(await screen.findByText("卒業したフレーズはまだありません")).toBeTruthy();
+    expect(usePracticeStore.getState().graduatedListRequested).toBe(false);
+  });
+});

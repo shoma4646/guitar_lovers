@@ -47,6 +47,8 @@ function renderSheet(bpm: number, { startBpm = 80, currentBpm = 115, targetBpm =
       attempts={[]}
       phraseElapsedSeconds={60}
       completedReps={2}
+      targetReps={2}
+      graduation={null}
       onChangeCompletedReps={jest.fn()}
       hasNextPhrase={false}
       isSubmitting={false}

@@ -361,6 +361,24 @@ export function pickExtraEntry(menu: TodayMenuEntry[]): TodayMenuEntry | undefin
 }
 
 /**
+ * これから付ける記録でフレーズが卒業するかを返す。既に卒業していればfalse
+ * @param phrase - 対象フレーズ
+ * @param attempts - 対象フレーズの保存済みの練習結果一覧（順不同で可。今回の結果は含めない）
+ * @param current - これから記録するBPMと結果
+ */
+export function willGraduate(
+  phrase: Pick<PracticePhrase, "initialBpm" | "targetBpm">,
+  attempts: PhraseAttempt[],
+  current: Pick<PhraseAttempt, "bpm" | "result">,
+): boolean {
+  return (
+    current.result === "ok" &&
+    current.bpm >= phrase.targetBpm &&
+    !isGraduated(resolveCurrentBpm(phrase, attempts), phrase.targetBpm)
+  );
+}
+
+/**
  * 卒業していればその日時を返し、未卒業ならundefinedを返す
  *
  * 日時は目標BPM以上で弾けた最初の記録の日時。起点のBPMで既に目標に届いていれば、その到達日時との早い方

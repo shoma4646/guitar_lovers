@@ -3,10 +3,10 @@
  *
  * 「今日の練習メニュー」からフレーズ練習を終了したときに表示する。
  * ○（弾けた）/ △（あやしい）/ ×（弾けなかった）と、練習していたBPM・回数を記録する。
- * ○でそのBPMが目標BPM以上なら、呼び出し側（PracticeTab）がフレーズを卒業させる。
+ * 卒業になる記録を保存したあとは、同じシートの中身を卒業の知らせに切り替える。
  */
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   AccessibilityInfo,
   Pressable,
@@ -24,7 +24,8 @@ import { colors, radius, textStyles } from "@/shared/theme";
 import { semantic } from "@/shared/theme/semantic";
 import { NUMERIC_MAX_FONT_SIZE_MULTIPLIER } from "@/shared/constants/layout";
 import { formatDuration, formatSpokenDuration } from "@/features/practice/lib/formatters";
-import { previewNextTargetBpm } from "@/features/practice/lib/progression";
+import { previewNextTargetBpm, willGraduate } from "@/features/practice/lib/progression";
+import { GraduationActions, GraduationSummary, type Graduation } from "./GraduationNotice";
 import type { PhraseAttempt, PracticePhrase } from "@/shared/types/models";
 import type { PhraseProgressSummary } from "@/features/progress/lib/phraseProgress";
 
@@ -51,12 +52,16 @@ type Props = {
   /** このフレーズの練習を開始してからの経過時間（秒） */
   phraseElapsedSeconds: number;
   completedReps: number;
+  /** 目安の回数。開いたときにこの回数以上弾けていれば「弾けた」を選んでおく */
+  targetReps: number;
   /** 回数を delta だけ増減し、変更後の回数を返す */
   onChangeCompletedReps: (delta: number) => number;
   /** 「記録して次の1本へ」で進む先があるか。無ければ「記録して今日は終わる」だけを主ボタンで出す */
   hasNextPhrase: boolean;
   /** 記録の送信中は両ボタンを無効化し、二度押しでの重複記録を防ぐ */
   isSubmitting: boolean;
+  /** 卒業の知らせ。渡している間は、記録の入力の代わりに出す */
+  graduation: Graduation | null;
   onClose: () => void;
   onSubmit: (input: { result: Result; rebased: boolean }, action: SubmitAction) => void;
 };
@@ -69,29 +74,52 @@ export function PhraseResultSheet({
   attempts,
   phraseElapsedSeconds,
   completedReps,
+  targetReps,
   onChangeCompletedReps,
   hasNextPhrase,
   isSubmitting,
+  graduation,
   onClose,
   onSubmit,
 }: Props) {
-  const [result, setResult] = useState<Result>("ok");
+  const [result, setResult] = useState<Result | null>(null);
   const [wantsRebase, setWantsRebase] = useState(false);
   const [trackWidth, setTrackWidth] = useState(0);
 
-  useEffect(() => {
+  const [wasVisible, setWasVisible] = useState(false);
+  if (visible !== wasVisible) {
+    setWasVisible(visible);
     if (visible) {
-      setResult("ok");
+      setResult(completedReps >= targetReps ? "ok" : null);
       setWantsRebase(false);
     }
-  }, [visible]);
+  }
+
+  if (graduation) {
+    return (
+      <BottomSheet
+        visible={graduation.visible}
+        onClose={graduation.onClose}
+        onDismissed={graduation.onDismissed}
+        title="卒業しました"
+        footer={<GraduationActions graduation={graduation} />}
+      >
+        <GraduationSummary graduation={graduation} />
+      </BottomSheet>
+    );
+  }
 
   if (!phrase) return null;
 
   const canRebase =
     result === "ok" && progress !== null && progress.graduatedAt === undefined && bpm < progress.currentBpm;
   const rebased = canRebase && wantsRebase;
-  const nextTargetBpm = previewNextTargetBpm(phrase, attempts, { bpm, result, rebased }, new Date());
+  const nextTargetBpm =
+    result !== null ? previewNextTargetBpm(phrase, attempts, { bpm, result, rebased }, new Date()) : null;
+  const graduates = result !== null && progress !== null && willGraduate(phrase, attempts, { bpm, result });
+  const submit = (action: SubmitAction) => {
+    if (result !== null) onSubmit({ result, rebased }, action);
+  };
 
   const diffFromPrevious = progress ? bpm - progress.currentBpm : 0;
   const bpmToGraduate = progress ? Math.max(0, progress.targetBpm - bpm) : 0;
@@ -116,17 +144,17 @@ export function PhraseResultSheet({
           {hasNextPhrase && (
             <Button
               label="記録して次の1本へ"
-              onPress={() => onSubmit({ result, rebased }, "next")}
+              onPress={() => submit("next")}
               variant="primary"
-              disabled={isSubmitting}
+              disabled={isSubmitting || result === null}
               fullWidth
             />
           )}
           <Button
             label="記録して今日は終わる"
-            onPress={() => onSubmit({ result, rebased }, "finish")}
+            onPress={() => submit("finish")}
             variant={hasNextPhrase ? "outline" : "primary"}
-            disabled={isSubmitting}
+            disabled={isSubmitting || result === null}
             fullWidth
           />
         </View>
@@ -280,20 +308,33 @@ export function PhraseResultSheet({
           </View>
         )}
 
+        {graduates && (
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+            <Icon name="trophy" size={18} color={semantic.graduated} />
+            <Text style={{ fontSize: 14, fontWeight: "700", color: semantic.graduated }}>この記録で卒業</Text>
+          </View>
+        )}
+
         <View
           testID="phrase-result-next-target-row"
           style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}
           accessible
-          accessibilityLabel={`次回の目標（自動）${nextTargetBpm} BPM`}
+          accessibilityLabel={
+            nextTargetBpm !== null ? `次回の目標（自動）${nextTargetBpm} BPM` : "次回の目標（自動）は、結果を選ぶと表示"
+          }
         >
           <Text style={{ fontSize: 13, fontWeight: "600", color: colors.onSurfaceVariant }}>
             次回の目標（自動）
           </Text>
           <Text
             testID="phrase-result-next-target"
-            style={{ fontSize: 16, fontWeight: "800", color: colors.onSurface, fontVariant: ["tabular-nums"] }}
+            style={
+              nextTargetBpm !== null
+                ? { fontSize: 16, fontWeight: "800", color: colors.onSurface, fontVariant: ["tabular-nums"] }
+                : { fontSize: 13, color: colors.onSurfaceVariant }
+            }
           >
-            {nextTargetBpm} BPM
+            {nextTargetBpm !== null ? `${nextTargetBpm} BPM` : "結果を選ぶと表示"}
           </Text>
         </View>
       </View>

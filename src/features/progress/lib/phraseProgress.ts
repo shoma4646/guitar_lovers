@@ -81,7 +81,9 @@ export interface PhraseProgressSplit {
 }
 
 /**
- * アーカイブ済みを除いたフレーズのサマリを、練習中と卒業に振り分けて並べる
+ * フレーズのサマリを、練習中と卒業に振り分けて並べる
+ *
+ * アーカイブ済みは練習中からだけ除く。卒業は積み上げた成果のため、片付けても残す
  * @param phrases - 全フレーズ
  * @param attempts - 全フレーズの練習結果（フレーズごとに絞り込んでから集計する）
  */
@@ -89,17 +91,15 @@ export function splitPhraseProgress(
   phrases: PracticePhrase[],
   attempts: PhraseAttempt[],
 ): PhraseProgressSplit {
-  const summaries = phrases
-    .filter((phrase) => !phrase.archivedAt)
-    .map((phrase) =>
-      summarizePhraseProgress(
-        phrase,
-        attempts.filter((a) => a.phraseId === phrase.id),
-      ),
-    );
+  const summaries = phrases.map((phrase) =>
+    summarizePhraseProgress(
+      phrase,
+      attempts.filter((a) => a.phraseId === phrase.id),
+    ),
+  );
 
   const inProgress = summaries
-    .filter((summary) => !summary.graduatedAt)
+    .filter((summary) => !summary.graduatedAt && !summary.phrase.archivedAt)
     .sort((a, b) => Date.parse(b.reachedAt) - Date.parse(a.reachedAt));
 
   const graduated = summaries

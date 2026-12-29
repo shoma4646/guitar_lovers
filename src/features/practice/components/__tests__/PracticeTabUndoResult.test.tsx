@@ -14,6 +14,7 @@ import { usePracticeStore } from "@/stores/practice";
 import type { PracticePhrase } from "@/shared/types/models";
 import { resolveCurrentBpm } from "@/features/practice/lib/progression";
 import { PracticeTab } from "../PracticeTab";
+import type { Graduation } from "../GraduationNotice";
 import { todayGoalBpm } from "@/features/practice/testing/todayGoalBpm";
 
 const PHRASE: PracticePhrase = {
@@ -34,7 +35,8 @@ jest.mock("@react-native-async-storage/async-storage", () => mockAsyncStorage);
 jest.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
-jest.mock("expo-router", () => ({ useRouter: () => ({ push: jest.fn() }), useFocusEffect: () => {} }));
+const mockPush = jest.fn();
+jest.mock("expo-router", () => ({ useRouter: () => ({ push: mockPush }), useFocusEffect: () => {} }));
 let mockUuidCount = 0;
 jest.mock("expo-crypto", () => ({ randomUUID: () => `uuid-${++mockUuidCount}` }));
 jest.mock("@/features/practice/api/useSavePracticePhrase", () => ({
@@ -69,6 +71,7 @@ jest.mock("../PracticeSessionBar", () => ({
   },
 }));
 type ResultSheetProps = {
+  graduation: Graduation | null;
   onClose: () => void;
   onSubmit: (input: { result: "ok" | "partial" | "ng"; rebased: boolean }, action: "next" | "finish") => Promise<void>;
 };
@@ -128,7 +131,7 @@ const EARLIER_OK = {
   result: "ok" as const,
 };
 
-async function openWithPhrase() {
+async function openWithPhrase(onOpenAddVideo = jest.fn()) {
   await savePracticePhrase(SECOND);
   await savePracticePhrase({ ...PHRASE, initialBpm: 80 });
   await recordPhraseResult(EARLIER_OK);
@@ -138,17 +141,30 @@ async function openWithPhrase() {
   });
   render(
     <QueryClientProvider client={queryClient}>
-      <PracticeTab onOpenAddVideo={jest.fn()} />
+      <PracticeTab onOpenAddVideo={onOpenAddVideo} />
     </QueryClientProvider>,
   );
   await waitFor(() => expect(queryClient.isFetching()).toBe(0));
 }
 
-async function record(action: "next" | "finish", rebased = false) {
+async function submitResult(action: "next" | "finish", rebased = false) {
   act(() => sessionBar().onFinish());
   await act(async () => {
     await resultSheet().onSubmit({ result: "ok", rebased }, action);
   });
+}
+
+/** 卒業の知らせを閉じる操作と、閉じ終わった通知を行う */
+function leaveGraduation(press: (graduation: Graduation) => void) {
+  const { graduation } = resultSheet();
+  if (!graduation) throw new Error("卒業の知らせが出ていない");
+  act(() => press(graduation));
+  act(() => graduation.onDismissed());
+}
+
+async function record(action: "next" | "finish", rebased = false) {
+  await submitResult(action, rebased);
+  if (resultSheet().graduation) leaveGraduation((graduation) => graduation.onClose());
 }
 
 const reachedBpm = async (id: string) => {
@@ -265,5 +281,62 @@ describe("PracticeTab が保存する練習結果", () => {
     const [saved] = await getPhraseAttempts();
     expect(saved).toMatchObject({ id: "uuid-1", rebased: true });
     expect(saved).not.toHaveProperty("goalBpm");
+  });
+});
+
+describe("PracticeTab の卒業の知らせ", () => {
+  beforeEach(() => mockPush.mockClear());
+
+  it("卒業になる記録を保存すると、BPMの伸びと練習した日数を伝え、閉じるまで次の1本を始めない", async () => {
+    await openWithPhrase();
+    await submitResult("next");
+
+    expect(resultSheet().graduation).toMatchObject({
+      visible: true,
+      phraseName: "イントロ",
+      startBpm: 80,
+      reachedBpm: 125,
+      practicedDays: 2,
+      startsNext: true,
+    });
+    expect(usePracticeStore.getState().activePhrasePractice).toBeNull();
+
+    leaveGraduation((graduation) => graduation.onClose());
+    expect(resultSheet().graduation).toBeNull();
+    expect(usePracticeStore.getState().activePhrasePractice?.phrase.id).toBe("p2");
+  });
+
+  it("卒業済みのフレーズをもう一度記録しても出さない", async () => {
+    await openWithPhrase();
+    await record("finish");
+    act(() => usePracticeStore.getState().startPhrasePractice(PHRASE, todayGoalBpm(125)));
+    await submitResult("finish");
+    expect(mockResultSheet.props?.graduation ?? null).toBeNull();
+    expect(await attemptIds()).toHaveLength(3);
+  });
+
+  it("「卒業一覧を見る」は次の1本を始めずに、進捗タブの卒業一覧を開く", async () => {
+    await openWithPhrase();
+    await submitResult("next");
+    leaveGraduation((graduation) => graduation.onOpenGraduatedList());
+
+    expect(mockPush).toHaveBeenCalledWith("/(tabs)/progress");
+    const state = usePracticeStore.getState();
+    expect(state.graduatedListRequested).toBe(true);
+    expect(state.activePhrasePractice).toBeNull();
+    expect(state.loadedVideoId).toBeNull();
+  });
+
+  it("「次のフレーズを探す」は、知らせを閉じ終わってから動画の追加を開く", async () => {
+    const onOpenAddVideo = jest.fn();
+    await openWithPhrase(onOpenAddVideo);
+    await submitResult("finish");
+    const { graduation } = resultSheet();
+    act(() => graduation?.onFindNextPhrase());
+    expect(onOpenAddVideo).not.toHaveBeenCalled();
+    expect(resultSheet().graduation?.visible).toBe(false);
+
+    act(() => graduation?.onDismissed());
+    expect(onOpenAddVideo).toHaveBeenCalledTimes(1);
   });
 });

@@ -64,13 +64,14 @@ function GraduatedPhraseRow({
   onLayout?: (event: LayoutChangeEvent) => void;
 }) {
   const { phrase, startBpm, currentBpm, targetBpm, graduatedAt } = summary;
+  const isArchived = phrase.archivedAt !== undefined;
 
   return (
     <View testID="graduated-phrase-row" style={styles.row} onLayout={onLayout}>
       <View
         style={styles.summary}
         accessible
-        accessibilityLabel={`${phrase.name}、${formatMonthDay(graduatedAt)}に卒業、開始${startBpm}、現在${currentBpm}、目標${targetBpm}BPM`}
+        accessibilityLabel={`${phrase.name}、${formatMonthDay(graduatedAt)}に卒業、開始${startBpm}、現在${currentBpm}、目標${targetBpm}BPM${isArchived ? "、アーカイブ済み" : ""}`}
       >
         <View style={styles.topRow}>
           <View testID="graduated-badge" style={styles.badge}>
@@ -91,11 +92,11 @@ function GraduatedPhraseRow({
             現在 {currentBpm} / 目標 {targetBpm}
           </Text>
           <Text style={styles.date} maxFontSizeMultiplier={1.3}>
-            {formatMonthDay(graduatedAt)} 卒業
+            {formatMonthDay(graduatedAt)} 卒業{isArchived ? "・アーカイブ済み" : ""}
           </Text>
         </View>
       </View>
-      {canRaiseTarget(currentBpm, targetBpm) ? (
+      {!isArchived && canRaiseTarget(currentBpm, targetBpm) ? (
         <Button
           label="目標を上げる"
           variant="ghost"

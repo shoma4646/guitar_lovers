@@ -92,3 +92,14 @@ describe("GraduatedPhraseList の「目標を上げる」", () => {
     expect(screen.queryByRole("button")).toBeNull();
   });
 });
+
+describe("GraduatedPhraseList のアーカイブ済みのフレーズ", () => {
+  it("アーカイブ済みと示し、目標を上げる操作は出さない", () => {
+    const phrase = { ...summary.phrase, archivedAt: "2026-11-20T00:00:00.000Z" };
+    render(<GraduatedPhraseList onRaiseTarget={jest.fn()} items={[{ ...summary, phrase }]} />);
+
+    expect(screen.getByLabelText(/、アーカイブ済み$/)).toBeTruthy();
+    expect(screen.getByText("11/12 卒業・アーカイブ済み")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /目標を上げる/ })).toBeNull();
+  });
+});

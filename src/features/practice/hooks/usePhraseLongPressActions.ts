@@ -44,7 +44,7 @@ export function usePhraseLongPressActions(
     (phrase: PracticePhrase) =>
       Alert.alert(
         "アーカイブの確認",
-        `「${phrase.name}」を練習メニューと進捗一覧から外します。記録は残りますが、アプリ内で元に戻す操作は現在ありません。`,
+        `「${phrase.name}」を練習メニューと上達中の一覧から外します。記録と卒業は残りますが、アプリ内で元に戻す操作は現在ありません。`,
         [
           { text: "キャンセル", style: "cancel" },
           {

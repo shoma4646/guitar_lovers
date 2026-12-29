@@ -59,6 +59,8 @@ function renderSheet({
       attempts={[]}
       phraseElapsedSeconds={65}
       completedReps={completedReps}
+      targetReps={2}
+      graduation={null}
       onChangeCompletedReps={onChangeCompletedReps}
       hasNextPhrase
       isSubmitting={false}
