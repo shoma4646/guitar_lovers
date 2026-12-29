@@ -192,6 +192,26 @@ describe("syncReminder", () => {
     expect(cancel).toHaveBeenCalledTimes(2 * REMINDER_NOTIFICATION_IDS.length);
   });
 
+  it("取り消しが1件失敗しても3件とも予約し直し、失敗はgetLastSyncErrorに残す", async () => {
+    await savePracticePhrase(makePhrase("p1"));
+    cancel.mockRejectedValueOnce(new Error("cancel failed"));
+
+    await syncReminder(loadFromStorage);
+
+    expect(schedule.mock.calls.map(([request]) => request.identifier)).toEqual([...REMINDER_NOTIFICATION_IDS]);
+    expect(getLastSyncError()).toEqual(new Error("cancel failed"));
+  });
+
+  it("フォローアップの予約が失敗しても、次のリマインドの予約は残る", async () => {
+    await savePracticePhrase(makePhrase("p1"));
+    schedule.mockResolvedValueOnce("ok").mockRejectedValueOnce(new Error("boom"));
+
+    await syncReminder(loadFromStorage);
+
+    expect(nextRequests()).toHaveLength(1);
+    expect(getLastSyncError()).toEqual(new Error("boom"));
+  });
+
   it("scheduleがrejectしても例外を投げず、失敗をgetLastSyncErrorで読み出せる", async () => {
     await savePracticePhrase(makePhrase("p1"));
     schedule.mockRejectedValueOnce(new Error("boom"));

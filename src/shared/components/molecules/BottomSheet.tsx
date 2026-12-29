@@ -4,7 +4,7 @@
  * 1画面に収まらない情報の逃がし先。ドラッグでの段階切り替えは持たず、開くか閉じるかだけにする。
  */
 
-import { useEffect, useRef, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, type ReactNode } from "react";
 import {
   Alert,
   Keyboard,
@@ -25,6 +25,7 @@ import { colors, radius } from "@/shared/theme";
 import { useKeyboardHeight } from "@/shared/hooks/useKeyboardHeight";
 import { useReducedMotion } from "@/shared/hooks/useReducedMotion";
 import { EASING, ms } from "@/shared/lib/motion";
+import { registerOpenSheet } from "@/shared/lib/openSheets";
 
 type Props = {
   visible: boolean;
@@ -56,6 +57,8 @@ type Props = {
 /** 高さを抑えたシートの上端と、画面上の安全領域との間に残す余白 */
 const SHEET_TOP_MARGIN = 8;
 const SHEET_BOTTOM_PADDING = 16;
+/** 閉じ終わりの通知が来なくても、閉じ終わったとみなすまでの時間 */
+const DISMISS_TIMEOUT_MS = 1000;
 
 const DISCARD_CONFIRM_TITLE = "入力した内容を破棄しますか？";
 
@@ -84,18 +87,51 @@ export function BottomSheet({
   const progress = useSharedValue(0);
   const onDismissedRef = useRef(onDismissed);
   const wasVisibleRef = useRef(visible);
+  const latestRef = useRef({ onClose, hasUnsavedInput });
+  const unregisterRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     onDismissedRef.current = onDismissed;
-  }, [onDismissed]);
+    latestRef.current = { onClose, hasUnsavedInput };
+  }, [onDismissed, onClose, hasUnsavedInput]);
+
+  const handleDismissed = useCallback(() => {
+    onDismissedRef.current?.();
+    unregisterRef.current?.();
+    unregisterRef.current = null;
+  }, []);
+
+  useEffect(() => {
+    if (visible) {
+      unregisterRef.current ??= registerOpenSheet({
+        hasUnsavedInput: () => latestRef.current.hasUnsavedInput,
+        close: () => latestRef.current.onClose(),
+      });
+      return;
+    }
+    // 出きる前に閉じるとiOSがonDismissを呼ばないことがあり、登録が残ると後の処理が始まらなくなる
+    const timer = setTimeout(() => {
+      unregisterRef.current?.();
+      unregisterRef.current = null;
+    }, DISMISS_TIMEOUT_MS);
+    return () => clearTimeout(timer);
+  }, [visible]);
+
+  useEffect(
+    () => () => {
+      unregisterRef.current?.();
+      unregisterRef.current = null;
+    },
+    [],
+  );
 
   useEffect(() => {
     // ModalのonDismissはiOSでしか呼ばれないため、他のプラットフォームでは閉じた時点で通知する
     if (Platform.OS !== "ios" && wasVisibleRef.current && !visible) {
-      onDismissedRef.current?.();
+      handleDismissed();
     }
     wasVisibleRef.current = visible;
-  }, [visible]);
+  }, [visible, handleDismissed]);
 
   useEffect(() => {
     progress.value = withTiming(visible ? 1 : 0, {
@@ -137,7 +173,7 @@ export function BottomSheet({
       transparent
       animationType="none"
       onRequestClose={requestClose}
-      onDismiss={Platform.OS === "ios" ? onDismissed : undefined}
+      onDismiss={Platform.OS === "ios" ? handleDismissed : undefined}
     >
       <View style={{ flex: 1, justifyContent: "flex-end", paddingTop: topSpace }}>
         <Animated.View

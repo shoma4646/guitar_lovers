@@ -6,6 +6,7 @@ import { act, render, waitFor } from "@testing-library/react-native";
 import { ReminderBridge } from "@/features/reminder/components/ReminderBridge";
 import { REMINDER_DATA_TYPE } from "@/features/reminder/lib/planReminder";
 import { getPhraseAttempts, getPracticePhrases } from "@/shared/services/storage";
+import { registerOpenSheet } from "@/shared/lib/openSheets";
 import { usePracticeStore } from "@/stores/practice";
 import type { PracticePhrase } from "@/shared/types/models";
 
@@ -231,6 +232,42 @@ describe("練習中のリマインド通知のタップ", () => {
 
     expect(store().activePhrasePractice).toMatchObject({ phrase: { id: "p2" }, completedReps: 3 });
     expect(store().resultEntryRequest).toBe("ready");
+  });
+
+  it("前の日に始めたままの同じフレーズなら、昨日の回数と目標を引き継がず確認してから始め直す", async () => {
+    practiceThreeReps(PHRASE);
+    const practice = store().activePhrasePractice!;
+    store().setActivePhrasePractice({ ...practice, startedAt: practice.startedAt - 24 * 60 * 60 * 1000 });
+    mockLastResponse = response();
+    render(bridge());
+    await flush();
+
+    expect(alertSpy).toHaveBeenCalledTimes(1);
+    expect(store().activePhrasePractice?.completedReps).toBe(3);
+    press("切り替える");
+    expect(store().activePhrasePractice?.completedReps).toBe(0);
+
+    // 重なっていた確認をもう一度選んでも、始めた練習を消さない
+    store().incrementCompletedReps();
+    press("切り替える");
+    expect(store().activePhrasePractice?.completedReps).toBe(1);
+  });
+
+  it("シートを開いたままなら、閉じ終わってから確認を出す", async () => {
+    practiceThreeReps(OTHER);
+    const close = jest.fn();
+    const dismissed = registerOpenSheet({ hasUnsavedInput: () => false, close });
+    mockLastResponse = response();
+    render(bridge());
+    await flush();
+
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(alertSpy).not.toHaveBeenCalled();
+
+    dismissed();
+    await flush();
+    expect(alertSpy).toHaveBeenCalledTimes(1);
+    expect(mockNavigate).toHaveBeenCalledTimes(1);
   });
 
   it("通知から起動したときは、練習の続きが戻るのを待ってから始める", async () => {

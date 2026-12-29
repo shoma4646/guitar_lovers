@@ -406,7 +406,6 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
   const metronomeEnabledBeforeFinishRef = useRef(false);
   const videoPlayingBeforeFinishRef = useRef(false);
   const clearVideo = usePracticeStore((s) => s.clearVideo);
-  const resultPhraseIdRef = useRef<string | null>(null);
   const [shownResult, setShownResult] = useState<ShownRecordedResult | null>(null);
   const clearShownResult = useCallback(() => setShownResult(null), []);
   const activePhraseId = activePractice?.phrase.id ?? null;
@@ -444,7 +443,6 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
     sendToPlayer({ action: "pause" });
     setMetronomeEnabled(false);
     setGraduation(null);
-    resultPhraseIdRef.current = activePractice?.phrase.id ?? null;
     setShowResultSheet(true);
   }, [activePractice, beginResultEntry, metronomeEnabled, sendToPlayer, setMetronomeEnabled]);
 
@@ -455,13 +453,6 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
     clearResultEntryRequest();
     if (activePractice && !showResultSheet) handleFinishPractice();
   }, [resultEntryRequest, clearResultEntryRequest, activePractice, showResultSheet, handleFinishPractice]);
-
-  // 記録シートを開いたまま通知から別のフレーズを始めたとき、前のフレーズのつもりで記録させない
-  useEffect(() => {
-    if (showResultSheet && activePhraseId !== null && activePhraseId !== resultPhraseIdRef.current) {
-      setShowResultSheet(false);
-    }
-  }, [showResultSheet, activePhraseId]);
 
   const handleCloseResultSheet = useCallback(() => {
     setShowResultSheet(false);

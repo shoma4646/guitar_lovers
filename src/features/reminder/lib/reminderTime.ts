@@ -145,7 +145,7 @@ const FOLLOW_UP_OFFSET_DAYS = [1, 3];
 
 /**
  * 次のリマインドの後もアプリを開かなかったときに送る、フォローアップの日時を古い順に返す
- * 最後の練習の翌日に次のリマインドが届くため、最後の練習から2日後と4日後になる
+ * 今日練習したなら次のリマインドは明日なので、2日後と4日後になる
  * @param params.nextFireAt - 次のリマインドの日時
  */
 export function computeFollowUpFireAts({

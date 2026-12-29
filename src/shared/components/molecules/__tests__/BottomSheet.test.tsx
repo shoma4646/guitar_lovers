@@ -13,6 +13,7 @@ import {
 } from "react-native";
 import * as fc from "fast-check";
 import { isInsideVerticalScroll } from "@/shared/testing/sheetScroll";
+import { runAfterSheetsClosed } from "@/shared/lib/openSheets";
 import { BottomSheet } from "../BottomSheet";
 
 const mockWindow = { width: 320, height: 568, scale: 2, fontScale: 1 };
@@ -527,5 +528,68 @@ describe("BottomSheet のキーボード表示中の高さ", () => {
     setup(true);
 
     expect(screen.getByTestId("bottom-sheet-scroll").props.keyboardDismissMode).toBe(mode);
+  });
+});
+
+describe("runAfterSheetsClosedとの連携", () => {
+  const originalOS = Platform.OS;
+  const sheet = (visible: boolean, onClose: () => void, hasUnsavedInput = false) => (
+    <BottomSheet visible={visible} onClose={onClose} title="t" hasUnsavedInput={hasUnsavedInput}>
+      <Text>中身</Text>
+    </BottomSheet>
+  );
+
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => {
+    jest.useRealTimers();
+    Platform.OS = originalOS;
+  });
+
+  it.each(["ios", "android"] as const)("%sでは、出ているシートを閉じ終わってから行う", (os) => {
+    Platform.OS = os;
+    const [onClose, action] = [jest.fn(), jest.fn()];
+    const { rerender } = render(sheet(true, onClose));
+
+    runAfterSheetsClosed(action);
+    expect(onClose).toHaveBeenCalledTimes(1);
+    rerender(sheet(false, onClose));
+    expect(action).not.toHaveBeenCalled();
+
+    if (os === "ios") act(() => screen.UNSAFE_getByType(Modal).props.onDismiss());
+    act(() => jest.advanceTimersByTime(0));
+    expect(action).toHaveBeenCalledTimes(1);
+  });
+
+  it("iOSで閉じ終わりの通知が来なくても、しばらくしたら行う", () => {
+    Platform.OS = "ios";
+    const action = jest.fn();
+    const { rerender } = render(sheet(true, jest.fn()));
+    runAfterSheetsClosed(action);
+    rerender(sheet(false, jest.fn()));
+
+    act(() => jest.advanceTimersByTime(900));
+    expect(action).not.toHaveBeenCalled();
+    act(() => jest.advanceTimersByTime(200));
+    expect(action).toHaveBeenCalledTimes(1);
+  });
+
+  it("未保存の入力があるシートは閉じない", () => {
+    const [onClose, action] = [jest.fn(), jest.fn()];
+    const { unmount } = render(sheet(true, onClose, true));
+    runAfterSheetsClosed(action);
+    act(() => jest.advanceTimersByTime(5000));
+    expect(onClose).not.toHaveBeenCalled();
+    expect(action).not.toHaveBeenCalled();
+
+    unmount();
+    act(() => jest.advanceTimersByTime(0));
+    expect(action).toHaveBeenCalledTimes(1);
+  });
+
+  it("閉じたままのシートは待たない", () => {
+    const action = jest.fn();
+    render(sheet(false, jest.fn()));
+    runAfterSheetsClosed(action);
+    expect(action).toHaveBeenCalledTimes(1);
   });
 });

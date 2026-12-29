@@ -53,8 +53,11 @@ export function buildFollowUpMessage({
 }): { title: string; body: string } {
   const name = truncatePhraseName(phrase.name);
   const { targetBeforeToday } = resolveTodayProgress(phrase, phraseAttempts, fireAt);
-  return index === 0
-    ? { title: "1回だけでも大丈夫", body: `『${name}』を${targetBeforeToday}で1回、弾いてみませんか` }
+  if (index === 0) {
+    return { title: "1回だけでも大丈夫", body: `『${name}』を${targetBeforeToday}で1回、弾いてみませんか` };
+  }
+  return phraseAttempts.length === 0
+    ? { title: "始めるのはいつでも", body: `『${name}』は保存してあります。${targetBeforeToday}から始められます` }
     : { title: "続きからいつでも", body: `間が空いても記録は残っています。『${name}』は${targetBeforeToday}から始められます` };
 }
 

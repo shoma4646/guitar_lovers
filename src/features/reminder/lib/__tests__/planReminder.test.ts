@@ -236,6 +236,21 @@ describe("planReminders のフォローアップ", () => {
     ]);
   });
 
+  it("まだ弾いていないフレーズには、記録があるとは言わない", () => {
+    expect(plan([], now).slice(1).map((p) => p.body)).toEqual([
+      "『イントロのリフ』を90で1回、弾いてみませんか",
+      "『イントロのリフ』は保存してあります。90から始められます",
+    ]);
+  });
+
+  it("卒業したフレーズには、今の到達BPMを伝える", () => {
+    const graduated = { ...practicedAt(16, 9), bpm: 120 };
+    expect(plan([graduated], now).slice(1).map((p) => p.body)).toEqual([
+      "『イントロのリフ』を120で1回、弾いてみませんか",
+      "間が空いても記録は残っています。『イントロのリフ』は120から始められます",
+    ]);
+  });
+
   it("オフのときと対象のフレーズが無いときは、フォローアップも出さない", () => {
     const input = { phrases: [makePhrase("p1")], attempts: [], sessions: [], settings, now };
     expect(planReminders({ ...input, settings: { ...settings, enabled: false } })).toEqual([]);

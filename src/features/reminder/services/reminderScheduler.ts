@@ -106,14 +106,19 @@ async function syncOnce(loadInputs: ReminderInputsLoader): Promise<void> {
   const permission = await Notifications.getPermissionsAsync();
   const plans = isGranted(permission) ? await loadReminderPlans(loadInputs) : [];
 
-  await Promise.all(REMINDER_NOTIFICATION_IDS.map((id) => Notifications.cancelScheduledNotificationAsync(id)));
-  if (plans.length === 0) return;
-
-  await ensureAndroidChannel();
-  for (const [index, identifier] of REMINDER_NOTIFICATION_IDS.entries()) {
-    const plan = plans[index];
-    if (plan) await scheduleReminder(identifier, plan);
+  const cancelled = await Promise.allSettled(
+    REMINDER_NOTIFICATION_IDS.map((id) => Notifications.cancelScheduledNotificationAsync(id)),
+  );
+  if (plans.length > 0) {
+    await ensureAndroidChannel();
+    for (const [index, identifier] of REMINDER_NOTIFICATION_IDS.entries()) {
+      const plan = plans[index];
+      if (plan) await scheduleReminder(identifier, plan);
+    }
   }
+  // 同じidentifierの予約は上書きされるため、取り消しに失敗しても予約まで進めてから失敗を伝える
+  const failure = cancelled.find((result) => result.status === "rejected");
+  if (failure) throw failure.reason;
 }
 
 async function scheduleReminder(identifier: string, plan: ReminderPlan): Promise<void> {
