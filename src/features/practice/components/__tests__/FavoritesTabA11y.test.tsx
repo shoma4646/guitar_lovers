@@ -4,6 +4,9 @@ import { FavoritesTab } from "../FavoritesTab";
 
 const mockToggleFavorite = jest.fn();
 
+jest.mock("react-native-safe-area-context", () => ({
+  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+}));
 jest.mock("@/features/practice/api/useFavoriteVideos", () => ({
   useFavoriteVideos: () => ({
     data: [{ id: "f1", videoId: "fav1", title: "お気に入りの動画", addedAt: new Date().toISOString() }],

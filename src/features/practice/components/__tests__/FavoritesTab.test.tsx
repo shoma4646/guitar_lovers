@@ -2,6 +2,9 @@ import { ScrollView, StyleSheet } from "react-native";
 import { act, render, screen } from "@testing-library/react-native";
 import { FavoritesTab } from "../FavoritesTab";
 
+jest.mock("react-native-safe-area-context", () => ({
+  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+}));
 jest.mock("@/features/practice/api/useFavoriteVideos", () => ({
   useFavoriteVideos: () => ({ data: [] }),
 }));
@@ -66,9 +69,9 @@ describe("FavoritesTab の見た目", () => {
 });
 
 describe("FavoritesTab の見出し", () => {
-  it("「最近見た動画」「お気に入り」だけが見出しとして読まれる", () => {
+  it("「お気に入り」「最近見た動画」がこの順で、これだけが見出しとして読まれる", () => {
     render(<FavoritesTab />);
 
-    expect(screen.getAllByRole("header").map((h) => h.props.children)).toEqual(["最近見た動画", "お気に入り"]);
+    expect(screen.getAllByRole("header").map((h) => h.props.children)).toEqual(["お気に入り", "最近見た動画"]);
   });
 });

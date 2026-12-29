@@ -8,6 +8,9 @@ import { SCHEMA_VERSION, STORAGE_KEYS, getFavoriteVideos } from "@/shared/servic
 import type { FavoriteVideo, RecentVideo } from "@/shared/types/models";
 import { FavoritesTab } from "../FavoritesTab";
 
+jest.mock("react-native-safe-area-context", () => ({
+  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+}));
 jest.mock("@react-native-async-storage/async-storage", () => mockAsyncStorage);
 jest.mock("expo-crypto", () => ({ randomUUID: () => "new-favorite-id" }));
 jest.mock("@/features/practice/hooks/useConfirmPhraseSwitch", () => ({
@@ -77,8 +80,7 @@ describe("お気に入りの★の形", () => {
   it("お気に入りに入っている動画は塗りの星、入っていない動画は輪郭だけの星で区別する", async () => {
     await renderTab(FAVORITES, RECENTS);
 
-    const recentSection = screen.getAllByRole("button", { name: /^二本目を再生/ })[0];
-    expect(starIconNames(recentSection)).toContain("star");
+    expect(starIconNames(favoriteCard("二本目"))).toContain("star");
     expect(starIconNames(favoriteCard("未登録の動画"))).toContain("star-outline");
     expect(starIconNames(favoriteCard("未登録の動画"))).not.toContain("star");
   });
@@ -119,16 +121,17 @@ describe("お気に入りから外したときの取り消し", () => {
     ).toEqual(["一本目", "二本目", "三本目"]);
   });
 
-  it("最近見た動画の★で外したときも、元に戻すと同じお気に入り（追加日時ごと）が元の位置に戻る", async () => {
+  it("外した動画を最近見ていれば最近見た動画へ移り、元に戻すと同じお気に入り（追加日時ごと）が元の位置に戻る", async () => {
     await renderTab(FAVORITES, RECENTS);
 
-    const recentCard = screen.getAllByRole("button", { name: /^二本目を再生/ })[0];
-    fireEvent.press(within(recentCard).getByLabelText("お気に入りから削除"), { stopPropagation: () => {} });
+    fireEvent.press(within(favoriteCard("二本目")).getByLabelText("お気に入りから削除"), { stopPropagation: () => {} });
     await flush();
+    expect(starIconNames(favoriteCard("二本目"))).toContain("star-outline");
     fireEvent.press(within(screen.getByTestId("undo-toast")).getByRole("button", { name: "元に戻す" }));
     await flush();
 
     expect(await getFavoriteVideos()).toEqual(FAVORITES);
+    expect(starIconNames(favoriteCard("二本目"))).toContain("star");
   });
 
   it("元に戻さないまま時間がたつと知らせが消え、外したままになる", async () => {
@@ -216,5 +219,30 @@ describe("スクリーンリーダー利用時の取り消し", () => {
     await removeSecond();
 
     expect(focusSpy).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("最近見た動画の並び", () => {
+  const recent = (n: number): RecentVideo => ({
+    videoId: `recent0000${n}`,
+    title: `最近${n}`,
+    lastWatchedAt: "2026-09-05T00:00:00.000Z",
+  });
+
+  it("お気に入りを除いた3件だけを出し、残りは「もっと見る」のシートで出す", async () => {
+    await renderTab(FAVORITES, [RECENTS[0], ...[1, 2, 3, 4].map(recent)]);
+
+    expect(screen.getAllByRole("button", { name: /^二本目を再生/ })).toHaveLength(1);
+    expect(screen.getByRole("button", { name: /^最近3を再生/ })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^最近4を再生/ })).toBeNull();
+
+    fireEvent.press(screen.getByRole("button", { name: "最近見た動画をもっと見る。全4件" }));
+    expect(screen.getByRole("button", { name: /^最近4を再生/ })).toBeTruthy();
+  });
+
+  it("3件以下なら「もっと見る」を出さず、すべてお気に入りならそう書く", async () => {
+    await renderTab(FAVORITES, [RECENTS[0]]);
+    expect(screen.queryByRole("button", { name: /もっと見る/ })).toBeNull();
+    expect(screen.getByText("最近見た動画は、すべてお気に入りに入っています")).toBeTruthy();
   });
 });

@@ -1,5 +1,6 @@
 import * as fc from "fast-check";
 import { buildPracticeDraft, hasDraftSourceChanged } from "../practiceDraft";
+import { BEATS_PER_BAR_OPTIONS } from "@/shared/constants/meter";
 import { PLAYBACK_RATES } from "@/shared/constants/playback";
 import { BPM_MAX, BPM_MIN } from "@/shared/constants/bpm";
 import type { PracticePhrase, TodayGoalBpm } from "@/shared/types/models";
@@ -36,6 +37,7 @@ const fieldArbs: { [K in keyof DraftSource]-?: fc.Arbitrary<DraftSource[K]> } = 
   ),
   playbackRate: fc.constantFrom(...PLAYBACK_RATES),
   metronomeBpm: fc.integer({ min: BPM_MIN, max: BPM_MAX }),
+  metronomeBeatsPerBar: fc.constantFrom(...BEATS_PER_BAR_OPTIONS),
   activePhrasePractice: fc.oneof(
     fc.constant(null),
     fc.record({

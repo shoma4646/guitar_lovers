@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import { Alert, type AlertButton } from "react-native";
-import type { SavePhraseInput } from "../SavePhraseSheet";
+import type { SavePhraseRequest } from "../SavePhraseSheet";
 import { usePracticeStore } from "@/stores/practice";
 import type { PracticePhrase } from "@/shared/types/models";
 import { PracticeTab } from "../PracticeTab";
@@ -73,9 +73,9 @@ jest.mock("../PracticeControlPanel", () => ({
 jest.mock("../PracticeSessionBar", () => ({ PracticeSessionBar: () => null }));
 jest.mock("../PhraseResultSheet", () => ({ PhraseResultSheet: () => null }));
 let mockOnDismissed: (() => void) | null = null;
-let mockOnSave: ((input: SavePhraseInput) => Promise<void>) | null = null;
+let mockOnSave: ((input: SavePhraseRequest) => Promise<void>) | null = null;
 jest.mock("../SavePhraseSheet", () => ({
-  SavePhraseSheet: (props: { onSave: (input: SavePhraseInput) => Promise<void>; onDismissed: () => void }) => {
+  SavePhraseSheet: (props: { onSave: (input: SavePhraseRequest) => Promise<void>; onDismissed: () => void }) => {
     mockOnSave = props.onSave;
     mockOnDismissed = props.onDismissed;
     return null;
@@ -223,7 +223,7 @@ describe("PracticeTab: 保存していない区間・ブックマークがある
     if (!onSave) throw new Error("SavePhraseSheet が描画されていません");
 
     await act(async () => {
-      await onSave({ name: "サビ", currentBpm: 90, targetBpm: 130 });
+      await onSave({ name: "サビ", currentBpm: 90, targetBpm: 130, beatsPerBar: 4 });
     });
 
     act(() => mockOnDismissed?.());

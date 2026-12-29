@@ -73,6 +73,8 @@ function renderMenuSheet(activePhraseId: string | null = null) {
       metronomeBpm={80}
       metronomeEnabled
       metronomeBeatsPerBar={4}
+      onChangeMetronomeBeatsPerBar={jest.fn()}
+      onTapTempo={jest.fn()}
       onStepMetronomeBpm={jest.fn()}
       onToggleMetronome={jest.fn()}
       practiceSettings={{ loopGapSec: 0, countsLoops: true }}

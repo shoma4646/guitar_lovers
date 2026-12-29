@@ -77,7 +77,7 @@ const VIDEO_DRAFT: PracticeDraft = {
     abLoop: { pointA: 10, pointB: 20, enabled: true },
     bookmarks: [],
     playbackRate: 1,
-    metronomeBpm: 85,
+    metronomeBpm: 85, metronomeBeatsPerBar: 4,
     activePractice: null,
     pendingAttemptId: null,
   },

@@ -1,4 +1,5 @@
 import * as fc from "fast-check";
+import { BEATS_PER_BAR_OPTIONS } from "@/shared/constants/meter";
 import {
   bpmToIntervalSec,
   METRONOME_LOOKAHEAD_SEC,
@@ -179,17 +180,16 @@ describe("scheduleBeats", () => {
 describe("scheduleBeats: 処理の詰まりを挟んだポーリング", () => {
   const LOOKAHEAD_SEC = METRONOME_LOOKAHEAD_SEC;
   const TICK_SEC = METRONOME_TICK_INTERVAL_MS / 1000;
-  const BEATS_PER_BAR = 4;
   const START = 0.05;
 
   type Poll = { jitterSec: number; stallBeats: number };
 
   /** 本番と同じ呼び出し方でポーリングを回し、予約された拍と予約時点の時刻を集める */
-  function runPolls(bpm: number, polls: Poll[]) {
+  function runPolls(bpm: number, polls: Poll[], beatsPerBar = 4) {
     const intervalSec = bpmToIntervalSec(bpm);
     let state = { nextBeatTime: START, beatIndex: 0 };
     let now = 0;
-    const scheduled: { time: number; beatIndex: number; polledAt: number }[] = [];
+    const scheduled: { time: number; beatIndex: number; isAccent: boolean; polledAt: number }[] = [];
     for (const poll of polls) {
       now += TICK_SEC + poll.jitterSec + poll.stallBeats * intervalSec;
       const result = scheduleBeats({
@@ -198,7 +198,7 @@ describe("scheduleBeats: 処理の詰まりを挟んだポーリング", () => {
         intervalSec,
         lookaheadSec: LOOKAHEAD_SEC,
         beatIndex: state.beatIndex,
-        beatsPerBar: BEATS_PER_BAR,
+        beatsPerBar,
       });
       scheduled.push(...result.beats.map((b) => ({ ...b, polledAt: now })));
       state = { nextBeatTime: result.nextBeatTime, beatIndex: result.beatIndex };
@@ -241,13 +241,15 @@ describe("scheduleBeats: 処理の詰まりを挟んだポーリング", () => {
     );
   });
 
-  it("読み飛ばした後も小節内の位置は開始からの拍数 mod 拍子と一致する", () => {
+  it("読み飛ばした後も小節内の位置は開始からの拍数 mod 拍子と一致し、小節の先頭だけが強拍になる（2・3・4・6拍）", () => {
     fc.assert(
-      fc.property(bpmArb, pollsArb, (bpm, polls) => {
-        const { intervalSec, scheduled } = runPolls(bpm, polls);
+      fc.property(bpmArb, pollsArb, fc.constantFrom(...BEATS_PER_BAR_OPTIONS), (bpm, polls, beatsPerBar) => {
+        const { intervalSec, scheduled } = runPolls(bpm, polls, beatsPerBar);
         return scheduled.every((beat) => {
           const beatsFromStart = Math.round((beat.time - START) / intervalSec);
-          return beat.beatIndex === beatsFromStart % BEATS_PER_BAR;
+          return (
+            beat.beatIndex === beatsFromStart % beatsPerBar && beat.isAccent === (beatsFromStart % beatsPerBar === 0)
+          );
         });
       }),
     );

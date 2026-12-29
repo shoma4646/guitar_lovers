@@ -259,7 +259,7 @@ describe("前回の続きを戻した動画", () => {
       abLoop: LOOP,
       bookmarks: [],
       playbackRate: 1,
-      metronomeBpm: 85,
+      metronomeBpm: 85, metronomeBeatsPerBar: 4,
       activePractice: null,
       pendingAttemptId: null,
     },

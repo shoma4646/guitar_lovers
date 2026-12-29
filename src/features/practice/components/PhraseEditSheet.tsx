@@ -1,5 +1,5 @@
 /**
- * 保存済みフレーズの名前と目標BPMを直すシート
+ * 保存済みフレーズの名前・目標BPM・拍子を直すシート
  *
  * フレーズ行の長押しメニューの「編集」と、進捗タブの卒業一覧から開く。
  * 区間は、変えると過去の記録がどの区間のものか分からなくなるため、表示だけにする。
@@ -27,7 +27,9 @@ import {
   type PhraseEditRequest,
 } from "@/features/practice/lib/phraseEdit";
 import { resolveCurrentBpm, resolveTodayProgress } from "@/features/practice/lib/progression";
+import { DEFAULT_BEATS_PER_BAR } from "@/shared/constants/meter";
 import type { PhraseAttempt, PracticePhrase } from "@/shared/types/models";
+import { BeatsPerBarPicker } from "./BeatsPerBarPicker";
 import { PhraseRangeLabel } from "./PhraseRangeLabel";
 
 type Props = {
@@ -42,8 +44,10 @@ const NO_PHRASES: PracticePhrase[] = [];
 
 /** 練習中のフレーズを編集したとき、練習中の表示と今日の目標にも反映する */
 function applyEditToActivePractice(phraseId: string, patch: PhraseEditPatch, attempts: PhraseAttempt[]) {
-  const { activePhrasePractice: active, setActivePhrasePractice } = usePracticeStore.getState();
+  const { activePhrasePractice: active, setActivePhrasePractice, setMetronomeBeatsPerBar } =
+    usePracticeStore.getState();
   if (active?.phrase.id !== phraseId) return;
+  if (patch.beatsPerBar !== undefined) setMetronomeBeatsPerBar(patch.beatsPerBar);
   const phrase = { ...active.phrase, ...patch };
   setActivePhrasePractice({
     ...active,
@@ -77,6 +81,8 @@ export function PhraseEditSheet({ request, onClose }: Props) {
   const isSavingRef = useRef(false);
   const [initialDraft] = useState(() => initialPhraseEditDraft(request, reachedBpm));
   const [draft, setDraft] = useState(initialDraft);
+  const initialBeatsPerBar = phrase.beatsPerBar ?? DEFAULT_BEATS_PER_BAR;
+  const [beatsPerBar, setBeatsPerBar] = useState(initialBeatsPerBar);
   const [fieldError, setFieldError] = useState<FieldError | null>(null);
   const hasDuplicateName =
     findDuplicatePhraseName(
@@ -98,7 +104,10 @@ export function PhraseEditSheet({ request, onClose }: Props) {
       setFieldError({ field: parsed.field, message: parsed.error });
       return;
     }
-    const { patch } = parsed;
+    const patch: PhraseEditPatch = {
+      ...parsed.patch,
+      ...(beatsPerBar !== initialBeatsPerBar ? { beatsPerBar } : {}),
+    };
     if (Object.keys(patch).length === 0) {
       onClose();
       return;
@@ -135,7 +144,11 @@ export function PhraseEditSheet({ request, onClose }: Props) {
       visible
       onClose={onClose}
       title={raisesTarget ? "目標を上げる" : "フレーズを編集"}
-      hasUnsavedInput={draft.name !== initialDraft.name || draft.targetBpm !== initialDraft.targetBpm}
+      hasUnsavedInput={
+        draft.name !== initialDraft.name ||
+        draft.targetBpm !== initialDraft.targetBpm ||
+        beatsPerBar !== initialBeatsPerBar
+      }
     >
       <View style={{ gap: 12, paddingTop: 8, paddingBottom: 8 }}>
         <PhraseRangeLabel pointA={phrase.startSec} pointB={phrase.endSec} />
@@ -181,6 +194,8 @@ export function PhraseEditSheet({ request, onClose }: Props) {
             />
           )}
         </View>
+
+        <BeatsPerBarPicker value={beatsPerBar} onChange={setBeatsPerBar} />
 
         <Button label="保存する" onPress={() => void handleSave()} disabled={isSaving || !canSave} fullWidth />
       </View>

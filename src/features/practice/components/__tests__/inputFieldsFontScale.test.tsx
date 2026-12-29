@@ -34,6 +34,9 @@ describe("大きな文字サイズで入力中の文字が切れない", () => {
           visible
           onClose={jest.fn()}
           defaultBpm={80}
+          defaultBeatsPerBar={4}
+          originalTempo={null}
+          onTapTempo={jest.fn()}
           range={{ pointA: 32, pointB: 45 }}
           canNudge={() => true}
           onNudge={jest.fn()}

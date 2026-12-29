@@ -400,9 +400,13 @@ describe("プレイヤーHTML内のループの休みと1周の知らせ", () =>
     expect(second.player.playVideo).toHaveBeenCalledTimes(1);
   });
 
-  it("停止を頼んだ後に遅れて再生の知らせが届き、止まる前にB点を過ぎても、再生し直さない", () => {
+  it.each([
+    ["再生中", []],
+    ["読み込み待ちの間", [PLAYER_STATE.BUFFERING]],
+  ])("%sに停止を頼んだ後、遅れて再生の知らせが届き、止まる前にB点を過ぎても、再生し直さない", (_name, before) => {
     const { player, playTo, send, state, states } = bootLoop({ gapSec: 1, delayMs: 200 });
     player.currentTime = 11.9;
+    before.forEach(state);
     send({ action: "pause" });
     state(PLAYER_STATE.PLAYING);
     playTo(12.1);

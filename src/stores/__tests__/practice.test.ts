@@ -858,3 +858,40 @@ describe("記録シートを開く依頼", () => {
     expect(usePracticeStore.getState().resultEntryRequest).toBeNull();
   });
 });
+
+describe("拍子", () => {
+  it("フレーズの練習を始めると、そのフレーズの拍子になる。決めていないフレーズは4拍", () => {
+    const store = usePracticeStore.getState();
+    store.startPhrasePractice(makePhrase({ beatsPerBar: 3 }), todayGoalBpm(90));
+    expect(usePracticeStore.getState().metronomeBeatsPerBar).toBe(3);
+
+    store.startPhrasePractice(makePhrase({ id: "p2" }), todayGoalBpm(90));
+    expect(usePracticeStore.getState().metronomeBeatsPerBar).toBe(4);
+  });
+
+  it("練習中に変えた拍子は、設定を元に戻すとフレーズの拍子に戻る", () => {
+    const phrase = makePhrase({ beatsPerBar: 6 });
+    const store = usePracticeStore.getState();
+    store.startPhrasePractice(phrase, todayGoalBpm(90));
+    store.setMetronomeBeatsPerBar(2);
+    store.restorePhraseSettings(phrase, todayGoalBpm(90));
+    expect(usePracticeStore.getState().metronomeBeatsPerBar).toBe(6);
+  });
+});
+
+describe("動画の元のテンポ", () => {
+  it("同じ動画を開き直しても残り、別の動画を開くか閉じると消える", () => {
+    const store = usePracticeStore.getState();
+    store.loadVideo("abc123def45");
+    store.setOriginalTempo(128.4);
+    store.loadVideo("abc123def45");
+    expect(usePracticeStore.getState().originalTempo).toBe(128.4);
+
+    store.loadVideo("zyx987wvu65");
+    expect(usePracticeStore.getState().originalTempo).toBeNull();
+
+    store.setOriginalTempo(100);
+    store.clearVideo();
+    expect(usePracticeStore.getState().originalTempo).toBeNull();
+  });
+});

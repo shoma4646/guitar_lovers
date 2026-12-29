@@ -374,8 +374,9 @@ async function writeObject(key: string, value: unknown): Promise<void> {
  * 10: 練習セッションに、日付だけが正しく時刻は仮のものである印（timeUnknown、任意）を足した。既存のデータは変換しない
  * 11: 練習結果に、練習した秒数（durationSec、任意）と再生速度（playbackRate、任意）を足した。既存のデータは変換しない
  * 12: 練習設定（practice_settings）の保存先を足した。既存のデータは変換しない
+ * 13: 練習フレーズに拍子（beatsPerBar、任意）を足した。既存のデータは変換しない
  */
-export const SCHEMA_VERSION = 12;
+export const SCHEMA_VERSION = 13;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);

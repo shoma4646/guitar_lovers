@@ -14,6 +14,7 @@ function Host({ initialBpm }: { initialBpm: number }) {
       bpm={bpm}
       enabled={false}
       beatsPerBar={4}
+      onChangeBeatsPerBar={jest.fn()}
       onStepBpm={handleStep}
       onToggleEnabled={jest.fn()}
     />

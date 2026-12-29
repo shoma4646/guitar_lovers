@@ -221,3 +221,16 @@ it("練習の記録を読み込めていない間は保存できない", async (
   expect(onClose).not.toHaveBeenCalled();
   expect(await saved()).toEqual(phrase);
 });
+
+it("拍子だけ直すと拍子だけが保存され、練習中のメトロノームにも反映する", async () => {
+  practice(phrase);
+  const onClose = open();
+  expect(screen.getByRole("radio", { name: "4拍" }).props.accessibilityState).toEqual({ checked: true });
+  fireEvent.press(screen.getByRole("radio", { name: "3拍" }));
+  pressSave();
+
+  await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+  expect(await saved()).toEqual({ ...phrase, beatsPerBar: 3 });
+  expect(usePracticeStore.getState().metronomeBeatsPerBar).toBe(3);
+  expect(usePracticeStore.getState().activePhrasePractice?.phrase.beatsPerBar).toBe(3);
+});

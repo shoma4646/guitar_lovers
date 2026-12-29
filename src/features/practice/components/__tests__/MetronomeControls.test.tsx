@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
+import { AccessibilityInfo } from "react-native";
 import { colors } from "@/shared/theme";
 import { useMetronomeBeatStore } from "@/stores/metronomeBeat";
 import { BPM_MAX, BPM_MIN } from "@/shared/constants/bpm";
@@ -12,6 +13,7 @@ function setup(bpm = 120) {
       bpm={bpm}
       enabled={false}
       beatsPerBar={4}
+      onChangeBeatsPerBar={jest.fn()}
       onStepBpm={onStepBpm}
       onToggleEnabled={jest.fn()}
     />,
@@ -67,7 +69,7 @@ describe("MetronomeControls の拍インジケータ", () => {
   it("親を描き直さなくても、拍のストアが進むと点灯する拍が移る", () => {
     act(() => useMetronomeBeatStore.getState().setActiveBeat(0));
     render(
-      <MetronomeControls bpm={120} enabled beatsPerBar={4} onStepBpm={jest.fn()} onToggleEnabled={jest.fn()} />,
+      <MetronomeControls bpm={120} enabled beatsPerBar={4} onChangeBeatsPerBar={jest.fn()} onStepBpm={jest.fn()} onToggleEnabled={jest.fn()} />,
     );
     const litDot = () =>
       screen.getAllByTestId(/^metronome-beat-dot-/).findIndex((dot) => {
@@ -88,6 +90,7 @@ describe("MetronomeControls の幅320対応", () => {
         bpm={115}
         enabled={false}
         beatsPerBar={4}
+        onChangeBeatsPerBar={jest.fn()}
         onStepBpm={jest.fn()}
         onToggleEnabled={jest.fn()}
         phraseProgress={{ lastReachedBpm: 110, bpmToGraduate: 105 }}
@@ -114,5 +117,32 @@ describe("MetronomeControls の幅320対応", () => {
     expect(progress.props.numberOfLines).toBe(1);
     expect(progress.props.adjustsFontSizeToFit).toBe(true);
     expect(progress).toHaveTextContent("前回 110 ・ 卒業まであと105");
+  });
+});
+
+describe("MetronomeControls の拍子", () => {
+  it.each([
+    [4, 3],
+    [3, 2],
+    [2, 6],
+    [6, 4],
+  ] as const)("%s拍のとき拍の点を押すと%s拍になり、読み上げる", (current, next) => {
+    const announceSpy = jest.spyOn(AccessibilityInfo, "announceForAccessibility");
+    const onChange = jest.fn();
+    render(
+      <MetronomeControls
+        bpm={120}
+        enabled={false}
+        beatsPerBar={current}
+        onChangeBeatsPerBar={onChange}
+        onStepBpm={jest.fn()}
+        onToggleEnabled={jest.fn()}
+      />,
+    );
+    fireEvent.press(screen.getByRole("button", { name: `拍子 ${current}拍、タップで変更` }));
+
+    expect(onChange).toHaveBeenCalledWith(next);
+    expect(announceSpy).toHaveBeenCalledWith(`拍子 ${next}拍`);
+    announceSpy.mockRestore();
   });
 });

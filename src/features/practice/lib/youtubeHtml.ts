@@ -81,6 +81,7 @@ export function buildYouTubeHtml(
     var gapTimer = null;
     var isGapPaused = false;
     var isPausing = false;
+    var isRunning = false;
     var seekedAt = null;
     var stoppedAtEnd = false;
     var lapStart = null;
@@ -220,6 +221,7 @@ export function buildYouTubeHtml(
           onStateChange: function(e) {
             // getDurationはメタデータの読み込み（通常は再生開始直後）まで0を返し、readyは1回しか届かないため
             postDurationOnceKnown();
+            isRunning = e.data === YT.PlayerState.PLAYING || e.data === YT.PlayerState.BUFFERING;
             if (isPausing && e.data === YT.PlayerState.PLAYING) {
               // 停止を頼む前の再生が遅れて届いたもの。ここで再生中に戻すと、B点でループの続きが始まる
               player.pauseVideo();
@@ -305,7 +307,7 @@ export function buildYouTubeHtml(
           if (cancelGap()) post({ type: 'state', playing: false });
           if (playerReady) {
             // 止まるまでの間にB点に着いても、ループの続きを始めない
-            isPausing = timeTimer !== null;
+            isPausing = isRunning;
             player.pauseVideo();
           }
         }

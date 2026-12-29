@@ -17,13 +17,17 @@ import {
   parsePhraseDraft,
   type PhraseDraft,
   type PhraseDraftField,
-  type SavePhraseInput,
+  type SavePhraseRequest,
 } from "@/features/practice/lib/parsePhraseDraft";
 import { DUPLICATE_PHRASE_NAME_MESSAGE, findDuplicatePhraseName } from "@/features/practice/lib/phraseName";
+import { isValidBpm } from "@/shared/constants/bpm";
+import type { BeatsPerBar } from "@/shared/constants/meter";
 import type { PracticePhrase } from "@/shared/types/models";
+import { BeatsPerBarPicker } from "./BeatsPerBarPicker";
+import { TapTempoButton } from "./TapTempoButton";
 import { PhraseRangeEditor } from "./PhraseRangeEditor";
 
-export type { SavePhraseInput };
+export type { SavePhraseRequest };
 
 type Props = {
   visible: boolean;
@@ -32,6 +36,12 @@ type Props = {
   onDismissed?: () => void;
   /** シートを開いた時点のBPM初期値（メトロノームの現在BPM） */
   defaultBpm: number;
+  /** シートを開いた時点の拍子の初期値（メトロノームの現在の拍子） */
+  defaultBeatsPerBar: BeatsPerBar;
+  /** 叩いて測った、動画の元のテンポ（BPM。丸めていない）。目標BPMの候補として出す。測っていなければnull */
+  originalTempo: number | null;
+  /** 今の再生速度で叩いて測ったテンポ（BPM。丸めていない）が出たとき */
+  onTapTempo: (bpm: number) => void;
   /** 保存する区間（秒）。A点・B点のどちらかが未設定ならnull */
   range: { pointA: number; pointB: number } | null;
   /** 区間の点をその秒数だけ動かせるか */
@@ -41,7 +51,7 @@ type Props = {
   /** 保存済みのフレーズ。同じ名前を付けようとしたときの注意に使う */
   existingPhrases: readonly Pick<PracticePhrase, "name" | "archivedAt">[];
   /** 保存処理。失敗時はrejectする（失敗の通知は呼び出し側が行う） */
-  onSave: (input: SavePhraseInput) => Promise<void>;
+  onSave: (input: SavePhraseRequest) => Promise<void>;
 };
 
 type FieldError = { field: PhraseDraftField; message: string };
@@ -51,6 +61,9 @@ export function SavePhraseSheet({
   onClose,
   onDismissed,
   defaultBpm,
+  defaultBeatsPerBar,
+  originalTempo,
+  onTapTempo,
   range,
   canNudge,
   onNudge,
@@ -61,6 +74,7 @@ export function SavePhraseSheet({
   // 再描画でボタンが無効化される前の連打も弾くため、stateとは別に同期的なフラグを持つ
   const isSavingRef = useRef(false);
   const [draft, setDraft] = useState<PhraseDraft>(() => defaultPhraseDraft(defaultBpm));
+  const [beatsPerBar, setBeatsPerBar] = useState(defaultBeatsPerBar);
   const [fieldError, setFieldError] = useState<FieldError | null>(null);
   const hasDuplicateName = findDuplicatePhraseName(draft.name, existingPhrases) !== undefined;
   useAnnounceOnChange(visible && fieldError !== null ? fieldError.message : null);
@@ -69,14 +83,19 @@ export function SavePhraseSheet({
   useEffect(() => {
     if (visible) {
       setDraft(defaultPhraseDraft(defaultBpm));
+      setBeatsPerBar(defaultBeatsPerBar);
       setFieldError(null);
     }
-  }, [visible, defaultBpm]);
+  }, [visible, defaultBpm, defaultBeatsPerBar]);
 
   const initialDraft = defaultPhraseDraft(defaultBpm);
-  const hasUnsavedInput = (Object.keys(initialDraft) as PhraseDraftField[]).some(
-    (field) => draft[field] !== initialDraft[field],
-  );
+  const hasUnsavedInput =
+    beatsPerBar !== defaultBeatsPerBar ||
+    (Object.keys(initialDraft) as PhraseDraftField[]).some((field) => draft[field] !== initialDraft[field]);
+
+  const suggestedTarget = originalTempo === null ? null : Math.round(originalTempo);
+  const canSuggestTarget =
+    suggestedTarget !== null && isValidBpm(suggestedTarget) && draft.targetBpm !== String(suggestedTarget);
 
   const changeField = (field: PhraseDraftField) => (text: string) => {
     setDraft((prev) => ({ ...prev, [field]: text }));
@@ -93,7 +112,7 @@ export function SavePhraseSheet({
     isSavingRef.current = true;
     setIsSaving(true);
     try {
-      await onSave(parsed.value);
+      await onSave({ ...parsed.value, beatsPerBar });
     } catch {
       // 失敗の通知は呼び出し側が済ませているので、ここでは再度押せる状態に戻すだけ
     } finally {
@@ -172,6 +191,23 @@ export function SavePhraseSheet({
             {errorFor("targetBpm")}
           </View>
         </View>
+
+        <TapTempoButton
+          onTempo={onTapTempo}
+          announcement={(bpm) => `今の速度で約${Math.round(bpm)} BPM`}
+        />
+        {canSuggestTarget && (
+          <Button
+            label={`目標を${suggestedTarget}にする（元のテンポ）`}
+            accessibilityLabel={`目標BPMを${suggestedTarget}にする。測った動画の元のテンポ`}
+            variant="outline"
+            size="sm"
+            onPress={() => changeField("targetBpm")(String(suggestedTarget))}
+            fullWidth
+          />
+        )}
+
+        <BeatsPerBarPicker value={beatsPerBar} onChange={setBeatsPerBar} />
 
         <Button label="保存する" onPress={() => void handleSave()} disabled={isSaving} fullWidth />
       </View>

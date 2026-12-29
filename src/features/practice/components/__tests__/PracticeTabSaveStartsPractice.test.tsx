@@ -1,6 +1,6 @@
 import { act, render, screen, within } from "@testing-library/react-native";
 import { AccessibilityInfo, Alert, type AlertButton } from "react-native";
-import type { SavePhraseInput } from "../SavePhraseSheet";
+import type { SavePhraseRequest } from "../SavePhraseSheet";
 import { usePracticeStore } from "@/stores/practice";
 import type { PracticePhrase } from "@/shared/types/models";
 import { PracticeTab } from "../PracticeTab";
@@ -70,9 +70,9 @@ jest.mock("../PracticeControlPanel", () => ({ PracticeControlPanel: () => null }
 
 jest.mock("../PhraseResultSheet", () => ({ PhraseResultSheet: () => null }));
 let mockOnDismissed: (() => void) | null = null;
-let mockOnSave: ((input: SavePhraseInput) => Promise<void>) | null = null;
+let mockOnSave: ((input: SavePhraseRequest) => Promise<void>) | null = null;
 jest.mock("../SavePhraseSheet", () => ({
-  SavePhraseSheet: (props: { onSave: (input: SavePhraseInput) => Promise<void>; onDismissed: () => void }) => {
+  SavePhraseSheet: (props: { onSave: (input: SavePhraseRequest) => Promise<void>; onDismissed: () => void }) => {
     mockOnSave = props.onSave;
     mockOnDismissed = props.onDismissed;
     return null;
@@ -80,7 +80,7 @@ jest.mock("../SavePhraseSheet", () => ({
 }));
 
 const initialState = usePracticeStore.getState();
-const INPUT: SavePhraseInput = { name: "サビ", currentBpm: 90, targetBpm: 130 };
+const INPUT: SavePhraseRequest = { name: "サビ", currentBpm: 90, targetBpm: 130, beatsPerBar: 3 };
 const SAVED_NOTICE = "保存しました。「サビ」を練習メニューに追加しました";
 
 beforeEach(() => {
@@ -102,12 +102,12 @@ function prepareLoopOnLoadedVideo() {
 }
 
 /** 保存し、iOSと同じく保存の後でシートが閉じ終わるまで進める */
-async function save(input: SavePhraseInput = INPUT) {
+async function save(input: SavePhraseRequest = INPUT) {
   await saveWithoutDismissing(input);
   await act(async () => mockOnDismissed?.());
 }
 
-async function saveWithoutDismissing(input: SavePhraseInput = INPUT) {
+async function saveWithoutDismissing(input: SavePhraseRequest = INPUT) {
   if (!mockOnSave) throw new Error("SavePhraseSheet が描画されていません");
   const onSave = mockOnSave;
   await act(async () => {
@@ -143,6 +143,7 @@ describe("PracticeTab でフレーズとして保存するデータ", () => {
     const saved = mockSavePhraseAsync.mock.calls[0][0];
     expect(saved).toEqual({
       id: "uuid",
+      beatsPerBar: 3,
       videoId: PHRASE.videoId,
       videoTitle: "テスト動画",
       name: "サビ",

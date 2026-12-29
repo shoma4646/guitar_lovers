@@ -28,11 +28,14 @@ import { useTodayMenu } from "@/features/practice/hooks/useTodayMenu";
 import { usePracticeTimerSeconds } from "@/features/practice/hooks/usePracticeTimerSeconds";
 import { usePhraseLongPressActions } from "@/features/practice/hooks/usePhraseLongPressActions";
 import { formatDuration, formatSpokenDuration, shouldShowHours } from "@/features/practice/lib/formatters";
+import { TapTempoButton } from "./TapTempoButton";
 import { MetronomeControls } from "./MetronomeControls";
 import { PhraseMenuRow, needsLeadingIcon } from "./PhraseMenuRow";
 import { PracticeTimerText } from "./PracticeTimerText";
 import type { PhraseEditRequest } from "@/features/practice/lib/phraseEdit";
 import { LOOP_GAP_SECONDS, type PracticeSettings } from "@/shared/lib/schemas/practiceSettings";
+import type { BeatsPerBar } from "@/shared/constants/meter";
+import { clampBpm } from "@/shared/constants/bpm";
 import type { PlaybackRate } from "@/shared/constants/playback";
 import type { Bookmark, PracticePhrase, TodayGoalBpm } from "@/shared/types/models";
 
@@ -45,7 +48,10 @@ type Props = {
   onEditPhrase: (request: PhraseEditRequest) => void;
   metronomeBpm: number;
   metronomeEnabled: boolean;
-  metronomeBeatsPerBar: number;
+  metronomeBeatsPerBar: BeatsPerBar;
+  onChangeMetronomeBeatsPerBar: (beatsPerBar: BeatsPerBar) => void;
+  /** 叩いて測ったテンポ（BPM。丸めていない）が出たとき */
+  onTapTempo: (bpm: number) => void;
   onStepMetronomeBpm: (delta: number) => void;
   onToggleMetronome: () => void;
   practiceSettings: PracticeSettings;
@@ -87,6 +93,8 @@ export function PracticeMenuSheet({
   metronomeBpm,
   metronomeEnabled,
   metronomeBeatsPerBar,
+  onChangeMetronomeBeatsPerBar,
+  onTapTempo,
   onStepMetronomeBpm,
   onToggleMetronome,
   practiceSettings,
@@ -158,9 +166,11 @@ export function PracticeMenuSheet({
               bpm={metronomeBpm}
               enabled={metronomeEnabled}
               beatsPerBar={metronomeBeatsPerBar}
+              onChangeBeatsPerBar={onChangeMetronomeBeatsPerBar}
               onStepBpm={onStepMetronomeBpm}
               onToggleEnabled={onToggleMetronome}
             />
+            <TapTempoButton onTempo={onTapTempo} announcement={(bpm) => `${clampBpm(Math.round(bpm))} BPM`} />
           </View>
 
           <Divider />

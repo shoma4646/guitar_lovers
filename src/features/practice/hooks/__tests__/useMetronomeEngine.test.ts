@@ -71,6 +71,7 @@ beforeEach(() => {
   useMetronomeBeatStore.setState({ activeBeat: 0 });
   act(() => {
     usePracticeStore.getState().setMetronomeBpm(120);
+    usePracticeStore.getState().setMetronomeBeatsPerBar(4);
     usePracticeStore.getState().setMetronomeEnabled(false);
   });
 });
@@ -121,6 +122,22 @@ describe("useMetronomeEngine", () => {
 
     await setEnabled(false);
     expect(useMetronomeBeatStore.getState().activeBeat).toBe(0);
+  });
+
+  it("鳴っている間に拍子を変えると、次の拍を小節の先頭として、その拍数で数え直す", async () => {
+    renderHook(() => useMetronomeEngine());
+    await setEnabled(true);
+    act(() => {
+      jest.advanceTimersByTime(600);
+    });
+    act(() => usePracticeStore.getState().setMetronomeBeatsPerBar(3));
+    (scheduleClick as jest.Mock).mockClear();
+    act(() => {
+      jest.advanceTimersByTime(3_000);
+    });
+
+    const accents = (scheduleClick as jest.Mock).mock.calls.map(([, , isAccent]) => isAccent);
+    expect(accents).toEqual([true, false, false, true, false, false]);
   });
 
   it("鳴っている間にBPMを変えると、次の拍から新しい間隔で鳴る", async () => {
