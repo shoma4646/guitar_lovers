@@ -20,6 +20,7 @@ Guitar Loversをストア公開するための作業一覧。上から順に進�
 
 - [ ] `eas init` を実行し、EASプロジェクトを紐付ける
 - [ ] `eas.json` の `submit.production.ios.ascAppId` を、App Store ConnectのアプリIDへ差し替える（`REPLACE_WITH_APP_STORE_CONNECT_APP_ID`）
+- [ ] 上のアプリIDが決まったら、設定画面に「App Storeで評価する」（`https://apps.apple.com/app/id<アプリID>?action=write-review`）のリンクを足す
 - [ ] `eas build --profile preview --platform ios` を実行し、内部配布ビルドで動作確認する
   - [ ] YouTubeの動画URLをコピーして「動画を追加」シートを開き、貼り付けボタンを1回押すと動画が読み込まれることを確認する（iOS 16以上はOS標準の「ペースト」ボタンで許可ダイアログが出ないこと。Androidの代わりのボタンも同様に確認する）
 - [ ] 本番ビルド（`eas build --profile production --platform ios` / `--platform android`）を実行する
@@ -108,4 +109,5 @@ React Native の post-install フックがプロジェクト配下の `Info.plis
 - [ ] 機内モードなどネットワーク切断時に、動画読み込み失敗が適切にエラー表示されることを確認する
 - [ ] 実機で、通信がつながらない・極端に遅い状態で動画を開くと、遅くとも15秒後に「もう一度読み込む」付きのエラー表示へ切り替わることを確認する
 - [ ] Android 16のタブレット（エミュレータで可）を横向きにし、練習・進捗・記録シートが中央に寄り、BPMの＋/−がスクロールなしで見えることを確認する。練習中に向きを変えても、動画・区間・回数が保たれることも確認する
+- [ ] iOSの開発用ビルドで、フレーズを卒業させた直後には評価のお願いが出ず、次に進捗タブか練習タブを開いて約1秒後に1回だけ出ることを確認する（TestFlightでは出ない。Androidは内部テスト版の配布で確認する）
 - [ ] iOS・Androidの実機で、練習中に長時間裏へ回して戻っても動画が真っ白のままにならず、読み込み直した場合は一時停止の状態で区間・回数が保たれることを確認する

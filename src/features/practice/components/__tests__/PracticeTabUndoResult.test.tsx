@@ -287,6 +287,30 @@ describe("PracticeTab が保存する練習結果", () => {
   });
 });
 
+describe("ストア評価のお願いの準備", () => {
+  const isReady = () => usePracticeStore.getState().storeReviewReady;
+
+  it("卒業を記録したら準備し、その記録を取り消したらやめる", async () => {
+    await openWithPhrase();
+    expect(isReady()).toBe(false);
+    await record("finish");
+    expect(isReady()).toBe(true);
+
+    fireEvent.press(screen.getByRole("button", { name: "元に戻す" }));
+    await screen.findByText("「イントロ」の記録を取り消しました");
+    expect(isReady()).toBe(false);
+  });
+
+  it("卒業にならない記録では準備しない", async () => {
+    await openWithPhrase();
+    await record("finish");
+    act(() => usePracticeStore.setState({ storeReviewReady: false }));
+    act(() => usePracticeStore.getState().startPhrasePractice(PHRASE, todayGoalBpm(125)));
+    await record("finish");
+    expect(isReady()).toBe(false);
+  });
+});
+
 describe("PracticeTab の卒業の知らせ", () => {
   beforeEach(() => mockPush.mockClear());
 

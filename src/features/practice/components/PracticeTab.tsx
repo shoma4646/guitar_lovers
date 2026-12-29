@@ -465,12 +465,14 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
     if (isResultUndoable) return;
     setShownResult((current) => (current === shownResult ? null : current));
   }, [isResultUndoable, shownResult]);
+  const setStoreReviewReady = usePracticeStore((s) => s.setStoreReviewReady);
   const handleResultUndone = useCallback(
     (undone: RecordedResult) => {
       setShownResult((current) => (current?.recorded === undone ? null : current));
+      setStoreReviewReady(false);
       showNotice(`「${truncatePhraseName(undone.phraseName)}」の記録を取り消しました`);
     },
-    [showNotice],
+    [showNotice, setStoreReviewReady],
   );
 
   const restoredNoticePending = usePracticeStore((s) => s.restoredNoticePending);
@@ -603,6 +605,7 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
           proceed();
           return;
         }
+        setStoreReviewReady(true);
         const practiced = [...activePhraseAttempts, attempt];
         const close = () => setGraduation((current) => current && { ...current, visible: false });
         runAfterGraduationDismissed(proceed);
@@ -658,6 +661,7 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
       runAfterGraduationDismissed,
       handleGraduationDismissed,
       requestGraduatedList,
+      setStoreReviewReady,
       router,
       onOpenAddVideo,
     ],

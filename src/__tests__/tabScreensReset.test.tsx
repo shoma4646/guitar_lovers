@@ -14,6 +14,7 @@ function mockScreen() {
     return null;
   };
 }
+jest.mock("@/features/review/hooks/useStoreReviewOnFocus", () => ({ useStoreReviewOnFocus: () => {} }));
 jest.mock("@/features/practice/screens/PracticeScreen", () => ({ PracticeScreen: mockScreen() }));
 jest.mock("@/features/progress/screens/ProgressScreen", () => ({ ProgressScreen: mockScreen() }));
 jest.mock("@/features/tuner/screens/TunerScreen", () => ({ TunerScreen: mockScreen() }));

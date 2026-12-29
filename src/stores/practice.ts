@@ -236,6 +236,9 @@ interface PracticeState {
   restorePracticeDraft: (draft: PracticeDraft) => void;
   /** 端末に保存した練習の続きの読み出しが、戻すものの有無や失敗によらず終わったと記録する */
   markPracticeDraftSettled: () => void;
+  /** 卒業を記録した後、ストア評価のお願いをまだ出していないか */
+  storeReviewReady: boolean;
+  setStoreReviewReady: (ready: boolean) => void;
   /** 端末のデータを全て消した回数。各タブの画面を作り直して、画面内だけで持つ選択も捨てるために使う */
   dataResetCount: number;
   /** 端末のデータを全て消した後、開いている動画・練習・タイマーも含めて起動直後の状態に戻す */
@@ -387,6 +390,7 @@ export const usePracticeStore = create<PracticeState>((set, get, store) => ({
   videoLoadNonce: 0,
   videoRetargetNonce: 0,
   dataResetCount: 0,
+  storeReviewReady: false,
   videoStartsPaused: false,
   restoredNoticePending: false,
   practiceSubTab: "practice",
@@ -622,6 +626,7 @@ export const usePracticeStore = create<PracticeState>((set, get, store) => ({
       };
     }),
   markPracticeDraftSettled: () => set({ isPracticeDraftSettled: true }),
+  setStoreReviewReady: (ready) => set({ storeReviewReady: ready }),
   resetAll: () =>
     set((state) => ({
       ...store.getInitialState(),
