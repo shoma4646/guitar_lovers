@@ -140,6 +140,45 @@ describe("目標BPMの進み方", () => {
   });
 });
 
+describe("目標BPMを引き上げたあとの目標", () => {
+  /** 毎日その日の目標で弾けて卒業するまでの記録。記録には、そのとき出していた目標を残す */
+  function graduate(phrase: PracticePhrase): { attempts: PhraseAttempt[]; graduationDay: number } {
+    const attempts: PhraseAttempt[] = [];
+    let day = 0;
+    while (resolveGraduatedAt(phrase, attempts) === undefined) {
+      day += 1;
+      const goalBpm = targetOn(phrase, attempts, day);
+      attempts.push({ ...record(at(day, 9), goalBpm, "ok"), goalBpm });
+    }
+    return { attempts, graduationDay: day };
+  }
+
+  it("端数で卒業したフレーズでも、当日の「今日完了」は消えず、翌日は卒業したBPMの+5になる", () => {
+    const { attempts, graduationDay } = graduate(makePhrase(92, 120));
+    const raised = makePhrase(92, 130);
+
+    expect(resolveTodayProgress(raised, attempts, at(graduationDay, 12))).toMatchObject({
+      targetBeforeToday: 120,
+      reached: true,
+    });
+    expect(targetOn(raised, attempts, graduationDay + 1)).toBe(125);
+  });
+
+  it("どの開始BPM・目標BPMでも、引き上げた翌日は卒業したBPMの+5になる", () => {
+    fc.assert(
+      fc.property(rangeArb, fc.integer({ min: 1, max: 60 }), ({ initialBpm, targetBpm }, raise) => {
+        const { attempts, graduationDay } = graduate(makePhrase(initialBpm, targetBpm));
+        const raisedTargetBpm = Math.min(targetBpm + raise, BPM_MAX);
+        const raised = makePhrase(initialBpm, raisedTargetBpm);
+
+        expect(resolveTodayProgress(raised, attempts, at(graduationDay, 12)).reached).toBe(true);
+        expect(targetOn(raised, attempts, graduationDay + 1)).toBe(Math.min(targetBpm + 5, raisedTargetBpm));
+      }),
+      { numRuns: 200 },
+    );
+  });
+});
+
 describe("到達BPMの基準の置き直し", () => {
   const phrase = makePhrase(120, 140);
 
@@ -151,7 +190,8 @@ describe("到達BPMの基準の置き直し", () => {
     const recorded = [...attempts, record(now, 90, "ok", true)];
     expect(resolveCurrentBpm(phrase, recorded)).toBe(90);
     expect(resolveTodayProgress(phrase, recorded, at(3, 12))).toMatchObject({
-      targetBeforeToday: 120,
+      reachedBeforeToday: 90,
+      targetBeforeToday: 90,
       todayBestOkBpm: 90,
       reached: true,
     });
@@ -169,6 +209,25 @@ describe("到達BPMの基準の置き直し", () => {
     const attempts = [record(at(1, 10), 90, "ok")];
     expect(resolveCurrentBpm(phrase, attempts)).toBe(120);
     expect(targetOn(phrase, attempts, 2)).toBe(120);
+  });
+
+  it("同じ日の置き直す前の記録は、今日の最高BPMに入れない", () => {
+    const attempts = [record(at(1, 9), 120, "ok"), record(at(1, 10), 90, "ok", true)];
+    expect(resolveTodayProgress(phrase, attempts, at(1, 12))).toMatchObject({
+      targetBeforeToday: 90,
+      todayBestOkBpm: 90,
+      reached: true,
+    });
+  });
+
+  it("卒業日と到達日は、置き直したあとの記録から決める", () => {
+    const attempts = [record(at(1, 10), 125, "ok"), record(at(2, 10), 90, "ok", true)];
+    const lowered = { ...phrase, targetBpm: 110 };
+    expect(resolveGraduatedAt(lowered, attempts)).toBeUndefined();
+
+    const again = [...attempts, record(at(9, 10), 125, "ok")];
+    expect(resolveGraduatedAt(lowered, again)).toBe(at(9, 10).toISOString());
+    expect(summarizePhraseProgress(phrase, again).reachedAt).toBe(at(9, 10).toISOString());
   });
 
   it("「弾けた」以外の記録に付いた印は使わない", () => {

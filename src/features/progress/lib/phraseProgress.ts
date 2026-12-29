@@ -74,7 +74,7 @@ export type GraduatedPhraseSummary = PhraseProgressSummary & { graduatedAt: stri
 
 /** 進捗タブに出すフレーズの振り分け結果 */
 export interface PhraseProgressSplit {
-  /** 練習中フレーズ（到達BPMが上がった日時の新しい順） */
+  /** 練習中フレーズ（今の到達BPMになった日時の新しい順） */
   inProgress: PhraseProgressSummary[];
   /** 卒業したフレーズ（卒業日の新しい順） */
   graduated: GraduatedPhraseSummary[];

@@ -236,7 +236,7 @@ describe("TodayPickCard（理由の行と区間時刻が切れない）", () => 
   });
 
   it.each([
-    ["retry", "ng" as const, "前回はうまくいかなかったので、もう一度"],
+    ["retry", "ng" as const, "前回はうまくいかなかったフレーズ"],
     ["stale", "ok" as const, "前回は弾けたフレーズ"],
     ["fresh", undefined, "まだ記録がありません"],
   ])("priority=%sでも「目標まであとNBPM」は独立したTextで、numberOfLinesで切り詰めない", (_priority, result, reason) => {

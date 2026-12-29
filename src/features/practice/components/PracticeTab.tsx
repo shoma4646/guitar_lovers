@@ -465,6 +465,7 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
           result,
           completedReps: activePractice.completedReps,
           rebased,
+          goalBpm: todayMenu.find((entry) => entry.phrase.id === activePractice.phrase.id)?.today.targetBeforeToday,
         });
         try {
           await recordResultAsync(attempt);

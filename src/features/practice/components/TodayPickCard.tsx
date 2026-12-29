@@ -36,7 +36,7 @@ import type { PracticePhrase, TodayGoalBpm } from "@/shared/types/models";
 const FIRST_STEPS = ["YouTubeのURLを貼る", "A・Bで区間を囲んで保存", "翌日からワンタップで練習"];
 
 const TODAY_PICK_REASONS: Record<Exclude<TodayMenuPriority, "graduated">, string> = {
-  retry: "前回はうまくいかなかったので、もう一度",
+  retry: "前回はうまくいかなかったフレーズ",
   stale: "前回は弾けたフレーズ",
   fresh: "まだ記録がありません",
 };
