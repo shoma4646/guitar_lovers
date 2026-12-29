@@ -2,7 +2,7 @@
  * お気に入りタブ（Stitch modern_5 風）
  *
  * - サムネ画像（YouTube mqdefault）+ 曲名 + サブ情報 + 星アイコン
- * - 最近視聴したセクション + お気に入りセクション
+ * - お気に入りを先に出し、最近見た動画はお気に入り以外を3件まで（残りはシート）
  * - お気に入りから外した直後は「元に戻す」付きの知らせを出し、元の位置へ戻せる
  */
 
@@ -14,12 +14,15 @@ import {
   ScrollView,
   Image,
   ActivityIndicator,
+  AccessibilityInfo,
   StyleSheet,
   type AccessibilityActionEvent,
 } from "react-native";
 import { randomUUID } from "expo-crypto";
+import { Button } from "@/shared/components/atoms/Button";
 import { Icon } from "@/shared/components/atoms/Icon";
 import { SectionLabel } from "@/shared/components/atoms/SectionLabel";
+import { BottomSheet } from "@/shared/components/molecules/BottomSheet";
 import { ReadErrorCard } from "@/shared/components/molecules/ReadErrorCard";
 import { UndoToast } from "@/shared/components/molecules/UndoToast";
 import { readStatus, refetchAll } from "@/shared/lib/readFailure";
@@ -34,8 +37,12 @@ import { formatRelativeVideoDate } from "@/features/practice/lib/relativeVideoDa
 import { youtubeThumbnail } from "@/features/practice/lib/youtubeThumbnail";
 import { useVideoCardMetrics } from "@/features/practice/hooks/useVideoCardMetrics";
 import { usePracticeDay } from "@/shared/hooks/usePracticeDay";
+import { useRunAfterDismiss } from "@/shared/hooks/useRunAfterDismiss";
 import { useUndoExpiry } from "@/shared/hooks/useUndoExpiry";
 import { practiceDayToDate } from "@/shared/lib/practiceDay";
+
+/** 最近見た動画を、シートを開かずに出す件数 */
+const VISIBLE_RECENTS = 3;
 
 const TOGGLE_FAVORITE_ACTION = "toggleFavorite";
 
@@ -58,7 +65,6 @@ export function FavoritesTab() {
   const { data: recents = [] } = recentsQuery;
   const loadVideo = usePracticeStore((s) => s.loadVideo);
   const { mutate: toggleFavorite } = useToggleFavoriteVideo();
-  const metrics = useVideoCardMetrics();
   const confirmSwitch = useConfirmPhraseSwitch();
   const practiceDay = usePracticeDay();
   const today = useMemo(() => practiceDayToDate(practiceDay), [practiceDay]);
@@ -83,13 +89,10 @@ export function FavoritesTab() {
     setRemoved(null);
   }, [removed, toggleFavorite]);
 
-  const handleToggleFavorite = useCallback(
-    (video: RecentVideo) => {
-      const isFav = favorites.some((f) => f.videoId === video.videoId);
-      if (isFav) {
-        removeFavorite(video.videoId);
-      } else {
-        toggleFavorite({
+  const addFavorite = useCallback(
+    (video: RecentVideo) =>
+      toggleFavorite(
+        {
           type: "add",
           video: {
             id: randomUUID(),
@@ -97,14 +100,14 @@ export function FavoritesTab() {
             title: video.title,
             addedAt: new Date().toISOString(),
           },
-        });
-      }
-    },
-    [favorites, removeFavorite, toggleFavorite],
+        },
+        { onSuccess: () => AccessibilityInfo.announceForAccessibility("お気に入りに追加しました") },
+      ),
+    [toggleFavorite],
   );
 
-  const handlePlayRecent = useCallback(
-    (video: RecentVideo) => {
+  const handlePlay = useCallback(
+    (video: Pick<RecentVideo, "videoId" | "title">) => {
       confirmSwitch(() => {
         loadVideo(video.videoId, video.title);
       });
@@ -112,13 +115,30 @@ export function FavoritesTab() {
     [confirmSwitch, loadVideo],
   );
 
-  const handlePlayFavorite = useCallback(
-    (video: FavoriteVideo) => {
-      confirmSwitch(() => {
-        loadVideo(video.videoId, video.title);
-      });
-    },
-    [confirmSwitch, loadVideo],
+  // お気に入りの動画は上の区画に出ているため、最近見た動画には重ねて出さない
+  const otherRecents = recents.filter((video) => !favorites.some((f) => f.videoId === video.videoId));
+  const [showAllRecents, setShowAllRecents] = useState(false);
+  const { schedule: runAfterRecentsDismissed, flush: flushAfterRecentsDismissed } = useRunAfterDismiss();
+  const renderRecent = (video: RecentVideo) => (
+    <VideoCard
+      key={video.videoId}
+      title={video.title}
+      videoId={video.videoId}
+      dateLabel={formatRelativeVideoDate(video.lastWatchedAt, today)}
+      isFavorite={false}
+      onPress={() => {
+        if (!showAllRecents) {
+          handlePlay(video);
+          return;
+        }
+        runAfterRecentsDismissed(() => handlePlay(video));
+        setShowAllRecents(false);
+      }}
+      onToggleFavorite={() => {
+        addFavorite(video);
+        if (otherRecents.length === 1) setShowAllRecents(false);
+      }}
+    />
   );
 
   return (
@@ -127,76 +147,7 @@ export function FavoritesTab() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        {/* 最近の動画 */}
-        <SectionLabel style={styles.sectionLabel}>最近見た動画</SectionLabel>
-        <View style={{ gap: 16 }}>
-          {readStatus(recentsQuery) === "error" ? (
-            <ReadErrorCard title="最近見た動画を読み込めませんでした" onRetry={() => refetchAll(recentsQuery)} />
-          ) : readStatus(recentsQuery) === "pending" ? (
-            <SectionLoading testID="recents-loading" />
-          ) : recents.length === 0 ? (
-            <Text className="text-on-surface-variant text-body-md text-center py-lg">
-              最近視聴した動画はありません
-            </Text>
-          ) : (
-            recents.map((video) => {
-              const isFav = favorites.some((f) => f.videoId === video.videoId);
-              return (
-                <Pressable
-                  key={video.videoId}
-                  onPress={() => handlePlayRecent(video)}
-                  className="bg-surface-container-lowest active:opacity-90"
-                  style={[styles.songCard, metrics.card, shadowStyle]}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${video.title}を再生、${formatRelativeVideoDate(video.lastWatchedAt, today)}`}
-                  accessibilityActions={favoriteActions(isFav)}
-                  onAccessibilityAction={onFavoriteAction(() => handleToggleFavorite(video))}
-                >
-                  <Image
-                    source={{ uri: youtubeThumbnail(video.videoId) }}
-                    resizeMode="cover"
-                    style={[styles.thumb, metrics.thumb]}
-                  />
-                  <View className="flex-1 min-w-0 pr-xl">
-                    <Text
-                      className="text-on-surface"
-                      style={metrics.title}
-                      numberOfLines={2}
-                    >
-                      {video.title}
-                    </Text>
-                    <Text
-                      className="text-label-sm mt-1"
-                      style={{ color: colors.onSurfaceVariant, fontWeight: "600" }}
-                      numberOfLines={1}
-                    >
-                      {formatRelativeVideoDate(video.lastWatchedAt, today)}
-                    </Text>
-                  </View>
-                  <Pressable
-                    onPress={(e) => {
-                      e.stopPropagation();
-                      handleToggleFavorite(video);
-                    }}
-                    className="active:opacity-70"
-                    style={styles.starPosition}
-                    accessibilityRole="button"
-                    accessibilityLabel={isFav ? "お気に入りから削除" : "お気に入りに追加"}
-                  >
-                    <Icon
-                      name={isFav ? "star" : "star_outline"}
-                      size={22}
-                      color={isFav ? colors.primary : colors.outline}
-                    />
-                  </Pressable>
-                </Pressable>
-              );
-            })
-          )}
-        </View>
-
-        {/* お気に入り */}
-        <SectionLabel style={[styles.sectionLabel, styles.sectionLabelBelow]}>お気に入り</SectionLabel>
+        <SectionLabel style={styles.sectionLabel}>お気に入り</SectionLabel>
         <View style={{ gap: 16 }}>
           {readStatus(favoritesQuery) === "error" ? (
             <ReadErrorCard title="お気に入りを読み込めませんでした" onRetry={() => refetchAll(favoritesQuery)} />
@@ -208,51 +159,41 @@ export function FavoritesTab() {
             </Text>
           ) : (
             favorites.map((video) => (
-              <Pressable
+              <VideoCard
                 key={video.videoId}
-                onPress={() => handlePlayFavorite(video)}
-                className="bg-surface-container-lowest active:opacity-90"
-                style={[styles.songCard, metrics.card, shadowStyle]}
-                accessibilityRole="button"
-                accessibilityLabel={`${video.title}を再生、${formatRelativeVideoDate(video.addedAt, today)}`}
-                accessibilityActions={favoriteActions(true)}
-                onAccessibilityAction={onFavoriteAction(() => removeFavorite(video.videoId))}
-              >
-                <Image
-                  source={{ uri: youtubeThumbnail(video.videoId) }}
-                  resizeMode="cover"
-                  style={[styles.thumb, metrics.thumb]}
-                />
-                <View className="flex-1 min-w-0 pr-xl">
-                  <Text
-                    className="text-on-surface"
-                    style={metrics.title}
-                    numberOfLines={2}
-                  >
-                    {video.title}
-                  </Text>
-                  <Text
-                    className="text-label-sm mt-1"
-                    style={{ color: colors.onSurfaceVariant, fontWeight: "600" }}
-                    numberOfLines={1}
-                  >
-                    {formatRelativeVideoDate(video.addedAt, today)}
-                  </Text>
-                </View>
-                <Pressable
-                  onPress={(e) => {
-                    e.stopPropagation();
-                    removeFavorite(video.videoId);
-                  }}
-                  className="active:opacity-70"
-                  style={styles.starPosition}
-                  accessibilityRole="button"
-                  accessibilityLabel="お気に入りから削除"
-                >
-                  <Icon name="star" size={22} color={colors.primary} />
-                </Pressable>
-              </Pressable>
+                title={video.title}
+                videoId={video.videoId}
+                dateLabel={formatRelativeVideoDate(video.addedAt, today)}
+                isFavorite
+                onPress={() => handlePlay(video)}
+                onToggleFavorite={() => removeFavorite(video.videoId)}
+              />
             ))
+          )}
+        </View>
+
+        <SectionLabel style={[styles.sectionLabel, styles.sectionLabelBelow]}>最近見た動画</SectionLabel>
+        <View style={{ gap: 16 }}>
+          {readStatus(recentsQuery) === "error" ? (
+            <ReadErrorCard title="最近見た動画を読み込めませんでした" onRetry={() => refetchAll(recentsQuery)} />
+          ) : readStatus(recentsQuery) === "pending" ? (
+            <SectionLoading testID="recents-loading" />
+          ) : otherRecents.length === 0 ? (
+            <Text className="text-on-surface-variant text-body-md text-center py-lg">
+              {recents.length === 0
+                ? "最近視聴した動画はありません"
+                : "最近見た動画は、すべてお気に入りに入っています"}
+            </Text>
+          ) : (
+            otherRecents.slice(0, VISIBLE_RECENTS).map(renderRecent)
+          )}
+          {otherRecents.length > VISIBLE_RECENTS && (
+            <Button
+              label="もっと見る"
+              accessibilityLabel={`最近見た動画をもっと見る。全${otherRecents.length}件`}
+              variant="ghost"
+              onPress={() => setShowAllRecents(true)}
+            />
           )}
         </View>
       </ScrollView>
@@ -263,7 +204,73 @@ export function FavoritesTab() {
           style={styles.toast}
         />
       ) : null}
+      <BottomSheet
+        visible={showAllRecents}
+        onClose={() => setShowAllRecents(false)}
+        onDismissed={flushAfterRecentsDismissed}
+        title="最近見た動画"
+      >
+        <View style={{ gap: 16, paddingVertical: 8 }}>{otherRecents.map(renderRecent)}</View>
+      </BottomSheet>
     </View>
+  );
+}
+
+type VideoCardProps = {
+  title: string;
+  videoId: string;
+  dateLabel: string;
+  isFavorite: boolean;
+  onPress: () => void;
+  onToggleFavorite: () => void;
+};
+
+function VideoCard({ title, videoId, dateLabel, isFavorite, onPress, onToggleFavorite }: VideoCardProps) {
+  const metrics = useVideoCardMetrics();
+  return (
+    <Pressable
+      onPress={onPress}
+      className="bg-surface-container-lowest active:opacity-90"
+      style={[styles.songCard, metrics.card, shadowStyle]}
+      accessibilityRole="button"
+      accessibilityLabel={`${title}を再生、${dateLabel}`}
+      accessibilityActions={favoriteActions(isFavorite)}
+      onAccessibilityAction={onFavoriteAction(onToggleFavorite)}
+    >
+      <Image
+        source={{ uri: youtubeThumbnail(videoId) }}
+        resizeMode="cover"
+        style={[styles.thumb, metrics.thumb]}
+      />
+      <View className="flex-1 min-w-0 pr-xl">
+        <Text className="text-on-surface" style={metrics.title} numberOfLines={2}>
+          {title}
+        </Text>
+        <Text
+          className="text-label-sm mt-1"
+          style={{ color: colors.onSurfaceVariant, fontWeight: "600" }}
+          numberOfLines={1}
+        >
+          {dateLabel}
+        </Text>
+      </View>
+      <Pressable
+        onPress={(e) => {
+          e.stopPropagation();
+          onToggleFavorite();
+        }}
+        className="active:opacity-70"
+        style={styles.starPosition}
+        accessibilityRole="button"
+        accessibilityLabel={isFavorite ? "お気に入りから削除" : "お気に入りに追加"}
+      >
+        <Icon
+          name={isFavorite ? "star" : "star_outline"}
+          size={22}
+          color={isFavorite ? colors.primary : colors.outline}
+        />
+      </Pressable>
+    </Pressable>
   );
 }
 

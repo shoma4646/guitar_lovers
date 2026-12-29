@@ -8,6 +8,9 @@ import { SCREEN_HORIZONTAL_PADDING } from "@/shared/constants/layout";
 const BUTTON_WIDTH = 40;
 
 const mockWindow = { width: 375, height: 812, scale: 3, fontScale: 1 };
+jest.mock("react-native-safe-area-context", () => ({
+  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+}));
 jest.mock("react-native/Libraries/Utilities/useWindowDimensions", () => ({
   __esModule: true,
   default: () => mockWindow,

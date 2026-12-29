@@ -32,6 +32,7 @@ function renderPanel(overrides: Partial<React.ComponentProps<typeof PracticeCont
       metronomeBpm={100}
       metronomeEnabled={false}
       metronomeBeatsPerBar={4}
+      onChangeMetronomeBeatsPerBar={jest.fn()}
       onStepMetronomeBpm={jest.fn()}
       onToggleMetronome={jest.fn()}
       phraseProgress={null}

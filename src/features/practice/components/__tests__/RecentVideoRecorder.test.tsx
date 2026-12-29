@@ -19,6 +19,9 @@ import { FavoritesTab } from "../FavoritesTab";
 import { PresetsTab } from "../PresetsTab";
 import { todayGoalBpm } from "@/features/practice/testing/todayGoalBpm";
 
+jest.mock("react-native-safe-area-context", () => ({
+  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+}));
 jest.mock("@react-native-async-storage/async-storage", () =>
   jest.requireActual("@react-native-async-storage/async-storage/jest/async-storage-mock"),
 );

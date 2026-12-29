@@ -43,8 +43,9 @@ jest.mock("@/features/practice/api/useRecordPhraseResult", () => ({
 jest.mock("@/features/practice/api/usePhraseAttempts", () => ({
   usePhraseAttempts: () => ({ data: [] }),
 }));
+let mockPhrases: PracticePhrase[] = [];
 jest.mock("@/features/practice/api/usePracticePhrases", () => ({
-  usePracticePhrases: () => ({ data: [PHRASE] }),
+  usePracticePhrases: () => ({ data: mockPhrases }),
 }));
 jest.mock("@/features/practice/api/usePracticeSettings", () => ({
   usePracticeSettings: () => ({ settings: { loopGapSec: 0, countsLoops: true }, updateSettings: jest.fn() }),
@@ -100,6 +101,7 @@ const initialState = usePracticeStore.getState();
 beforeEach(() => {
   usePracticeStore.setState(initialState, true);
   mockWindow.height = 852;
+  mockPhrases = [];
   mockPlayerMountCount = 0;
 });
 
@@ -130,6 +132,20 @@ describe("PracticeTab の練習中の高さ予算（標準の文字サイズ）"
     expect(screen.getByRole("button", { name: "メニューを開く" })).toBeTruthy();
     expect(screen.getByTestId("practice-overflow-scroll").props.scrollEnabled).toBe(false);
     expect(screen.queryByTestId("practice-session-bar")).toBeNull();
+  });
+
+  it("動画の保存済みフレーズの行が出ていれば、高さ852ではスクロールでき、高さ932ではスクロールさせない", () => {
+    mockPhrases = [PHRASE];
+    act(() => {
+      usePracticeStore.getState().loadVideo(PHRASE.videoId, PHRASE.videoTitle);
+    });
+    const { rerender } = render(<PracticeTab onOpenAddVideo={jest.fn()} />);
+    expect(screen.getByTestId("video-phrase-shortcuts")).toBeTruthy();
+    expect(screen.getByTestId("practice-overflow-scroll").props.scrollEnabled).toBe(true);
+
+    mockWindow.height = 932;
+    rerender(<PracticeTab onOpenAddVideo={jest.fn()} />);
+    expect(screen.getByTestId("practice-overflow-scroll").props.scrollEnabled).toBe(false);
   });
 
   it("Pro Max 相当（高さ932）の練習中は、今までどおり上側をスクロールさせない", () => {

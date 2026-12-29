@@ -1,3 +1,4 @@
+import type { BeatsPerBar } from "@/shared/constants/meter";
 import type { PlaybackRate } from "@/shared/constants/playback";
 import type { PhraseAttempt, PracticePhrase } from "@/shared/types/models";
 import type { SavePhraseInput } from "./parsePhraseDraft";
@@ -5,7 +6,7 @@ import type { SavePhraseInput } from "./parsePhraseDraft";
 /** 練習フレーズとして保存するデータを組み立てる。区間・速度・BPMは丸めずそのまま入れる */
 export function buildPracticePhrase(params: {
   id: string;
-  input: SavePhraseInput;
+  input: SavePhraseInput & { beatsPerBar?: BeatsPerBar };
   range: { pointA: number; pointB: number };
   video: { videoId: string; title: string };
   playbackRate: PlaybackRate;
@@ -22,6 +23,7 @@ export function buildPracticePhrase(params: {
     initialBpm: input.currentBpm,
     targetBpm: input.targetBpm,
     playbackRate,
+    ...(input.beatsPerBar !== undefined ? { beatsPerBar: input.beatsPerBar } : {}),
     createdAt: now,
     updatedAt: now,
   };

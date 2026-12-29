@@ -5,6 +5,9 @@ import { createTestQueryClient } from "@/shared/testing/createTestQueryClient";
 import { addFavoriteVideo } from "@/shared/services/storage";
 import { FavoritesTab } from "../FavoritesTab";
 
+jest.mock("react-native-safe-area-context", () => ({
+  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+}));
 jest.mock("expo-crypto", () => ({ randomUUID: () => "favorite-id" }));
 jest.mock("@/shared/services/storage", () => ({
   getFavoriteVideos: jest.fn(async () => []),

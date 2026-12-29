@@ -1,4 +1,5 @@
 import { BPM_MAX, BPM_MIN, clampBpm, isValidBpm } from "@/shared/constants/bpm";
+import type { BeatsPerBar } from "@/shared/constants/meter";
 import { parseIntegerInput } from "@/shared/lib/parseIntegerInput";
 
 /** フレーズ保存シートが確定させる入力値 */
@@ -7,6 +8,9 @@ export type SavePhraseInput = {
   currentBpm: number;
   targetBpm: number;
 };
+
+/** フレーズ保存シートから保存を頼む内容 */
+export type SavePhraseRequest = SavePhraseInput & { beatsPerBar: BeatsPerBar };
 
 /** フレーズ保存シートの未検証の入力値（テキスト入力そのまま） */
 export type PhraseDraft = {

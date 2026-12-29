@@ -67,6 +67,7 @@ import { useIsShortScreen } from "@/shared/hooks/useIsShortScreen";
 import {
   MIN_ONE_SCREEN_BUDGET,
   MIN_ONE_SCREEN_BUDGET_WHILE_PRACTICING,
+  MIN_ONE_SCREEN_BUDGET_WITH_VIDEO_PHRASES,
   SCREEN_HORIZONTAL_PADDING,
 } from "@/shared/constants/layout";
 import { useTodayMenu } from "@/features/practice/hooks/useTodayMenu";
@@ -79,7 +80,7 @@ import { VideoPlayerCard } from "./VideoPlayerCard";
 import { PlaybackRateChips } from "./PlaybackRateChips";
 import { PracticeControlPanel, type PointTimeSource } from "./PracticeControlPanel";
 import { PhraseEditSheet } from "./PhraseEditSheet";
-import { SavePhraseSheet, type SavePhraseInput } from "./SavePhraseSheet";
+import { SavePhraseSheet, type SavePhraseRequest } from "./SavePhraseSheet";
 import { TodayPickCard } from "./TodayPickCard";
 import { TodayPhraseRows } from "./TodayPhraseRows";
 import { AllPhrasesSheet } from "./AllPhrasesSheet";
@@ -89,6 +90,7 @@ import { RecordedResultToast, type RecordedResult } from "./RecordedResultToast"
 import { PracticeSessionBar } from "./PracticeSessionBar";
 import { PracticeMenuSheet } from "./PracticeMenuSheet";
 import { PracticeTimerText } from "./PracticeTimerText";
+import { VideoPhraseShortcuts } from "./VideoPhraseShortcuts";
 import { VideoErrorCard } from "./VideoErrorCard";
 
 const FINISH_NOTICE = "記録しました";
@@ -155,6 +157,9 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
   const decrementCompletedReps = usePracticeStore((s) => s.decrementCompletedReps);
   const setMetronomeBpm = usePracticeStore((s) => s.setMetronomeBpm);
   const setMetronomeEnabled = usePracticeStore((s) => s.setMetronomeEnabled);
+  const setMetronomeBeatsPerBar = usePracticeStore((s) => s.setMetronomeBeatsPerBar);
+  const originalTempo = usePracticeStore((s) => s.originalTempo);
+  const setOriginalTempo = usePracticeStore((s) => s.setOriginalTempo);
   // 動画読み込み前後・PracticeScreenのヘッダーからも同じシートを開けるよう、開閉状態はストアで持つ
   const showMenu = usePracticeStore((s) => s.toolsSheetOpen);
   const setShowMenu = usePracticeStore((s) => s.setToolsSheetOpen);
@@ -376,7 +381,7 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
   }, []);
 
   const handleSavePhrase = useCallback(
-    async (input: SavePhraseInput) => {
+    async (input: SavePhraseRequest) => {
       if (!loadedVideoId) {
         Alert.alert("エラー", "動画を読み込んでから保存してください");
         throw new Error("動画が読み込まれていない");
@@ -500,13 +505,16 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
     if (videoPlayingBeforeFinishRef.current) sendToPlayer({ action: "play" });
   }, [sendToPlayer, setMetronomeEnabled]);
 
-  const fitsOneScreen = useFitsOneScreen(
-    activePractice ? MIN_ONE_SCREEN_BUDGET_WHILE_PRACTICING : MIN_ONE_SCREEN_BUDGET,
-  );
+  const todayMenu = useTodayMenu();
+  const videoPhraseEntries = activePractice
+    ? []
+    : todayMenu.filter((entry) => entry.phrase.videoId === loadedVideoId);
+
+  const idleBudget = videoPhraseEntries.length > 0 ? MIN_ONE_SCREEN_BUDGET_WITH_VIDEO_PHRASES : MIN_ONE_SCREEN_BUDGET;
+  const fitsOneScreen = useFitsOneScreen(activePractice ? MIN_ONE_SCREEN_BUDGET_WHILE_PRACTICING : idleBudget);
   // 練習中バーに押し出されてメトロノームの操作が隠れるほど低い画面だけ、動画と間隔を詰める
   const hasShortScreen = useIsShortScreen();
   const compact = activePractice !== null && hasShortScreen;
-  const todayMenu = useTodayMenu();
 
   const activePhraseAttempts = useMemo(
     () =>
@@ -736,6 +744,13 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
     [metronomeEnabled, setMetronomeEnabled],
   );
 
+  const handleTapTempo = useCallback(
+    (bpm: number) => {
+      if (loadedVideoId !== null) setOriginalTempo(bpm / playbackRate);
+    },
+    [loadedVideoId, playbackRate, setOriginalTempo],
+  );
+
   // 記録を読めていない間に求めると、到達BPMが保存時のBPMまで下がって見える
   const isReachedBpmKnown = allPhraseAttempts !== undefined;
   const resultSheetProgress = useMemo(
@@ -791,6 +806,11 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
       metronomeBpm={metronomeBpm}
       metronomeEnabled={metronomeEnabled}
       metronomeBeatsPerBar={beatsPerBar}
+      onChangeMetronomeBeatsPerBar={setMetronomeBeatsPerBar}
+      onTapTempo={(bpm) => {
+        setMetronomeBpm(Math.round(bpm));
+        handleTapTempo(bpm);
+      }}
       onStepMetronomeBpm={handleStepMetronomeBpm}
       onToggleMetronome={handleToggleMetronome}
       practiceSettings={settings}
@@ -953,6 +973,11 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
                 onLoopCompleted={handleLoopCompleted}
               />
 
+              <VideoPhraseShortcuts
+                entries={videoPhraseEntries}
+                onStart={(entry) => handleStartPhrase(entry.phrase, entry.today.targetBeforeToday, entry.playbackRate)}
+              />
+
               <PlaybackRateChips
                 value={playbackRate}
                 onChange={(rate: PlaybackRate) => {
@@ -988,6 +1013,7 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
                 metronomeBpm={metronomeBpm}
                 metronomeEnabled={metronomeEnabled}
                 metronomeBeatsPerBar={beatsPerBar}
+                onChangeMetronomeBeatsPerBar={setMetronomeBeatsPerBar}
                 onStepMetronomeBpm={handleStepMetronomeBpm}
                 onToggleMetronome={handleToggleMetronome}
                 phraseProgress={panelPhraseProgress}
@@ -1023,6 +1049,9 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
         onClose={() => setShowSavePhrase(false)}
         onDismissed={handleSaveDismissed}
         defaultBpm={metronomeBpm}
+        defaultBeatsPerBar={beatsPerBar}
+        originalTempo={originalTempo}
+        onTapTempo={handleTapTempo}
         range={
           abLoop.pointA !== null && abLoop.pointB !== null
             ? { pointA: abLoop.pointA, pointB: abLoop.pointB }

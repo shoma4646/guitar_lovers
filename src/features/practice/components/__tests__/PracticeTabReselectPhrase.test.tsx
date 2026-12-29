@@ -18,6 +18,7 @@ const PHRASE: PracticePhrase = {
   createdAt: "2026-09-01T00:00:00.000Z",
   updatedAt: "2026-09-01T00:00:00.000Z",
 };
+const MOCK_OTHER_VIDEO_PHRASE: PracticePhrase = { ...PHRASE, id: "p2", videoId: "zyx987wvu65", name: "別の動画のソロ" };
 
 jest.mock("@react-native-async-storage/async-storage", () => ({
   getItem: jest.fn(async () => null),
@@ -39,7 +40,7 @@ jest.mock("@/features/practice/api/usePhraseAttempts", () => ({
   usePhraseAttempts: () => ({ data: [] }),
 }));
 jest.mock("@/features/practice/api/usePracticePhrases", () => ({
-  usePracticePhrases: () => ({ data: [PHRASE] }),
+  usePracticePhrases: () => ({ data: [PHRASE, MOCK_OTHER_VIDEO_PHRASE] }),
 }));
 jest.mock("@/features/practice/api/usePracticeSettings", () => ({
   usePracticeSettings: () => ({ settings: { loopGapSec: 0, countsLoops: true }, updateSettings: jest.fn() }),
@@ -95,5 +96,30 @@ describe("PracticeTab で練習中のフレーズを選び直す", () => {
     expect(state.activePhrasePractice?.startedAt).toBe(startedAt);
     expect(state.abLoop).toEqual({ pointA: 10, pointB: 20, enabled: true });
     expect(alertSpy).not.toHaveBeenCalled();
+  });
+});
+
+describe("開いている動画の保存済みフレーズ", () => {
+  const START_LABEL = "イントロを練習、今日の目標80 BPM";
+
+  it("自分で動画を開いたときは、その動画のフレーズだけを今日の目標とともに出し、押すと練習が始まって行が消える", () => {
+    usePracticeStore.getState().loadVideo(PHRASE.videoId, PHRASE.videoTitle);
+    render(<PracticeTab onOpenAddVideo={jest.fn()} />);
+
+    expect(usePracticeStore.getState().activePhrasePractice).toBeNull();
+    expect(screen.getByText("この動画の保存済みフレーズ（1本）")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^別の動画のソロを練習/ })).toBeNull();
+    fireEvent.press(screen.getByRole("button", { name: START_LABEL }));
+
+    const state = usePracticeStore.getState();
+    expect(state.activePhrasePractice).toMatchObject({ phrase: { id: "p1" }, goalBpm: 80 });
+    expect(state.abLoop).toEqual({ pointA: 10, pointB: 20, enabled: true });
+    expect(screen.queryByTestId("video-phrase-shortcuts")).toBeNull();
+  });
+
+  it("保存済みフレーズの無い動画では何も出さない", () => {
+    usePracticeStore.getState().loadVideo("aaaaaaaaaaa", "別の動画");
+    render(<PracticeTab onOpenAddVideo={jest.fn()} />);
+    expect(screen.queryByTestId("video-phrase-shortcuts")).toBeNull();
   });
 });

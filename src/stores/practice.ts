@@ -7,6 +7,7 @@ import { create } from "zustand";
 import type { PracticeDraft } from "@/shared/lib/schemas/practiceDraft";
 import type { ABLoop, Bookmark, PracticePhrase, TodayGoalBpm } from "@/shared/types/models";
 import { clampBpm } from "@/shared/constants/bpm";
+import { DEFAULT_BEATS_PER_BAR, type BeatsPerBar } from "@/shared/constants/meter";
 import { isYouTubeVideoId } from "@/shared/lib/schemas/youtubeVideoId";
 import type { PlaybackRate } from "@/shared/constants/playback";
 
@@ -104,8 +105,14 @@ interface PracticeState {
   // --- ブックマーク ---
   bookmarks: Bookmark[];
 
+  // --- 動画のテンポ ---
+  /** 叩いて測った、読み込んでいる動画の等倍でのテンポ（BPM。丸めていない）。測っていなければnull */
+  originalTempo: number | null;
+
   // --- メトロノーム ---
   metronomeBpm: number;
+  /** 1小節の拍数。先頭の拍を強く鳴らす */
+  metronomeBeatsPerBar: BeatsPerBar;
   metronomeEnabled: boolean;
 
   // --- 道具シート（メトロノーム・タイマー） ---
@@ -163,17 +170,17 @@ interface PracticeState {
   rebuildPlayer: (resumeSeconds: number) => void;
   /**
    * 今日の練習メニューからフレーズ練習を開始する
-   * 動画・区間・再生速度・メトロノームBPM・練習中フレーズを一貫して設定し、回数0から始める
+   * 動画・区間・再生速度・メトロノームのBPMと拍子・練習中フレーズを一貫して設定し、回数0から始める
    * @param playbackRate - 再生速度。省略するとフレーズを保存したときの速度
    */
   startPhrasePractice: (phrase: PracticePhrase, goalBpm: TodayGoalBpm, playbackRate?: PlaybackRate) => void;
   /**
-   * 読み込み済みの動画のまま、練習中のフレーズとメトロノームBPMだけを設定して回数0から始める
+   * 読み込み済みの動画のまま、練習中のフレーズとメトロノームのBPM・拍子だけを設定して回数0から始める
    * 動画・区間・ブックマークは作り直さない。フレーズの動画が読み込み中の動画と違えばstartPhrasePracticeと同じく読み込む
    */
   startPracticeOnLoadedVideo: (phrase: PracticePhrase, goalBpm: TodayGoalBpm) => void;
   /**
-   * 練習中のフレーズの区間・再生速度・メトロノームBPMだけをフレーズの設定に戻す
+   * 練習中のフレーズの区間・再生速度・メトロノームのBPMと拍子だけをフレーズの設定に戻す
    * 弾き終えた回数と開始時刻は保つ。練習中のフレーズと別のフレーズを渡したときは何もしない
    * @param playbackRate - 再生速度。省略するとフレーズを保存したときの速度
    */
@@ -196,6 +203,9 @@ interface PracticeState {
   restoreBookmark: (bookmark: Bookmark) => void;
   setMetronomeBpm: (bpm: number) => void;
   setMetronomeEnabled: (enabled: boolean) => void;
+  setMetronomeBeatsPerBar: (beatsPerBar: BeatsPerBar) => void;
+  /** 叩いて測った、読み込んでいる動画の元のテンポを控える */
+  setOriginalTempo: (bpm: number) => void;
   setToolsSheetOpen: (open: boolean) => void;
   setAddVideoSheetOpen: (open: boolean) => void;
   /**
@@ -298,6 +308,17 @@ function phraseLoadOptions(phrase: PracticePhrase, playbackRate: PlaybackRate) {
   };
 }
 
+/** 動画ごとに決まる拍子とテンポの、まだ決めていない状態 */
+const NO_VIDEO_TEMPO = { metronomeBeatsPerBar: DEFAULT_BEATS_PER_BAR, originalTempo: null };
+
+/** フレーズの練習を始めるときのメトロノームの設定 */
+function phraseMetronomeState(phrase: PracticePhrase, goalBpm: TodayGoalBpm) {
+  return {
+    metronomeBpm: clampBpm(goalBpm),
+    metronomeBeatsPerBar: phrase.beatsPerBar ?? DEFAULT_BEATS_PER_BAR,
+  };
+}
+
 function newActivePhrasePractice(phrase: PracticePhrase, goalBpm: TodayGoalBpm): ActivePhrasePractice {
   return {
     phrase,
@@ -340,6 +361,7 @@ function restoredVideoState(video: NonNullable<PracticeDraft["video"]>, current:
     pendingAttemptId: video.pendingAttemptId,
     playerError: null,
     metronomeBpm: video.metronomeBpm,
+    metronomeBeatsPerBar: video.metronomeBeatsPerBar,
     // 動画読み込み後はサブタブ切替が隠れるため、プレイヤーのあるpracticeを表示する
     practiceSubTab: "practice" as const,
   };
@@ -371,6 +393,8 @@ export const usePracticeStore = create<PracticeState>((set, get) => ({
   abLoop: { pointA: null, pointB: null, enabled: false },
   bookmarks: [],
   metronomeBpm: 120,
+  metronomeBeatsPerBar: DEFAULT_BEATS_PER_BAR,
+  originalTempo: null,
   metronomeEnabled: false,
   toolsSheetOpen: false,
   addVideoSheetOpen: false,
@@ -406,6 +430,7 @@ export const usePracticeStore = create<PracticeState>((set, get) => ({
         videoStartsPaused: false,
         abLoop: options?.abLoop ?? { pointA: null, pointB: null, enabled: false },
         bookmarks: [],
+        ...(state.loadedVideoId === id ? {} : NO_VIDEO_TEMPO),
         // 別の動画・別のフレーズに切り替えたら、前のフレーズへ結果が記録されないよう練習中状態を解除する
         activePhrasePractice: samePhrase ? state.activePhrasePractice : null,
         pendingAttemptId: samePhrase ? state.pendingAttemptId : null,
@@ -420,7 +445,7 @@ export const usePracticeStore = create<PracticeState>((set, get) => ({
     get().loadVideo(phrase.videoId, phrase.videoTitle, phraseLoadOptions(phrase, playbackRate));
     set({
       activePhrasePractice: newActivePhrasePractice(phrase, goalBpm),
-      metronomeBpm: clampBpm(goalBpm),
+      ...phraseMetronomeState(phrase, goalBpm),
     });
   },
 
@@ -432,14 +457,14 @@ export const usePracticeStore = create<PracticeState>((set, get) => ({
     set({
       activePhrasePractice: newActivePhrasePractice(phrase, goalBpm),
       pendingAttemptId: null,
-      metronomeBpm: clampBpm(goalBpm),
+      ...phraseMetronomeState(phrase, goalBpm),
     });
   },
 
   restorePhraseSettings: (phrase, goalBpm, playbackRate = phrase.playbackRate) => {
     if (get().activePhrasePractice?.phrase.id !== phrase.id) return;
     get().loadVideo(phrase.videoId, phrase.videoTitle, phraseLoadOptions(phrase, playbackRate));
-    set({ metronomeBpm: clampBpm(goalBpm) });
+    set({ ...phraseMetronomeState(phrase, goalBpm) });
   },
 
   clearVideo: () =>
@@ -454,6 +479,7 @@ export const usePracticeStore = create<PracticeState>((set, get) => ({
       urlInput: "",
       abLoop: { pointA: null, pointB: null, enabled: false },
       bookmarks: [],
+      ...NO_VIDEO_TEMPO,
       activePhrasePractice: null,
       pendingAttemptId: null,
       playerError: null,
@@ -531,6 +557,8 @@ export const usePracticeStore = create<PracticeState>((set, get) => ({
 
   setMetronomeBpm: (bpm) => set({ metronomeBpm: clampBpm(bpm) }),
   setMetronomeEnabled: (enabled) => set({ metronomeEnabled: enabled }),
+  setMetronomeBeatsPerBar: (beatsPerBar) => set({ metronomeBeatsPerBar: beatsPerBar }),
+  setOriginalTempo: (bpm) => set({ originalTempo: bpm }),
   setToolsSheetOpen: (open) => set({ toolsSheetOpen: open }),
   setAddVideoSheetOpen: (open) => set({ addVideoSheetOpen: open }),
   requestResultEntry: () => {

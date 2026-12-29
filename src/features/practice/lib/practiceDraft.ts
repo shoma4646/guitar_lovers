@@ -9,6 +9,7 @@ const DRAFT_SOURCE_KEYS = [
   "bookmarks",
   "playbackRate",
   "metronomeBpm",
+  "metronomeBeatsPerBar",
   "activePhrasePractice",
   "pendingAttemptId",
   "elapsedMs",
@@ -35,6 +36,7 @@ export function buildPracticeDraft(state: DraftSource, now: Date): PracticeDraft
           bookmarks: state.bookmarks,
           playbackRate: state.playbackRate,
           metronomeBpm: state.metronomeBpm,
+          metronomeBeatsPerBar: state.metronomeBeatsPerBar,
           activePractice: state.activePhrasePractice,
           pendingAttemptId: state.pendingAttemptId,
         };

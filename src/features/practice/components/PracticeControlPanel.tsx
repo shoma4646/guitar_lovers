@@ -16,6 +16,7 @@ import { Toggle } from "@/shared/components/atoms/Toggle";
 import { colors, radius, textStyles } from "@/shared/theme";
 import { formatDuration, formatSpokenDuration, shouldShowHours } from "@/features/practice/lib/formatters";
 import { isValidLoopRange } from "@/features/practice/lib/abLoop";
+import type { BeatsPerBar } from "@/shared/constants/meter";
 import { PracticeSeekBar } from "./PracticeSeekBar";
 import { MetronomeControls } from "./MetronomeControls";
 import type { ABLoop } from "@/shared/types/models";
@@ -60,7 +61,8 @@ type Props = {
   hasNoPhrases: boolean;
   metronomeBpm: number;
   metronomeEnabled: boolean;
-  metronomeBeatsPerBar: number;
+  metronomeBeatsPerBar: BeatsPerBar;
+  onChangeMetronomeBeatsPerBar: (beatsPerBar: BeatsPerBar) => void;
   onStepMetronomeBpm: (delta: number) => void;
   onToggleMetronome: () => void;
   /** 練習中フレーズがあるときだけ表示する「前回◯BPM・卒業まであとN」の材料 */
@@ -92,6 +94,7 @@ export function PracticeControlPanel({
   metronomeBpm,
   metronomeEnabled,
   metronomeBeatsPerBar,
+  onChangeMetronomeBeatsPerBar,
   onStepMetronomeBpm,
   onToggleMetronome,
   phraseProgress,
@@ -285,6 +288,7 @@ export function PracticeControlPanel({
         bpm={metronomeBpm}
         enabled={metronomeEnabled}
         beatsPerBar={metronomeBeatsPerBar}
+        onChangeBeatsPerBar={onChangeMetronomeBeatsPerBar}
         onStepBpm={onStepMetronomeBpm}
         onToggleEnabled={onToggleMetronome}
         phraseProgress={phraseProgress}

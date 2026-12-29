@@ -45,6 +45,9 @@ export const COMPACT_LAYOUT_BUDGET = 660;
 /** 練習中（練習中バーと「前回・卒業まで」の行が増える）に1画面へ収めるために必要な作業領域の高さ */
 export const MIN_ONE_SCREEN_BUDGET_WHILE_PRACTICING = 740;
 
+/** 開いている動画の保存済みフレーズの行が出ているときに、1画面へ収めるために必要な作業領域の高さ */
+export const MIN_ONE_SCREEN_BUDGET_WITH_VIDEO_PHRASES = 760;
+
 /** ScreenFrameの左右パディング。フルブリード表示したい要素はこの値ぶん逆マージンで打ち消す */
 export const SCREEN_HORIZONTAL_PADDING = 16;
 

@@ -16,7 +16,7 @@ export type PhraseEditRequest = {
 export type PhraseEditDraft = Pick<PhraseDraft, "name" | "targetBpm">;
 
 /** 保存する変更。変えていない項目は含まない */
-export type PhraseEditPatch = Partial<Pick<PracticePhrase, "name" | "targetBpm">>;
+export type PhraseEditPatch = Partial<Pick<PracticePhrase, "name" | "targetBpm" | "beatsPerBar">>;
 
 export type ParsePhraseEditResult =
   | { ok: true; patch: PhraseEditPatch }

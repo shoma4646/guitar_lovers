@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { ABLoop, Bookmark, TodayGoalBpm } from "@/shared/types/models";
 import { BPM_MAX, BPM_MIN } from "@/shared/constants/bpm";
+import { BEATS_PER_BAR_OPTIONS } from "@/shared/constants/meter";
 import { PLAYBACK_RATES } from "@/shared/constants/playback";
 import { practicePhraseSchema } from "./practicePhrase";
 import { youtubeVideoIdSchema } from "./youtubeVideoId";
@@ -9,7 +10,7 @@ import { youtubeVideoIdSchema } from "./youtubeVideoId";
  * 練習の続きの保存形式の版。形式を変えたら上げる
  * 当日限りのデータなので移行はせず、版が違う保存データは捨てる
  */
-export const PRACTICE_DRAFT_VERSION = 2;
+export const PRACTICE_DRAFT_VERSION = 3;
 
 const bpmSchema = z.number().int().min(BPM_MIN).max(BPM_MAX);
 
@@ -49,6 +50,7 @@ export const practiceDraftSchema = z.object({
       playbackRate: z.union(PLAYBACK_RATES.map((rate) => z.literal(rate))),
       /** 結果の記録に使うBPM。戻さないと既定値のBPMで弾けたことになる */
       metronomeBpm: bpmSchema,
+      metronomeBeatsPerBar: z.literal(BEATS_PER_BAR_OPTIONS),
       activePractice: activePracticeSchema.nullable(),
       /** 結果記録中のattempt ID。記録の直後に終了しても、戻した後の記録を同じ1件にするために使う */
       pendingAttemptId: z.string().nullable(),

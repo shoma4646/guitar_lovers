@@ -24,7 +24,6 @@ import {
 import { createMetronomeAudio, type MetronomeAudio } from "@/features/practice/lib/metronomeAudio";
 import { scheduleClick, type ScheduledClick } from "@/features/practice/lib/metronomeClick";
 import { useStopMetronomeOnBlur } from "./useStopMetronomeOnBlur";
-import { METRONOME_BEATS_PER_BAR } from "./useMetronomeSettings";
 
 /** 開始直後の最初の拍までの猶予。0だと予約が間に合わず鳴らない */
 const FIRST_BEAT_DELAY_SEC = 0.05;
@@ -33,6 +32,7 @@ const FIRST_BEAT_DELAY_SEC = 0.05;
 export function useMetronomeEngine(): void {
   const bpm = usePracticeStore((s) => s.metronomeBpm);
   const enabled = usePracticeStore((s) => s.metronomeEnabled);
+  const beatsPerBar = usePracticeStore((s) => s.metronomeBeatsPerBar);
   useStopMetronomeOnBlur();
 
   const audioRef = useRef<MetronomeAudio | null>(null);
@@ -64,6 +64,11 @@ export function useMetronomeEngine(): void {
     intervalSecRef.current = bpmToIntervalSec(bpm);
   }, [bpm]);
 
+  const beatsPerBarRef = useRef(beatsPerBar);
+  useEffect(() => {
+    beatsPerBarRef.current = beatsPerBar;
+  }, [beatsPerBar]);
+
   useEffect(() => {
     if (!enabled || isInBackground) return;
 
@@ -83,16 +88,21 @@ export function useMetronomeEngine(): void {
       const { ctx } = audio;
       let nextBeatTime = ctx.currentTime + FIRST_BEAT_DELAY_SEC;
       let beatIndex = 0;
+      let currentBeatsPerBar = beatsPerBarRef.current;
 
       ticker = setInterval(() => {
         const now = ctx.currentTime;
+        if (currentBeatsPerBar !== beatsPerBarRef.current) {
+          currentBeatsPerBar = beatsPerBarRef.current;
+          beatIndex = 0;
+        }
         const result = scheduleBeats({
           now,
           nextBeatTime,
           intervalSec: intervalSecRef.current,
           lookaheadSec: METRONOME_LOOKAHEAD_SEC,
           beatIndex,
-          beatsPerBar: METRONOME_BEATS_PER_BAR,
+          beatsPerBar: currentBeatsPerBar,
         });
         nextBeatTime = result.nextBeatTime;
         beatIndex = result.beatIndex;

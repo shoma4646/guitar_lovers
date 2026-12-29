@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { youtubeVideoIdSchema } from "./youtubeVideoId";
 import { BPM_MAX, BPM_MIN } from "@/shared/constants/bpm";
+import { BEATS_PER_BAR_OPTIONS } from "@/shared/constants/meter";
 import { PLAYBACK_RATES } from "@/shared/constants/playback";
 
 /** 練習フレーズのZodスキーマ。AsyncStorageの読み書きの両方で検証に使う */
@@ -21,6 +22,8 @@ export const practicePhraseSchema = z
     targetBpm: z.number().int().min(BPM_MIN).max(BPM_MAX),
     /** 区間再生時の再生速度 */
     playbackRate: z.union(PLAYBACK_RATES.map((rate) => z.literal(rate))),
+    /** メトロノームの1小節の拍数（任意）。無ければ4拍 */
+    beatsPerBar: z.literal(BEATS_PER_BAR_OPTIONS).optional(),
     createdAt: z.iso.datetime(),
     /** 保存時のBPMに到達した日時。記録や編集では変えないため、新しいフレーズではcreatedAtと同じ */
     updatedAt: z.iso.datetime(),

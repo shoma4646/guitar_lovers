@@ -8,7 +8,7 @@
  */
 
 import { useCallback, useEffect } from "react";
-import { Pressable, Text, View, type AccessibilityActionEvent } from "react-native";
+import { AccessibilityInfo, Pressable, Text, View, type AccessibilityActionEvent } from "react-native";
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -19,6 +19,7 @@ import { Icon } from "@/shared/components/atoms/Icon";
 import { RoundToggleButton } from "@/shared/components/atoms/RoundToggleButton";
 import { colors, textStyles } from "@/shared/theme";
 import { BPM_MAX, BPM_MIN } from "@/shared/constants/bpm";
+import { nextBeatsPerBar, type BeatsPerBar } from "@/shared/constants/meter";
 import { NUMERIC_MAX_FONT_SIZE_MULTIPLIER } from "@/shared/constants/layout";
 import { useHoldRepeat } from "@/shared/hooks/useHoldRepeat";
 import { useReducedMotion } from "@/shared/hooks/useReducedMotion";
@@ -28,17 +29,21 @@ import { useMetronomeBeatStore } from "@/stores/metronomeBeat";
 type Props = {
   bpm: number;
   enabled: boolean;
-  beatsPerBar: number;
+  beatsPerBar: BeatsPerBar;
+  onChangeBeatsPerBar: (beatsPerBar: BeatsPerBar) => void;
   onStepBpm: (delta: number) => void;
   onToggleEnabled: () => void;
   /** 練習中フレーズがあるときだけ表示する「前回◯BPM・卒業まであとN」 */
   phraseProgress?: { lastReachedBpm: number; bpmToGraduate: number } | null;
 };
 
+function ignoreTap() {}
+
 export function MetronomeControls({
   bpm,
   enabled,
   beatsPerBar,
+  onChangeBeatsPerBar,
   onStepBpm,
   onToggleEnabled,
   phraseProgress,
@@ -67,6 +72,11 @@ export function MetronomeControls({
     },
     [onStepBpm],
   );
+  const handleChangeBeatsPerBar = () => {
+    const next = nextBeatsPerBar(beatsPerBar);
+    onChangeBeatsPerBar(next);
+    AccessibilityInfo.announceForAccessibility(`拍子 ${next}拍`);
+  };
   const tempoValueText = phraseProgress
     ? `${bpm} BPM、前回 ${phraseProgress.lastReachedBpm}、卒業まであと${phraseProgress.bpmToGraduate}`
     : `${bpm} BPM`;
@@ -104,17 +114,22 @@ export function MetronomeControls({
         testID="metronome-tempo-column"
         // 伸ばすと幅375以上で＋とメトロノームの間隔が詰まるため、縮むだけにする
         style={{ alignItems: "center", flexShrink: 1, minWidth: 0 }}
-        accessible
-        accessibilityRole="adjustable"
-        accessibilityLabel="メトロノームのテンポ"
-        accessibilityValue={{ min: BPM_MIN, max: BPM_MAX, now: bpm, text: tempoValueText }}
-        accessibilityActions={[
-          { name: "increment", label: "1上げる" },
-          { name: "decrement", label: "1下げる" },
-        ]}
-        onAccessibilityAction={handleTempoAction}
       >
-        <View style={{ flexDirection: "row", alignItems: "baseline", gap: 4 }}>
+        <View
+          testID="metronome-tempo"
+          style={{ flexDirection: "row", alignItems: "baseline", gap: 4 }}
+          accessible
+          accessibilityRole="adjustable"
+          accessibilityLabel="メトロノームのテンポ"
+          accessibilityValue={{ min: BPM_MIN, max: BPM_MAX, now: bpm, text: tempoValueText }}
+          accessibilityActions={[
+            { name: "increment", label: "1上げる" },
+            { name: "decrement", label: "1下げる" },
+          ]}
+          onAccessibilityAction={handleTempoAction}
+          // 渡さないと、VoiceOverのダブルタップが要素の中央へのタップに代わり、押せる範囲を広げた拍の点に当たる
+          onAccessibilityTap={ignoreTap}
+        >
           <Animated.Text
             testID="metronome-bpm-value"
             maxFontSizeMultiplier={NUMERIC_MAX_FONT_SIZE_MULTIPLIER}
@@ -127,7 +142,15 @@ export function MetronomeControls({
           </Animated.Text>
           <Text style={{ fontSize: 12, fontWeight: "600", color: colors.onSurfaceVariant }}>BPM</Text>
         </View>
-        <View style={{ flexDirection: "row", gap: 4, marginTop: 2 }}>
+        <Pressable
+          testID="metronome-beats"
+          onPress={handleChangeBeatsPerBar}
+          // 行の高さは増やせないため、押しても何も起きない上のBPMの数字まで押せる範囲を広げる
+          hitSlop={{ top: 28, bottom: 10, left: 16, right: 16 }}
+          accessibilityRole="button"
+          accessibilityLabel={`拍子 ${beatsPerBar}拍、タップで変更`}
+          style={{ flexDirection: "row", gap: 4, marginTop: 2 }}
+        >
           {beatDots.map((i) => (
             <Animated.View
               key={i}
@@ -143,23 +166,29 @@ export function MetronomeControls({
               ]}
             />
           ))}
-        </View>
+        </Pressable>
         {phraseProgress && (
-          <Text
-            testID="metronome-phrase-progress"
-            numberOfLines={1}
-            adjustsFontSizeToFit
-            minimumFontScale={0.7}
-            style={{
-              ...textStyles.labelXs,
-              color: colors.onSurfaceVariant,
-              marginTop: 2,
-              alignSelf: "stretch",
-              textAlign: "center",
-            }}
-          >
-            前回 {phraseProgress.lastReachedBpm} ・ 卒業まであと{phraseProgress.bpmToGraduate}
-          </Text>
+          // 上の拍の点の押せる範囲と重なるため、触れた位置の判定を譲る
+          <View pointerEvents="none" style={{ maxWidth: "100%" }}>
+            <Text
+              testID="metronome-phrase-progress"
+              // テンポの値と一緒に読み上げるため、単独では読ませない
+              accessible={false}
+              importantForAccessibility="no"
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.7}
+              style={{
+                ...textStyles.labelXs,
+                color: colors.onSurfaceVariant,
+                marginTop: 2,
+                alignSelf: "stretch",
+                textAlign: "center",
+              }}
+            >
+              前回 {phraseProgress.lastReachedBpm} ・ 卒業まであと{phraseProgress.bpmToGraduate}
+            </Text>
+          </View>
         )}
       </View>
 
