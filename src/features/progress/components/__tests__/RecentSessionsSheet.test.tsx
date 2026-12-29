@@ -1,6 +1,6 @@
 import { Alert, Modal, ScrollView, StyleSheet } from "react-native";
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
-import type { PracticeSession } from "@/shared/types/models";
+import type { PracticePhrase, PracticeSession } from "@/shared/types/models";
 import { formatRelativeDay } from "@/features/progress/lib/relativeDay";
 import { countNestedVerticalScrolls, isInsideVerticalScroll } from "@/shared/testing/sheetScroll";
 import { RecentSessionsSheet } from "../RecentSessionsSheet";
@@ -37,6 +37,37 @@ describe("RecentSessionsSheet", () => {
     expect(screen.getByText("練習記録がありません")).toBeTruthy();
     expect(screen.queryByText(/長押しで削除/)).toBeNull();
   });
+});
+
+it("練習結果も新しい順に混ぜて並べ、件数に数える。セッションが無ければ削除の案内は出さない", () => {
+  const at = (day: number) => new Date(2026, 8, day, 12).toISOString();
+  const attempts = [
+    { id: "a1", phraseId: "p1", date: at(10), bpm: 90, result: "ng" as const },
+    { id: "a2", phraseId: "p1", date: at(12), bpm: 95, result: "ok" as const, reps: 3, durationSec: 600 },
+  ];
+  const phrases = [{ id: "p1", name: "イントロ" } as PracticePhrase];
+  const sheet = (sessions: PracticeSession[]) => (
+    <RecentSessionsSheet
+      visible
+      onClose={jest.fn()}
+      sessions={sessions}
+      attempts={attempts}
+      phrases={phrases}
+      onDelete={jest.fn()}
+      onAddPress={jest.fn()}
+    />
+  );
+  render(sheet([{ id: "s1", date: at(11), duration: 1800 }]));
+
+  expect(screen.getByText("最近の記録（3件）")).toBeTruthy();
+  expect(screen.getAllByLabelText(/^9月/).map((row) => row.props.accessibilityLabel)).toEqual([
+    "9月12日、イントロ、95 BPM、弾けた、3回、練習10分",
+    "9月11日、練習30分",
+    "9月10日、イントロ、90 BPM、弾けなかった",
+  ]);
+
+  screen.rerender(sheet([]));
+  expect(screen.queryByText(/長押しで削除/)).toBeNull();
 });
 
 describe("RecentSessionsSheet のスクロール", () => {

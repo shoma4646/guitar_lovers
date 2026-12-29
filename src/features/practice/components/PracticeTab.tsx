@@ -896,6 +896,7 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
                 onUnexpectedNavigation={reloadVideo}
                 onProcessGone={handlePlayerProcessGone}
                 onPlayingChange={handlePlayingChange}
+                onRateChange={setPlaybackRate}
               />
 
               <PlaybackRateChips

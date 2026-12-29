@@ -73,6 +73,7 @@ type FakePlayer = {
 type PlayerEvents = {
   onReady: (e: { target: FakePlayer }) => void;
   onStateChange: (e: { data: number }) => void;
+  onPlaybackRateChange: (e: { data: number }) => void;
   onError: (e: { data: number }) => void;
 };
 
@@ -612,6 +613,12 @@ describe("プレイヤーHTMLからアプリへの動画の長さの知らせ", 
 
     expect(durationMessages(posted)).toEqual([]);
   });
+});
+
+it("プレイヤーHTMLは、再生速度が変わったら新しい速度をアプリへ送る", () => {
+  const { posted, fire } = bootPlayerScript();
+  fire().onPlaybackRateChange({ data: 0.5 });
+  expect(posted.filter((m) => m.type === "rate")).toEqual([{ type: "rate", rate: 0.5 }]);
 });
 
 describe("プレイヤーHTMLからアプリへの再生状態の知らせ", () => {

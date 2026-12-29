@@ -50,8 +50,7 @@ type Props = {
   progress: PhraseProgressSummary | null;
   /** このフレーズの保存済みの練習結果（今回の記録を含まない） */
   attempts: PhraseAttempt[];
-  /** このフレーズの練習を開始してからの経過時間（秒） */
-  /** 練習した秒数。nullなら出さない */
+  /** このフレーズの練習を開始してからの経過時間（秒）。nullなら出さない */
   phraseElapsedSeconds: number | null;
   completedReps: number;
   /** 目安の回数。開いたときにこの回数以上弾けていれば「弾けた」を選んでおく */

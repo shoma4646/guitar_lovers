@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { AppState } from "react-native";
 import { getPracticeDraft, savePracticeDraft } from "@/shared/services/storage";
 import { buildPracticeDraft, hasDraftSourceChanged, isDraftFromToday } from "@/features/practice/lib/practiceDraft";
 import { usePracticeStore } from "@/stores/practice";
@@ -46,6 +47,7 @@ export function PracticeDraftKeeper() {
   useEffect(() => {
     let isUnmounted = false;
     let unsubscribe: (() => void) | undefined;
+    let stopSavingOnBackground: (() => void) | undefined;
     const saveDraft = createDraftSaver();
 
     void loadTodayDraft().then((draft) => {
@@ -57,10 +59,16 @@ export function PracticeDraftKeeper() {
         if (hasDraftSourceChanged(state, prev)) void saveDraft();
       });
       void saveDraft();
+      // 裏に回ったまま終了することが多く、その時刻まで練習していたものとして続きを戻すため
+      const subscription = AppState.addEventListener("change", (appState) => {
+        if (appState === "background") void saveDraft();
+      });
+      stopSavingOnBackground = () => subscription.remove();
     });
 
     return () => {
       isUnmounted = true;
+      stopSavingOnBackground?.();
       unsubscribe?.();
     };
   }, []);

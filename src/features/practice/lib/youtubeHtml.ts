@@ -12,7 +12,7 @@ const LOOP_CHECK_INTERVAL_MS = 50;
 /**
  * WebViewに表示するYouTube IFrame APIラッパーHTMLを生成する。
  * マイク・カメラ・位置情報のAPIはYouTubeのスクリプトを読み込む前にページから外す。
- * postMessageで再生中の再生位置・duration（準備完了時に0なら、判明した時点で送り直す）・再生状態（読み込み待ちでは送らない）・コマンド受信を扱い、ABループのB点判定と
+ * postMessageで再生中の再生位置・duration（準備完了時に0なら、判明した時点で送り直す）・再生状態（読み込み待ちでは送らない）・プレイヤーの設定からも変えられる再生速度・コマンド受信を扱い、ABループのB点判定と
  * A点への巻き戻しはアプリへの往復を待たずプレイヤー内で行う（区間は setLoop コマンドで受け取る）。
  * @param videoId - YouTube動画ID
  * @param startSeconds - 再生開始位置（秒）。フレーズ練習の再開時に、初回シークの
@@ -155,6 +155,9 @@ export function buildYouTubeHtml(
               // BUFFERINGは再生中の読み込み待ちでも挟まるため、停止とはみなさず直前の再生状態を保たせる
               if (e.data !== YT.PlayerState.BUFFERING) post({ type: 'state', playing: false });
             }
+          },
+          onPlaybackRateChange: function(e) {
+            post({ type: 'rate', rate: e.data });
           },
           onError: function(e) {
             post({ type: 'error', code: e.data });

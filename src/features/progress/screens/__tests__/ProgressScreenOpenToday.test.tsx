@@ -40,7 +40,7 @@ const mockPhrase: PracticePhrase = {
 
 // 前日に到達BPM 100 で弾けたので、今日の目標は 105
 const YESTERDAY_OK: PhraseAttempt[] = [
-  { id: "a1", phraseId: "p1", date: yesterdayNoon().toISOString(), bpm: 100, result: "ok" },
+  { id: "a1", phraseId: "p1", date: yesterdayNoon().toISOString(), bpm: 100, result: "ok", playbackRate: 0.75 },
 ];
 
 let mockAttempts = YESTERDAY_OK;
@@ -100,6 +100,7 @@ describe("進捗タブの「今日の1本を開く」", () => {
     expect(state.activePhrasePractice?.phrase.id).toBe("p1");
     expect(state.activePhrasePractice?.goalBpm).toBe(105);
     expect(state.metronomeBpm).toBe(105);
+    expect(state.playbackRate).toBe(0.75);
     expect(mockPush).toHaveBeenCalledWith("/(tabs)/practice");
   });
 

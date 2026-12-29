@@ -319,7 +319,7 @@ export function practiceTimerSeconds(
   return Math.floor((timer.elapsedMs + runningMs) / 1000);
 }
 
-function restoredVideoState(video: NonNullable<PracticeDraft["video"]>, current: PracticeState) {
+function restoredVideoState(video: NonNullable<PracticeDraft["video"]>, current: PracticeState, awayMs: number) {
   return {
     loadedVideoId: video.id,
     videoTitle: video.title,
@@ -332,7 +332,11 @@ function restoredVideoState(video: NonNullable<PracticeDraft["video"]>, current:
     videoStartsPaused: true,
     abLoop: video.abLoop,
     bookmarks: video.bookmarks,
-    activePhrasePractice: video.activePractice,
+    activePhrasePractice: video.activePractice && {
+      ...video.activePractice,
+      // アプリを終了していた間を練習時間に数えない
+      startedAt: video.activePractice.startedAt + awayMs,
+    },
     pendingAttemptId: video.pendingAttemptId,
     playerError: null,
     metronomeBpm: video.metronomeBpm,
@@ -577,8 +581,9 @@ export const usePracticeStore = create<PracticeState>((set, get) => ({
       const video = state.loadedVideoId === null ? draft.video : null;
       const timer = state.practiceStartTime === null && state.elapsedMs === 0 ? draft.timer : null;
       if (video === null && timer === null) return state;
+      const awayMs = Math.max(0, Date.now() - Date.parse(draft.savedAt));
       return {
-        ...(video !== null ? restoredVideoState(video, state) : {}),
+        ...(video !== null ? restoredVideoState(video, state, awayMs) : {}),
         ...(timer !== null ? { elapsedMs: timer.elapsedMs, practiceStartTime: timer.startedAt } : {}),
         restoredNoticePending: true,
       };
