@@ -10,7 +10,7 @@
  * 読み込み中は0件の表示や主ボタンを出さず、同じ配置の読み込み表示にする。
  */
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { View, Text, Share, StyleSheet, ActivityIndicator, type LayoutChangeEvent } from "react-native";
 import { useRouter } from "expo-router";
 import { Icon } from "@/shared/components/atoms/Icon";
@@ -82,6 +82,13 @@ export function ProgressScreen() {
   const { inProgress, graduated } = usePhraseProgressSummaries();
 
   const [selectedPhraseKind, setSelectedPhraseKind] = useState<PhraseKind | undefined>(undefined);
+  const graduatedListRequested = usePracticeStore((s) => s.graduatedListRequested);
+  const clearGraduatedListRequest = usePracticeStore((s) => s.clearGraduatedListRequest);
+  useEffect(() => {
+    if (!graduatedListRequested) return;
+    setSelectedPhraseKind("graduated");
+    clearGraduatedListRequest();
+  }, [graduatedListRequested, clearGraduatedListRequest]);
   const [showRecentSheet, setShowRecentSheet] = useState(false);
   const [showAllPhrasesSheet, setShowAllPhrasesSheet] = useState(false);
   const [showAddModal, setShowAddModal] = useState(false);

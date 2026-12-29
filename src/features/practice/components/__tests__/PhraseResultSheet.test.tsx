@@ -41,6 +41,8 @@ function setup(onSubmit = jest.fn(), completedReps = 2, hasNextPhrase = true, ph
       attempts={[]}
       phraseElapsedSeconds={phraseElapsedSeconds}
       completedReps={completedReps}
+      targetReps={2}
+      graduation={null}
       onChangeCompletedReps={onChangeCompletedReps}
       hasNextPhrase={hasNextPhrase}
       isSubmitting={false}
@@ -127,6 +129,8 @@ describe("PhraseResultSheet の見出し", () => {
         attempts={[]}
         phraseElapsedSeconds={60}
         completedReps={0}
+        targetReps={2}
+        graduation={null}
         onChangeCompletedReps={jest.fn()}
         hasNextPhrase
         isSubmitting={false}
@@ -217,6 +221,8 @@ describe("PhraseResultSheet の文字を大きくしたときの要約行と結�
         attempts={[]}
         phraseElapsedSeconds={60}
         completedReps={2}
+        targetReps={2}
+        graduation={null}
         onChangeCompletedReps={jest.fn()}
         hasNextPhrase
         isSubmitting={false}

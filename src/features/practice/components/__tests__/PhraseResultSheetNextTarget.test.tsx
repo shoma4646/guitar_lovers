@@ -40,6 +40,8 @@ function readNextTarget(phrase: PracticePhrase, attempts: PhraseAttempt[], bpm: 
       attempts={attempts}
       phraseElapsedSeconds={60}
       completedReps={2}
+      targetReps={2}
+      graduation={null}
       onChangeCompletedReps={jest.fn()}
       hasNextPhrase={false}
       isSubmitting={false}
@@ -48,7 +50,7 @@ function readNextTarget(phrase: PracticePhrase, attempts: PhraseAttempt[], bpm: 
     />,
   );
   fireEvent.press(screen.getByRole("radio", { name: RESULT_LABEL[result] }));
-  const text = screen.getByTestId("phrase-result-next-target").props.children.join("");
+  const text = screen.getByTestId("phrase-result-next-target").props.children;
   unmount();
   expect(text).toMatch(/^\d+ BPM$/);
   return Number.parseInt(text, 10);
@@ -128,6 +130,8 @@ describe("PhraseResultSheet の基準の置き直し", () => {
         attempts={attempts}
         phraseElapsedSeconds={60}
         completedReps={3}
+        targetReps={2}
+        graduation={null}
         onChangeCompletedReps={jest.fn()}
         hasNextPhrase={false}
         isSubmitting={false}
@@ -136,7 +140,7 @@ describe("PhraseResultSheet の基準の置き直し", () => {
       />
     );
   }
-  const nextTarget = () => screen.getByTestId("phrase-result-next-target").props.children.join("");
+  const nextTarget = () => screen.getByTestId("phrase-result-next-target").props.children;
 
   beforeEach(() => onSubmit.mockClear());
 
@@ -178,5 +182,74 @@ describe("PhraseResultSheet の基準の置き直し", () => {
     ];
     rerender(sheet(90, graduated));
     expect(screen.queryByRole("switch", { name: LABEL })).toBeNull();
+  });
+});
+
+describe("PhraseResultSheet の結果の初期状態と卒業の予告", () => {
+  const phrase: PracticePhrase = { ...basePhrase, initialBpm: 100, targetBpm: 120 };
+  const onSubmit = jest.fn();
+  function sheet({ bpm = 100, reps, attempts = [] }: { bpm?: number; reps: number; attempts?: PhraseAttempt[] }) {
+    return (
+      <PhraseResultSheet
+        visible
+        phrase={phrase}
+        bpm={bpm}
+        progress={summarizePhraseProgress(phrase, attempts)}
+        attempts={attempts}
+        phraseElapsedSeconds={60}
+        completedReps={reps}
+        targetReps={3}
+        graduation={null}
+        onChangeCompletedReps={jest.fn()}
+        hasNextPhrase
+        isSubmitting={false}
+        onClose={jest.fn()}
+        onSubmit={onSubmit}
+      />
+    );
+  }
+  const checked = () =>
+    screen.getAllByRole("radio").map((radio) => radio.props.accessibilityState.checked);
+
+  it("目安の回数に届かずに開くと未選択で、選ぶまでどちらの記録ボタンも押せない", () => {
+    onSubmit.mockClear();
+    render(sheet({ reps: 0 }));
+    expect(checked()).toEqual([false, false, false]);
+    expect(screen.getByTestId("phrase-result-next-target").props.children).toBe("結果を選ぶと表示");
+    for (const name of ["記録して次の1本へ", "記録して今日は終わる"]) {
+      const button = screen.getByRole("button", { name });
+      expect(button.props.accessibilityState.disabled).toBe(true);
+      fireEvent.press(button);
+    }
+    expect(onSubmit).not.toHaveBeenCalled();
+
+    fireEvent.press(screen.getByRole("radio", { name: RESULT_LABEL.ng }));
+    fireEvent.press(screen.getByRole("button", { name: "記録して次の1本へ" }));
+    expect(onSubmit).toHaveBeenCalledWith({ result: "ng", rebased: false }, "next");
+  });
+
+  it("目安の回数以上なら「弾けた」を選んで開き、開いたまま回数を減らしても選択は変わらない", () => {
+    const { rerender } = render(sheet({ reps: 3 }));
+    expect(checked()).toEqual([true, false, false]);
+    rerender(sheet({ reps: 2 }));
+    expect(checked()).toEqual([true, false, false]);
+  });
+
+  it("「この記録で卒業」は、未卒業のフレーズを目標以上で「弾けた」ときだけ出す", () => {
+    const view = render(sheet({ bpm: 120, reps: 3 }));
+    expect(screen.getByText("この記録で卒業")).toBeTruthy();
+    fireEvent.press(screen.getByRole("radio", { name: RESULT_LABEL.partial }));
+    expect(screen.queryByText("この記録で卒業")).toBeNull();
+    view.unmount();
+
+    const below = render(sheet({ bpm: 119, reps: 3 }));
+    expect(screen.queryByText("この記録で卒業")).toBeNull();
+    below.unmount();
+
+    const graduated: PhraseAttempt[] = [
+      { id: "g", phraseId: phrase.id, date: "2026-01-02T00:00:00.000Z", bpm: 120, result: "ok" },
+    ];
+    render(sheet({ bpm: 125, reps: 3, attempts: graduated }));
+    expect(screen.queryByText("この記録で卒業")).toBeNull();
   });
 });

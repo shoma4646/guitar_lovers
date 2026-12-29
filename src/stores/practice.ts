@@ -123,6 +123,8 @@ interface PracticeState {
    * afterSheetDismissed は開いていたシートが閉じ終わるのを待っている状態（iOSはモーダルを重ねて出せないため）
    */
   resultEntryRequest: "ready" | "afterSheetDismissed" | null;
+  /** 進捗タブを卒業一覧で開くよう頼んでいるか */
+  graduatedListRequested: boolean;
 
   // --- アクション ---
   setUrlInput: (url: string) => void;
@@ -201,6 +203,9 @@ interface PracticeState {
   notifySheetDismissed: () => void;
   /** 記録シートを開く依頼を取り下げる（受け取ったとき） */
   clearResultEntryRequest: () => void;
+  /** 進捗タブを卒業一覧で開くよう頼む。進捗タブが受け取ったら clearGraduatedListRequest で消す */
+  requestGraduatedList: () => void;
+  clearGraduatedListRequest: () => void;
   setPracticeSubTab: (tab: PracticeSubTab) => void;
   setActivePhrasePractice: (value: ActivePhrasePractice | null) => void;
   /** 練習中フレーズの弾き終えた回数を1増やし、増やした後の回数を返す（練習中でなければ何もせず0を返す） */
@@ -360,6 +365,7 @@ export const usePracticeStore = create<PracticeState>((set, get) => ({
   toolsSheetOpen: false,
   addVideoSheetOpen: false,
   resultEntryRequest: null,
+  graduatedListRequested: false,
 
   // アクション実装
   setUrlInput: (url) => set({ urlInput: url }),
@@ -529,6 +535,8 @@ export const usePracticeStore = create<PracticeState>((set, get) => ({
     if (get().resultEntryRequest === "afterSheetDismissed") set({ resultEntryRequest: "ready" });
   },
   clearResultEntryRequest: () => set({ resultEntryRequest: null }),
+  requestGraduatedList: () => set({ graduatedListRequested: true }),
+  clearGraduatedListRequest: () => set({ graduatedListRequested: false }),
   setPracticeSubTab: (tab) => set({ practiceSubTab: tab }),
   setActivePhrasePractice: (value) =>
     set({

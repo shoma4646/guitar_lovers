@@ -24,7 +24,7 @@ export const practicePhraseSchema = z
     createdAt: z.iso.datetime(),
     /** 保存時のBPMに到達した日時。記録や編集では変えないため、新しいフレーズではcreatedAtと同じ */
     updatedAt: z.iso.datetime(),
-    /** アーカイブ日時（任意）。設定されていれば今日の練習メニューと進捗一覧に表示しない（記録は保持） */
+    /** アーカイブ日時（任意）。設定されていれば練習メニュー・上達中の一覧・リマインドの対象から外す（記録と卒業一覧には残す） */
     archivedAt: z.iso.datetime().optional(),
   })
   .refine((phrase) => phrase.startSec < phrase.endSec, {
