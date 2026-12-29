@@ -9,6 +9,7 @@ import { act, renderHook, waitFor } from "@testing-library/react-native";
 import { createTestQueryClient } from "@/shared/testing/createTestQueryClient";
 import {
   STORAGE_KEYS,
+  phraseAttemptsKey,
   recordPhraseResult,
   savePracticePhrase,
   savePracticeSession,
@@ -53,7 +54,7 @@ const cancel = Notifications.cancelScheduledNotificationAsync as jest.Mock;
 const NOW = new Date(2026, 8, 16, 9, 0);
 const PRACTICE_DATA_KEYS: string[] = [
   STORAGE_KEYS.PRACTICE_PHRASES,
-  STORAGE_KEYS.PHRASE_ATTEMPTS,
+  phraseAttemptsKey(NOW.toISOString()),
   STORAGE_KEYS.PRACTICE_SESSIONS,
 ];
 

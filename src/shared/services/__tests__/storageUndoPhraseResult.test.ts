@@ -3,9 +3,9 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { resolveCurrentBpm } from "@/features/practice/lib/progression";
 import type { PhraseAttempt, PracticePhrase } from "@/shared/types/models";
 import {
-  STORAGE_KEYS,
   getPhraseAttempts,
   getPracticePhrases,
+  phraseAttemptsKey,
   recordPhraseResult,
   savePracticePhrase,
   undoPhraseResult,
@@ -76,7 +76,7 @@ describe("undoPhraseResult", () => {
     setItemMock.mockImplementation(originalSetItemImpl);
     setItemMock.mockClear();
     await undoPhraseResult(WRONG);
-    expect(setItemMock.mock.calls.map(([key]) => key)).toEqual([STORAGE_KEYS.PHRASE_ATTEMPTS]);
+    expect(setItemMock.mock.calls.map(([key]) => key)).toEqual([phraseAttemptsKey(WRONG.date)]);
     expect((await getPhraseAttempts()).map((a) => a.id)).toEqual(["other-ok"]);
   });
 

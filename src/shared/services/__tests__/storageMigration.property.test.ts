@@ -131,6 +131,10 @@ const versionsUpTo5 = [null, "1", "2", "3", "4", "5"];
 const versionUpTo5Arb = fc.constantFrom(...versionsUpTo5);
 const versionUpTo6Arb = fc.constantFrom(...versionsUpTo5, "6");
 
+function sortedJson(items: Record<string, unknown>[]): string[] {
+  return items.map((item) => JSON.stringify(Object.entries(item).sort(([a], [b]) => (a < b ? -1 : 1)))).sort();
+}
+
 function normalizeDates(item: object): Record<string, unknown> {
   return Object.fromEntries(
     Object.entries(item).map(([key, value]) => [
@@ -235,7 +239,7 @@ describe("旧版で保存された正しいデータは移行を通しても変�
 
           expect(await quarantinedKeys()).toEqual([]);
           expect(loadedPhrases.map((p) => p.id)).toEqual(phrases.map((p) => p.id));
-          expect(loadedAttempts.map((a) => a.id)).toEqual(attempts.map((a) => a.id));
+          expect(loadedAttempts).toHaveLength(attempts.length);
           expect(loadedSessions.map((s) => s.id)).toEqual(sessions.map((s) => s.id));
           expect(loadedPhrases.map(({ initialBpm: _initialBpm, ...rest }) => normalizeDates(rest))).toEqual(
             phrases.map(({ initialBpm: _initialBpm, currentBpm: _currentBpm, graduatedAt, ...rest }, i) => {
@@ -246,7 +250,8 @@ describe("旧版で保存された正しいデータは移行を通しても変�
           for (const phrase of loadedPhrases) {
             expect(practicePhraseSchema.safeParse(phrase).success).toBe(true);
           }
-          expect(loadedAttempts.map(normalizeDates)).toEqual(attempts.map(normalizeDates));
+          // 月ごとの枠に分かれて並びが変わるため、並びを問わず比べる
+          expect(sortedJson(loadedAttempts.map(normalizeDates))).toEqual(sortedJson(attempts.map(normalizeDates)));
           expect(loadedSessions.map(normalizeDates)).toEqual(sessions.map(normalizeDates));
         },
       ),

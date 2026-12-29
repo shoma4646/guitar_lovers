@@ -93,6 +93,7 @@ React Native の post-install フックがプロジェクト配下の `Info.plis
 `invalid byte sequence in UTF-8` で落ちるため。踏んでしまった場合は該当ディレクトリを削除すれば直る。
 
 - [ ] 注意: 保存データを`SCHEMA_VERSION` 7へ移行した端末で6以前のビルドへ戻すと、フレーズが形式違反として退避され、一覧から消える
+- [ ] 注意: `SCHEMA_VERSION` 9で開いた端末で8以前のビルドへ戻すと、それまでの練習結果は表示されない（消えてはいない）。9以降へ上げ直すと、戻していた間の記録も合わせて表示される
 - [ ] `mise exec -- npx tsc --noEmit` が通ることを確認する
 - [ ] `mise exec -- npx expo lint` が通ることを確認する
 - [ ] テストスイートが通ることを確認する

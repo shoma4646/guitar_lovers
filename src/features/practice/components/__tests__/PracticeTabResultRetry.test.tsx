@@ -122,7 +122,7 @@ describe("PracticeTab の記録の再送", () => {
     await savePracticePhrase(PHRASE);
     let failWrite = true;
     setItemMock.mockImplementation((key, value) => {
-      if (failWrite && key === STORAGE_KEYS.PHRASE_ATTEMPTS) {
+      if (failWrite && key.startsWith(STORAGE_KEYS.PHRASE_ATTEMPTS)) {
         return Promise.reject(new Error("disk full"));
       }
       return originalSetItemImpl(key, value);
