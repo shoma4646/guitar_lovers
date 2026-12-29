@@ -24,7 +24,12 @@ it("画面を開いて1秒後に頼み、それまでに離れたら頼まない
   act(() => jest.advanceTimersByTime(5000));
   expect(requestStoreReviewAfterGraduation).not.toHaveBeenCalled();
 
-  mockFocusEffect();
+  const blurAgain = mockFocusEffect();
   act(() => jest.advanceTimersByTime(1000));
   expect(requestStoreReviewAfterGraduation).toHaveBeenCalledTimes(1);
+
+  const isFocused = jest.mocked(requestStoreReviewAfterGraduation).mock.calls[0][0];
+  expect(isFocused()).toBe(true);
+  blurAgain();
+  expect(isFocused()).toBe(false);
 });

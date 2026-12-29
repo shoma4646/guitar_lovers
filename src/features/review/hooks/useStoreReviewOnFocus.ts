@@ -9,8 +9,12 @@ const REQUEST_DELAY_MS = 1000;
 export function useStoreReviewOnFocus(): void {
   useFocusEffect(
     useCallback(() => {
-      const timer = setTimeout(() => void requestStoreReviewAfterGraduation(), REQUEST_DELAY_MS);
-      return () => clearTimeout(timer);
+      let isFocused = true;
+      const timer = setTimeout(() => void requestStoreReviewAfterGraduation(() => isFocused), REQUEST_DELAY_MS);
+      return () => {
+        isFocused = false;
+        clearTimeout(timer);
+      };
     }, []),
   );
 }
