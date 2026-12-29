@@ -12,7 +12,7 @@ const LEGAL_PAGES = [
 ];
 
 /** 問い合わせ先メールアドレスの未差し替えを示す文字列 */
-const PLACEHOLDER = "REPLACE_WITH_CONTACT_EMAIL";
+const PLACEHOLDER = "REPLACE_WITH_";
 
 function escapeHtml(text) {
   return text
@@ -112,7 +112,7 @@ function markdownToHtml(markdown) {
  */
 function renderPage(markdown) {
   const { title, body } = markdownToHtml(markdown);
-  const warnings = markdown.includes(PLACEHOLDER) ? [`${PLACEHOLDER} が差し替えられていません`] : [];
+  const warnings = markdown.includes(PLACEHOLDER) ? [`${PLACEHOLDER} で始まる仮の値が差し替えられていません`] : [];
   const html = `<!doctype html>
 <html lang="ja">
 <head>

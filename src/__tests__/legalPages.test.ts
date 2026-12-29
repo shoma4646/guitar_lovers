@@ -2,6 +2,7 @@
 import fs from "fs";
 import path from "path";
 import { parse } from "yaml";
+import appJson from "../../app.json";
 import { PRIVACY_POLICY_URL, SUPPORT_URL } from "@/shared/constants/links";
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -167,8 +168,8 @@ describe("markdownToHtml", () => {
 });
 
 describe("renderPage", () => {
-  it("未差し替えのメールアドレスがあれば警告を返し、ページは作る", () => {
-    const { html, warnings } = renderPage(`# t\n\n- メール: ${PLACEHOLDER}`);
+  it("差し替えていない仮の値があれば警告を返し、ページは作る", () => {
+    const { html, warnings } = renderPage(`# t\n\n- 運営者: ${PLACEHOLDER}DEVELOPER_NAME`);
     expect(warnings).toHaveLength(1);
     expect(html).toContain("<!doctype html>");
   });
@@ -194,5 +195,30 @@ describe("renderPage", () => {
       expect(html).toContain(`href="${url}"`);
     }
     expect(text).not.toContain("公開URL:");
+  });
+});
+
+describe("プライバシーポリシーの必須項目", () => {
+  const policy = fs.readFileSync(path.join(ROOT, "docs/privacy-policy.md"), "utf8");
+
+  it.each([
+    "収集する情報",
+    "YouTube API Servicesの利用",
+    "マイクの利用",
+    "データの保持と安全管理",
+    "データの削除方法",
+    "お問い合わせ",
+    "改定履歴",
+  ])("「%s」の節がある", (heading) => {
+    expect(policy).toContain(`\n## ${heading}\n`);
+  });
+
+  it("運営者と、マイクの許可の取り消し方がある", () => {
+    expect(policy).toMatch(/^運営者: \S/m);
+    expect(policy).toMatch(/マイクの許可は、端末の設定からいつでも取り消せます/);
+  });
+
+  it("端末のバックアップの説明どおり、iOSの保存データをバックアップに含める設定になっている", () => {
+    expect(appJson.expo.ios.infoPlist.RCTAsyncStorageExcludeFromBackup).toBe(false);
   });
 });

@@ -17,7 +17,8 @@
       "supportsTablet": false,
       "bundleIdentifier": "jp.shoma.guitarlovers",
       "infoPlist": {
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "RCTAsyncStorageExcludeFromBackup": false
       },
       "privacyManifests": {
         "NSPrivacyTracking": false,
