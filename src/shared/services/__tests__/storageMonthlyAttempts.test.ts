@@ -9,6 +9,7 @@ import {
   StorageReadError,
   deletePracticePhrase,
   getPhraseAttempts,
+  getPracticePhrases,
   phraseAttemptsKey,
   recordPhraseResult,
   undoPhraseResult,
@@ -144,7 +145,7 @@ describe("練習結果の月ごとの枠", () => {
   });
 });
 
-describe("バージョン9への移行（練習結果を月ごとの枠に分ける）", () => {
+describe("バージョン8までの1つの枠からの移し替え（練習結果を月ごとの枠に分ける）", () => {
   it("全件が月ごとの枠に分かれ、到達BPM・卒業日・練習した日が変わらない", async () => {
     await seed(8, [[LEGACY_KEY, ALL]]);
     const migrated = await getPhraseAttempts();
@@ -176,12 +177,27 @@ describe("バージョン9への移行（練習結果を月ごとの枠に分け
     });
 
     await expect(getPhraseAttempts()).rejects.toThrow("disk full");
-    expect(await AsyncStorage.getItem(STORAGE_KEYS.SCHEMA_VERSION)).toBe("8");
 
     const migrated = await getPhraseAttempts();
     expect(migrated).toHaveLength(ALL.length);
     expect(ids(migrated)).toEqual(ids(ALL));
     expect(await attemptKeys()).not.toContain(LEGACY_KEY);
+  });
+
+  it("元の枠が大きすぎて読めなくても、読めないのは練習結果だけで、元の枠は残る", async () => {
+    await seed(8, [[LEGACY_KEY, ALL]]);
+    const getItem = AsyncStorage.getItem as jest.Mock;
+    const original = getItem.getMockImplementation()!;
+    getItem.mockImplementation((key: string) =>
+      key === LEGACY_KEY ? Promise.reject(new Error("CursorWindow")) : original(key),
+    );
+    try {
+      await expect(getPhraseAttempts()).rejects.toBeInstanceOf(StorageReadError);
+      expect((await getPracticePhrases()).map((p) => p.id)).toEqual(["p1", "p2"]);
+    } finally {
+      getItem.mockImplementation(original);
+    }
+    expect(ids(await getPhraseAttempts())).toEqual(ids(ALL));
   });
 
   it("元の枠を消すのに失敗しても、再実行で完了する", async () => {
@@ -190,6 +206,30 @@ describe("バージョン9への移行（練習結果を月ごとの枠に分け
 
     await expect(getPhraseAttempts()).rejects.toThrow("disk error");
     expect(await getPhraseAttempts()).toHaveLength(ALL.length);
+  });
+});
+
+describe("月の枠ができた後に元の枠が残っているとき", () => {
+  it("前の版のアプリで足した記録を、月の枠の記録を消さずに合わせる", async () => {
+    const added = attempt("added-on-v8", "2026-11-20T00:00:00.000Z");
+    await seedMonthly();
+    await AsyncStorage.setItem(LEGACY_KEY, JSON.stringify([added, { ...NOVEMBER, bpm: 99 }]));
+
+    const attempts = await getPhraseAttempts();
+
+    expect(ids(attempts)).toEqual(ids([...ALL, added]));
+    expect(attempts.find((a) => a.id === NOVEMBER.id)?.bpm).toBe(99);
+    expect(await attemptKeys()).not.toContain(LEGACY_KEY);
+  });
+
+  it("元の枠のJSONが壊れていたら、その内容を1つだけ退避して月の枠を返す", async () => {
+    await seedMonthly();
+    await AsyncStorage.setItem(LEGACY_KEY, "{broken");
+
+    expect(ids(await getPhraseAttempts())).toEqual(ids(ALL));
+    const backups = (await attemptKeys()).filter((key) => key.includes("__corrupt_"));
+    expect(backups).toHaveLength(1);
+    expect(await AsyncStorage.getItem(backups[0])).toBe("{broken");
   });
 });
 
@@ -209,5 +249,73 @@ describe("退避データの上限", () => {
     expect(backups).toHaveLength(3);
     expect(backups).toEqual(expect.arrayContaining([`${key}__corrupt_4`, `${key}__dropped_3`]));
     expect(await attemptKeys()).toContain(other);
+  });
+
+  it("元の枠にたまっていた退避データも、移行のときに3件まで減らす", async () => {
+    await seed(8, [
+      [LEGACY_KEY, ALL],
+      ...[1, 2, 3, 4, 5].map((time): [string, unknown] => [`${LEGACY_KEY}__corrupt_${time}`, []]),
+    ]);
+    await getPhraseAttempts();
+
+    expect((await attemptKeys()).filter((k) => k.includes("__corrupt_"))).toEqual(
+      [3, 4, 5].map((time) => `${LEGACY_KEY}__corrupt_${time}`),
+    );
+  });
+
+  it("元の枠を書き直せない間は、読み出しを繰り返しても退避データが増えず、前の退避も消えない", async () => {
+    const key = phraseAttemptsKey(NOVEMBER.date);
+    await seed(SCHEMA_VERSION, [
+      [`${key}__dropped_1`, ["前の退避"]],
+      [key, [NOVEMBER, { id: "broken" }]],
+    ]);
+    setItemMock.mockImplementation((k, value) =>
+      k === key ? Promise.reject(new Error("disk full")) : originalSetItem(k, value),
+    );
+    for (let i = 0; i < 5; i++) await expect(getPhraseAttempts()).rejects.toThrow("disk full");
+    expect((await attemptKeys()).filter((k) => k.includes("__dropped_"))).toEqual([`${key}__dropped_1`]);
+
+    setItemMock.mockImplementation(originalSetItem);
+    expect(ids(await getPhraseAttempts())).toEqual(["nov"]);
+    expect((await attemptKeys()).filter((k) => k.includes("__dropped_"))).toHaveLength(2);
+  });
+
+  it("端末の時計が戻っていても今の退避は消さず、同じ時刻の退避を上書きしない", async () => {
+    const key = phraseAttemptsKey(NOVEMBER.date);
+    const broken = [NOVEMBER, { id: "broken" }];
+    await seed(SCHEMA_VERSION, [
+      ...[100, 5000, 6000].map((time): [string, unknown] => [`${key}__dropped_${time}`, ["前の退避"]]),
+      [key, broken],
+    ]);
+    jest.spyOn(Date, "now").mockReturnValue(100);
+    await getPhraseAttempts();
+
+    const backups = (await attemptKeys()).filter((k) => k.includes("__dropped_"));
+    expect(backups).toEqual([101, 5000, 6000].map((time) => `${key}__dropped_${time}`));
+    expect(JSON.parse((await AsyncStorage.getItem(`${key}__dropped_101`))!)).toEqual([{ id: "broken" }]);
+  });
+
+  it("古い退避データを消せなくても、読み出しは成功する", async () => {
+    const key = phraseAttemptsKey(NOVEMBER.date);
+    await seed(SCHEMA_VERSION, [
+      ...[1, 2, 3].map((time): [string, unknown] => [`${key}__dropped_${time}`, []]),
+      [key, [NOVEMBER, { id: "broken" }]],
+    ]);
+    removeItemMock.mockImplementationOnce(() => Promise.reject(new Error("disk error")));
+
+    expect(ids(await getPhraseAttempts())).toEqual(["nov"]);
+  });
+});
+
+describe("複数の月にまたがる削除の途中失敗", () => {
+  it("フレーズは残り、再実行で全ての月から記録が消える", async () => {
+    await seedMonthly();
+    removeItemMock.mockImplementationOnce(() => Promise.reject(new Error("disk error")));
+
+    await expect(deletePracticePhrase("p1")).rejects.toThrow("disk error");
+    expect(ids(await getPhraseAttempts())).toEqual(ids(ALL));
+
+    await deletePracticePhrase("p1");
+    expect(ids(await getPhraseAttempts())).toEqual(["oct-other"]);
   });
 });

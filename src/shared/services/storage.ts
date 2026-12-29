@@ -149,7 +149,7 @@ async function readList<T>(
   return parseList(key, await readRaw(key), itemSchema);
 }
 
-/** 読み出した文字列を検証済みのリストにする。壊れた内容の扱いはreadListと同じ */
+/** 読み出した文字列を検証済みのリストにする。壊れた内容は退避キーへ移して除く */
 async function parseList<T>(
   key: string,
   json: string | null,
@@ -164,13 +164,13 @@ async function parseList<T>(
     raw = JSON.parse(json);
   } catch (e) {
     console.error(`[storage] ${key}のJSON解析に失敗、破損データを退避します`, e);
-    await quarantine(key, `${key}__corrupt_${Date.now()}`, json, null);
+    await quarantine(key, "corrupt", json, null);
     return [];
   }
 
   if (!Array.isArray(raw)) {
     console.error(`[storage] ${key}の内容が配列ではありません、破損データを退避します`);
-    await quarantine(key, `${key}__corrupt_${Date.now()}`, json, null);
+    await quarantine(key, "corrupt", json, null);
     return [];
   }
 
@@ -188,7 +188,7 @@ async function parseList<T>(
     console.warn(`[storage] ${key}で壊れた要素を${dropped.length}件除外し退避します`);
     await quarantine(
       key,
-      `${key}__dropped_${Date.now()}`,
+      "dropped",
       JSON.stringify(dropped),
       JSON.stringify(result)
     );
@@ -204,27 +204,46 @@ async function parseList<T>(
  */
 async function quarantine(
   key: string,
-  backupKey: string,
+  kind: "corrupt" | "dropped",
   backupJson: string,
   remainingJson: string | null
 ): Promise<void> {
   validatedLists.delete(key);
+  const backupKey = await unusedBackupKey(key, kind);
   await AsyncStorage.setItem(backupKey, backupJson);
-  if (remainingJson === null) {
-    await AsyncStorage.removeItem(key);
-  } else {
-    await AsyncStorage.setItem(key, remainingJson);
+  try {
+    if (remainingJson === null) {
+      await AsyncStorage.removeItem(key);
+    } else {
+      await AsyncStorage.setItem(key, remainingJson);
+    }
+  } catch (e) {
+    // 元キーが壊れたまま残り次の読み出しで退避し直すため、同じ内容の退避を重ねない
+    await AsyncStorage.removeItem(backupKey).catch(() => undefined);
+    throw e;
   }
-  await removeOldBackups(key);
+  await removeOldBackups(key, backupKey);
 }
 
-/** 保存できる総量を退避データで使い切らないよう、元のキーごとに新しいものだけを残す */
-async function removeOldBackups(key: string): Promise<void> {
+/** 同じミリ秒の退避が互いを上書きしないよう、使われていない退避キーを返す */
+async function unusedBackupKey(key: string, kind: "corrupt" | "dropped"): Promise<string> {
+  for (let time = Date.now(); ; time++) {
+    const backupKey = `${key}__${kind}_${time}`;
+    if ((await AsyncStorage.getItem(backupKey)) === null) return backupKey;
+  }
+}
+
+/**
+ * 保存できる総量を退避データで使い切らないよう、元のキーごとに新しいものだけを残す
+ * @param latest - 今作った退避キー。端末の時計が戻っていても消さない
+ */
+async function removeOldBackups(key: string, latest?: string): Promise<void> {
   try {
     const backups = (await AsyncStorage.getAllKeys()).flatMap((backupKey) => {
       if (!backupKey.startsWith(`${key}__`)) return [];
       const time = /^(?:dropped|corrupt)_(\d+)$/.exec(backupKey.slice(key.length + 2))?.[1];
-      return time === undefined ? [] : [{ backupKey, time: Number(time) }];
+      if (time === undefined) return [];
+      return [{ backupKey, time: backupKey === latest ? Infinity : Number(time) }];
     });
     const old = backups.sort((a, b) => b.time - a.time).slice(MAX_BACKUPS_PER_KEY);
     for (const { backupKey } of old) await AsyncStorage.removeItem(backupKey);
@@ -314,14 +333,14 @@ async function readObject<T>(
     raw = JSON.parse(json);
   } catch (e) {
     console.error(`[storage] ${key}のJSON解析に失敗、破損データを退避します`, e);
-    await quarantine(key, `${key}__corrupt_${Date.now()}`, json, null);
+    await quarantine(key, "corrupt", json, null);
     return fallback;
   }
 
   const parsed = schema.safeParse(raw);
   if (!parsed.success) {
     console.error(`[storage] ${key}の内容がスキーマに合いません、破損データを退避します`);
-    await quarantine(key, `${key}__corrupt_${Date.now()}`, json, null);
+    await quarantine(key, "corrupt", json, null);
     return fallback;
   }
   return parsed.data;
@@ -345,7 +364,7 @@ async function writeObject(key: string, value: unknown): Promise<void> {
  *    練習セッションの使っていない項目（videoUrl・videoTitle）を除いた
  * 7: 練習フレーズの保存時のBPM（initialBpm）を必須にし、記録から求める到達BPM（currentBpm）と卒業日時（graduatedAt）を除いた
  * 8: 練習結果に、到達BPMの基準を置き直した印（rebased、任意）と、記録したときの今日の目標BPM（goalBpm、任意）を足した。既存のデータは変換しない
- * 9: 練習結果を月ごとの枠に分けた（Androidでは1つの枠を約2MBまでしか読めないため）
+ * 9: 練習結果を月ごとの枠に分けた（Androidでは1つの枠を約2MBまでしか読めないため）。既存のデータは練習結果を読むときに分ける
  */
 export const SCHEMA_VERSION = 9;
 
@@ -444,7 +463,7 @@ async function migrateToV4(): Promise<void> {
   if (dropped.length === 0) return;
   await quarantine(
     key,
-    `${key}__dropped_${Date.now()}`,
+    "dropped",
     JSON.stringify(dropped),
     JSON.stringify(raw.filter((item) => !isEmptySession(item)))
   );
@@ -483,7 +502,7 @@ async function migrateToV5(): Promise<void> {
     if (orphaned.length > 0) {
       await quarantine(
         STORAGE_KEYS.PHRASE_ATTEMPTS,
-        `${STORAGE_KEYS.PHRASE_ATTEMPTS}__dropped_${Date.now()}`,
+        "dropped",
         JSON.stringify(orphaned),
         JSON.stringify(attempts.filter((item) => !isOrphaned(item)))
       );
@@ -492,7 +511,7 @@ async function migrateToV5(): Promise<void> {
 
   await quarantine(
     STORAGE_KEYS.PRACTICE_PHRASES,
-    `${STORAGE_KEYS.PRACTICE_PHRASES}__dropped_${Date.now()}`,
+    "dropped",
     JSON.stringify(brokenPhrases),
     JSON.stringify(phrases.filter((item) => !hasBrokenVideoId(item)))
   );
@@ -574,24 +593,6 @@ async function migrateToV7(): Promise<void> {
   });
 }
 
-/**
- * バージョン9への移行: 1つの枠に入っていた練習結果を月ごとの枠に分ける
- * 元の枠は全ての月を書き終えてから消し、月の枠は毎回作り直すため、途中で失敗しても再実行で重複も欠けもなく完了できる
- */
-async function migrateToV9(): Promise<void> {
-  const attempts = await readList(STORAGE_KEYS.PHRASE_ATTEMPTS, phraseAttemptSchema);
-  const attemptsByKey = new Map<string, PhraseAttempt[]>();
-  for (const attempt of attempts) {
-    const key = phraseAttemptsKey(attempt.date);
-    const list = attemptsByKey.get(key);
-    if (list) list.push(attempt);
-    else attemptsByKey.set(key, [attempt]);
-  }
-  for (const [key, list] of attemptsByKey) await writeList(key, list);
-  validatedLists.delete(STORAGE_KEYS.PHRASE_ATTEMPTS);
-  await AsyncStorage.removeItem(STORAGE_KEYS.PHRASE_ATTEMPTS);
-}
-
 /** スキーマバージョンを確認し、古ければ移行してバージョンを書く。失敗時は例外を伝播する */
 async function ensureMigratedUnlocked(): Promise<void> {
   const stored = await AsyncStorage.getItem(STORAGE_KEYS.SCHEMA_VERSION);
@@ -615,9 +616,6 @@ async function ensureMigratedUnlocked(): Promise<void> {
   }
   if (version < 7) {
     await migrateToV7();
-  }
-  if (version < 9) {
-    await migrateToV9();
   }
   await AsyncStorage.setItem(STORAGE_KEYS.SCHEMA_VERSION, String(SCHEMA_VERSION));
 }
@@ -943,10 +941,42 @@ export function deletePracticePhrase(id: string): Promise<void> {
 
 type AttemptMonth = { key: string; attempts: PhraseAttempt[] };
 
+/**
+ * バージョン8までの1つの枠に入っている練習結果を月ごとの枠に分ける
+ * 元の枠は全ての月を書き終えてから消し、月の枠へはIDで重複を除いて合わせるため、
+ * 途中で失敗しても再実行で重複も欠けもなく完了できる
+ */
+async function splitLegacyAttempts(): Promise<void> {
+  const legacyKey = STORAGE_KEYS.PHRASE_ATTEMPTS;
+  await removeOldBackups(legacyKey);
+  const attempts = await readList(legacyKey, phraseAttemptSchema);
+  const attemptsByKey = new Map<string, PhraseAttempt[]>();
+  for (const attempt of attempts) {
+    const key = phraseAttemptsKey(attempt.date);
+    const list = attemptsByKey.get(key);
+    if (list) list.push(attempt);
+    else attemptsByKey.set(key, [attempt]);
+  }
+  for (const [key, list] of attemptsByKey) {
+    const ids = new Set(list.map((a) => a.id));
+    const others = (await readList(key, phraseAttemptSchema)).filter((a) => !ids.has(a.id));
+    await writeList(key, [...list, ...others]);
+  }
+  validatedLists.delete(legacyKey);
+  await AsyncStorage.removeItem(legacyKey);
+}
+
 /** 練習結果を月の枠ごとに、新しい月から順に読み出す */
 async function loadAttemptMonths(): Promise<AttemptMonth[]> {
   const prefix = `${STORAGE_KEYS.PHRASE_ATTEMPTS}:`;
-  const keys = (await readAllKeys())
+  let allKeys = await readAllKeys();
+  // 版の移行に入れると、元の枠が大きすぎて読めない端末でフレーズや設定まで読めなくなるため、ここで分ける。
+  // 版に関係なく見るので、バージョン8以前のアプリへ戻して記録した分も合わせられる
+  if (allKeys.includes(STORAGE_KEYS.PHRASE_ATTEMPTS)) {
+    await splitLegacyAttempts();
+    allKeys = await readAllKeys();
+  }
+  const keys = allKeys
     .filter((key) => key.startsWith(prefix) && /^\d{4}-\d{2}$/.test(key.slice(prefix.length)))
     .sort()
     .reverse();
