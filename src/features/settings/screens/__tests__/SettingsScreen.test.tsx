@@ -12,13 +12,23 @@ jest.mock("expo-router", () => ({ useRouter: () => ({ back: mockBack }) }));
 jest.mock("react-native-safe-area-context", () => ({
   SafeAreaView: jest.requireActual("react-native").View,
 }));
-jest.mock("../../components/DeleteAllDataRow", () => ({ DeleteAllDataRow: () => null }));
+jest.mock("../../components/DeleteAllDataRow", () => ({
+  DeleteAllDataRow: () => {
+    const { Text: MockText } = jest.requireActual<typeof import("react-native")>("react-native");
+    return <MockText>全削除の行</MockText>;
+  },
+}));
 jest.mock("../../components/ReminderSettingsSection", () => ({
   ReminderSettingsSection: () => null,
 }));
 
 beforeEach(() => {
   mockBack.mockReset();
+});
+
+it("すべてのデータを削除する行を出す", () => {
+  render(<SettingsScreen />);
+  expect(screen.getByText("全削除の行")).toBeOnTheScreen();
 });
 
 describe("SettingsScreen: 閉じる操作", () => {

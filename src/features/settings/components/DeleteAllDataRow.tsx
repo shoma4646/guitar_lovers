@@ -1,23 +1,11 @@
 /** 端末に保存した全てのデータを、確認してから消す行 */
 
-import { AccessibilityInfo, Alert, Pressable, Text } from "react-native";
+import { Alert, Pressable, Text } from "react-native";
 import { colors, spacing } from "@/shared/theme";
 import { useDeleteAllData } from "../api/useDeleteAllData";
 
 export function DeleteAllDataRow() {
   const { mutate: deleteAll, isPending } = useDeleteAllData();
-
-  const runDelete = () =>
-    deleteAll(undefined, {
-      onSuccess: () => {
-        AccessibilityInfo.announceForAccessibility("すべてのデータを削除しました");
-        Alert.alert("すべてのデータを削除しました");
-      },
-      onError: (error) => {
-        console.error("[settings] 全データの削除に失敗", error);
-        Alert.alert("削除できませんでした", "時間をおいて、もう一度お試しください");
-      },
-    });
 
   const confirmDelete = () =>
     Alert.alert(
@@ -25,7 +13,7 @@ export function DeleteAllDataRow() {
       "フレーズ・練習の記録・お気に入り・最近見た動画・設定が、この端末から消えます。元に戻せません。",
       [
         { text: "キャンセル", style: "cancel" },
-        { text: "削除する", style: "destructive", onPress: runDelete },
+        { text: "削除する", style: "destructive", onPress: () => deleteAll() },
       ],
     );
 

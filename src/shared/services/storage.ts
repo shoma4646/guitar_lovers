@@ -71,7 +71,7 @@ const MAX_RECENT_VIDEOS = 10;
 /** 元のキーごとに残す退避データの数 */
 const MAX_BACKUPS_PER_KEY = 3;
 
-/** 退避データを残す期間。利用者が見ることも消すこともできないため、過ぎたら消す */
+/** 退避データを残す期間。利用者が中身を見られないため、過ぎたら消す */
 const BACKUP_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 
 /** 開発中に知らせる1つの枠の大きさ（文字数）。Androidで一度に読める約2MBの8割 */
@@ -957,9 +957,15 @@ export function restoreRecentVideo(video: RecentVideo): Promise<void> {
   });
 }
 
-/** 最近視聴した動画を全て消す */
+/** 最近視聴した動画を、退避データも含めて全て消す */
 export function clearRecentVideos(): Promise<void> {
-  return serialized(() => writeList(STORAGE_KEYS.RECENT_VIDEOS, []));
+  return serialized(async () => {
+    const backups = (await readAllKeys()).filter(
+      (key) => parseBackupKey(key)?.sourceKey === STORAGE_KEYS.RECENT_VIDEOS,
+    );
+    if (backups.length > 0) await AsyncStorage.multiRemove(backups);
+    await writeList(STORAGE_KEYS.RECENT_VIDEOS, []);
+  });
 }
 
 // ============================================================

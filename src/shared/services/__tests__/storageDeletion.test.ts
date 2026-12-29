@@ -70,16 +70,40 @@ describe("全データの削除", () => {
     expect(await AsyncStorage.getAllKeys()).toEqual(["other_library/key"]);
   });
 
-  it("保存データの版が壊れていて読み書きできないときも消せて、その後は使える", async () => {
+  it("移行に失敗して読み書きできないときも消せて、その後は使える", async () => {
     await AsyncStorage.multiSet([
       [STORAGE_KEYS.SCHEMA_VERSION, "1"],
-      [STORAGE_KEYS.FAVORITE_VIDEOS, "壊れた内容"],
+      [STORAGE_KEYS.PRACTICE_PHRASES, "[]"],
     ]);
-    await deleteAllData();
+    const getItem = AsyncStorage.getItem as jest.Mock;
+    const original = getItem.getMockImplementation()!;
+    jest.spyOn(console, "error").mockImplementation(() => {});
+    getItem.mockImplementation((key: string, ...rest: unknown[]) =>
+      key === STORAGE_KEYS.PRACTICE_PHRASES ? Promise.reject(new Error("too big")) : original(key, ...rest),
+    );
+    try {
+      await expect(getFavoriteVideos()).rejects.toThrow();
+      await deleteAllData();
+      expect(await AsyncStorage.getAllKeys()).toEqual([]);
+    } finally {
+      getItem.mockImplementation(original);
+      (console.error as jest.Mock).mockRestore();
+    }
 
     expect(await getFavoriteVideos()).toEqual([]);
     expect(await AsyncStorage.getItem(STORAGE_KEYS.SCHEMA_VERSION)).toBe(String(SCHEMA_VERSION));
   });
+});
+
+it("最近見た動画をまとめて消すと、その退避データも消え、ほかの退避データは残る", async () => {
+  const other = `${STORAGE_KEYS.PRACTICE_PHRASES}__corrupt_1`;
+  await addRecentVideo(recent(1));
+  await AsyncStorage.multiSet([[`${STORAGE_KEYS.RECENT_VIDEOS}__dropped_2`, "[]"], [other, "x"]]);
+
+  await clearRecentVideos();
+
+  expect(await getRecentVideos()).toEqual([]);
+  expect((await AsyncStorage.getAllKeys()).filter((key) => key.includes("__"))).toEqual([other]);
 });
 
 describe("退避データの期限", () => {

@@ -296,4 +296,43 @@ describe("最近見た動画の履歴を消す", () => {
     expect(await getFavoriteVideos()).toEqual(FAVORITES);
     expect(screen.queryByTestId("undo-toast")).toBeNull();
   });
+
+  it("履歴を消しても、外したばかりのお気に入りは元に戻せる", async () => {
+    const alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+    await renderTab(FAVORITES, RECENTS);
+    fireEvent.press(within(favoriteCard("一本目")).getByLabelText("お気に入りから削除"), { stopPropagation: () => {} });
+    await flush();
+    fireEvent.press(screen.getByRole("button", { name: "最近見た動画の履歴を消す" }));
+    const buttons = alertSpy.mock.calls[0][2] ?? [];
+    await act(async () => buttons.find((b) => b.style === "destructive")?.onPress?.());
+
+    fireEvent.press(within(screen.getByTestId("undo-toast")).getByRole("button", { name: "元に戻す" }));
+    await flush();
+    expect(await getFavoriteVideos()).toEqual(FAVORITES);
+  });
+
+  it("「もっと見る」のシートの中でも消して戻せ、最後の1件を消すとシートを閉じる", async () => {
+    const many = [1, 2, 3, 4].map((n) => ({
+      videoId: `sheetvideo${n}`,
+      title: `動画${n}`,
+      lastWatchedAt: `2026-09-0${9 - n}T00:00:00.000Z`,
+    }));
+    await renderTab([], many);
+    fireEvent.press(screen.getByRole("button", { name: /もっと見る/ }));
+    const lastCard = (title: string) => screen.getAllByRole("button", { name: new RegExp(`^${title}を再生`) }).at(-1)!;
+
+    fireEvent(lastCard("動画4"), "longPress");
+    await flush();
+    fireEvent.press(within(screen.getByTestId("undo-toast")).getByRole("button", { name: "元に戻す" }));
+    await flush();
+    expect(await getRecentVideos()).toEqual(many);
+
+    for (const { title } of many) {
+      fireEvent(lastCard(title), "longPress");
+      await flush();
+    }
+    expect(screen.queryByRole("header", { name: "最近見た動画" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "閉じる" })).toBeNull();
+    expect(screen.getByTestId("undo-toast")).toBeTruthy();
+  });
 });

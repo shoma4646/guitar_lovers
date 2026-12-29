@@ -127,7 +127,7 @@ export function FavoritesTab() {
         onPress: () => {
           editRecents({ type: "clear" });
           // 消した後に1件だけ戻せると、消したはずの履歴が残る
-          setRemoved(null);
+          setRemoved((current) => (current?.from === "recents" ? null : current));
         },
       },
     ]);
@@ -181,7 +181,10 @@ export function FavoritesTab() {
         addFavorite(video);
         if (otherRecents.length === 1) setShowAllRecents(false);
       }}
-      onRemove={() => removeRecent(video)}
+      onRemove={() => {
+        removeRecent(video);
+        if (otherRecents.length === 1) setShowAllRecents(false);
+      }}
     />
   );
 

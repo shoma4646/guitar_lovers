@@ -4,7 +4,7 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import { Alert, type AlertButton } from "react-native";
 import { useReminderSettings } from "@/features/reminder/api/useReminderSettings";
-import { subscribeReminderSync } from "@/features/reminder/services/reminderSyncSubscription";
+import { getLastSyncError, syncReminder } from "@/features/reminder/services/reminderScheduler";
 import { DEFAULT_REMINDER_SETTINGS } from "@/shared/lib/schemas/reminderSettings";
 import { STORAGE_KEYS, updateReminderSettings } from "@/shared/services/storage";
 import { createTestQueryClient } from "@/shared/testing/createTestQueryClient";
@@ -12,6 +12,11 @@ import { usePracticeStore } from "@/stores/practice";
 import { DeleteAllDataRow } from "../DeleteAllDataRow";
 
 jest.mock("@react-native-async-storage/async-storage", () => mockAsyncStorage);
+
+jest.mock("@/features/reminder/services/reminderScheduler", () => ({
+  syncReminder: jest.fn(async () => {}),
+  getLastSyncError: jest.fn(() => null),
+}));
 
 let client: QueryClient;
 let alertSpy: jest.SpyInstance;
@@ -57,21 +62,34 @@ it("確認でキャンセルすると、何も消さない", async () => {
 });
 
 it("削除すると、開いている動画を閉じ、設定の表示を既定値に戻し、リマインドの予約を作り直す", async () => {
-  const sync = jest.fn();
-  subscribeReminderSync(client, sync);
+  const settingsAtSync: unknown[] = [];
+  (syncReminder as jest.Mock).mockImplementationOnce(async (load: () => Promise<{ settings: unknown }>) => {
+    settingsAtSync.push((await load()).settings);
+  });
   openConfirmation().find((b) => b.style === "destructive")?.onPress?.();
 
-  await waitFor(() => expect(alertSpy).toHaveBeenLastCalledWith("すべてのデータを削除しました"));
+  await waitFor(() => expect(alertSpy).toHaveBeenLastCalledWith("すべてのデータを削除しました", undefined));
   expect(await AsyncStorage.getItem(STORAGE_KEYS.REMINDER_SETTINGS)).toBeNull();
   expect(usePracticeStore.getState().loadedVideoId).toBeNull();
   await waitFor(() => expect(shownSettings).toEqual(DEFAULT_REMINDER_SETTINGS));
-  expect(sync).toHaveBeenCalledTimes(1);
+  expect(settingsAtSync).toEqual([DEFAULT_REMINDER_SETTINGS]);
+  expect(usePracticeStore.getState().dataResetCount).toBeGreaterThan(0);
 });
 
-it("消せなかったときは知らせ、開いている動画はそのままにする", async () => {
+it("リマインドの予約を取り消せなかったら、そのことも知らせる", async () => {
+  (getLastSyncError as jest.Mock).mockReturnValueOnce(new Error("cancel"));
+  openConfirmation().find((b) => b.style === "destructive")?.onPress?.();
+
+  await waitFor(() =>
+    expect(alertSpy).toHaveBeenLastCalledWith("すべてのデータを削除しました", expect.stringContaining("リマインド")),
+  );
+});
+
+it("設定画面を閉じた後に失敗しても知らせ、開いている動画はそのままにする", async () => {
   jest.spyOn(console, "error").mockImplementation(() => {});
   (AsyncStorage.multiRemove as jest.Mock).mockRejectedValueOnce(new Error("disk"));
   openConfirmation().find((b) => b.style === "destructive")?.onPress?.();
+  screen.unmount();
 
   await waitFor(() => expect(alertSpy).toHaveBeenLastCalledWith("削除できませんでした", expect.any(String)));
   expect(usePracticeStore.getState().loadedVideoId).toBe("abc123def45");
