@@ -1,12 +1,12 @@
 import * as fc from "fast-check";
 import {
   buildTodayMenu,
-  computeTodayTargetBpm,
   getLatestAttempt,
   isGraduated,
   pickTodayPick,
   resolveCurrentBpm,
   resolveGraduatedAt,
+  resolveTodayProgress,
 } from "../progression";
 import { BPM_MAX, BPM_MIN } from "@/shared/constants/bpm";
 import type { PhraseAttempt, PracticePhrase } from "@/shared/types/models";
@@ -89,49 +89,21 @@ describe("resolveCurrentBpm", () => {
   });
 });
 
-describe("computeTodayTargetBpm", () => {
-  it("到達BPMで弾けたら+5する", () => {
-    const attempt = makeAttempt({ result: "ok", bpm: 70 });
-    expect(computeTodayTargetBpm(70, attempt, 200)).toBe(75);
-  });
-
-  it("到達BPMより速いテンポで弾けても+5の刻みで進む", () => {
-    const attempt = makeAttempt({ result: "ok", bpm: 90 });
-    expect(computeTodayTargetBpm(90, attempt, 200)).toBe(95);
-  });
-
-  it("到達BPMより遅いテンポでの成功は据え置く", () => {
-    const attempt = makeAttempt({ result: "ok", bpm: 60 });
-    expect(computeTodayTargetBpm(80, attempt, 200)).toBe(80);
-  });
-
-  it("直近の結果がpartialなら据え置く", () => {
-    const attempt = makeAttempt({ result: "partial", bpm: 70 });
-    expect(computeTodayTargetBpm(70, attempt, 200)).toBe(70);
-  });
-
-  it("直近の結果がngなら据え置く", () => {
-    const attempt = makeAttempt({ result: "ng", bpm: 70 });
-    expect(computeTodayTargetBpm(70, attempt, 200)).toBe(70);
-  });
-
-  it("記録が無ければ据え置く", () => {
-    expect(computeTodayTargetBpm(70, undefined, 200)).toBe(70);
-  });
-
-  it("目標BPMで頭打ちになる", () => {
-    const attempt = makeAttempt({ result: "ok", bpm: 98 });
-    expect(computeTodayTargetBpm(98, attempt, 100)).toBe(100);
-  });
-
-  it("目標BPMが上限240でも240で止まる", () => {
-    const attempt = makeAttempt({ result: "ok", bpm: 238 });
-    expect(computeTodayTargetBpm(238, attempt, 240)).toBe(240);
-  });
-
-  it("既に目標BPMを超えていれば据え置く", () => {
-    const attempt = makeAttempt({ result: "ok", bpm: 150 });
-    expect(computeTodayTargetBpm(150, attempt, 100)).toBe(150);
+describe("前日の記録1件から決まる今日の目標", () => {
+  const cases: [string, number, number, PhraseAttempt["result"], number, number][] = [
+    // 説明, 保存時のBPM, 記録のBPM, 結果, 目標BPM, 今日の目標
+    ["その日の目標で弾けたら+5する", 70, 70, "ok", 200, 75],
+    ["その日の目標より速いテンポで弾けたら、弾けたBPMから+5する", 70, 90, "ok", 200, 95],
+    ["その日の目標より遅いテンポで弾けても据え置く", 80, 60, "ok", 200, 80],
+    ["あやしいなら据え置く", 70, 70, "partial", 200, 70],
+    ["弾けなかったなら据え置く", 70, 70, "ng", 200, 70],
+    ["目標BPMで頭打ちになる", 98, 98, "ok", 100, 100],
+    ["目標BPMが上限240でも240で止まる", 238, 238, "ok", 240, 240],
+    ["既に目標BPMを超えていれば据え置く", 150, 150, "ok", 100, 150],
+  ];
+  it.each(cases)("%s", (_label, initialBpm, bpm, result, targetBpm, expected) => {
+    const attempt = makeAttempt({ result, bpm });
+    expect(resolveTodayProgress({ initialBpm, targetBpm }, [attempt], NOW).targetBeforeToday).toBe(expected);
   });
 });
 
@@ -161,11 +133,11 @@ describe("buildTodayMenu", () => {
     const menu = buildTodayMenu(phrases, attempts, NOW);
 
     const byId = new Map(menu.map((entry) => [entry.phrase.id, entry]));
-    expect(byId.get("p1")?.resolvedCurrentBpm).toBe(110);
-    expect(byId.get("p2")?.resolvedCurrentBpm).toBe(100);
+    expect(byId.get("p1")?.today.reachedBeforeToday).toBe(110);
+    expect(byId.get("p2")?.today.reachedBeforeToday).toBe(100);
     for (const entry of menu) {
       const own = attempts.filter((a) => a.phraseId === entry.phrase.id);
-      expect(entry.resolvedCurrentBpm).toBe(resolveCurrentBpm(entry.phrase, own));
+      expect(entry.today.reachedBeforeToday).toBe(resolveCurrentBpm(entry.phrase, own));
       expect(entry.attempts).toEqual(own);
     }
   });
@@ -190,7 +162,7 @@ describe("buildTodayMenu", () => {
           for (const entry of buildTodayMenu(phrases, attempts, NOW)) {
             const own = attempts.filter((a) => a.phraseId === entry.phrase.id);
             expect(entry.attempts).toEqual(own);
-            expect(entry.resolvedCurrentBpm).toBe(resolveCurrentBpm(entry.phrase, own));
+            expect(entry.today.reachedBeforeToday).toBe(resolveCurrentBpm(entry.phrase, own));
           }
         },
       ),

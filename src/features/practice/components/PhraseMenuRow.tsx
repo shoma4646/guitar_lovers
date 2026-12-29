@@ -15,8 +15,6 @@ const LEADING_ICON_SIZE = 20;
 
 type Props = {
   entry: TodayMenuEntry;
-  /** 前回までの到達BPM */
-  currentBpm: number;
   /** 一覧の先頭行か。先頭以外は上に区切り線を引く */
   isFirst: boolean;
   /** いま練習中のフレーズか */
@@ -46,7 +44,6 @@ export function needsLeadingIcon(entry: TodayMenuEntry, active = false): boolean
  */
 export function PhraseMenuRow({
   entry,
-  currentBpm,
   isFirst,
   active = false,
   reserveLeadingSlot,
@@ -85,7 +82,7 @@ export function PhraseMenuRow({
         paddingHorizontal: active ? 8 : 0,
       }}
       accessibilityRole="button"
-      accessibilityLabel={buildPhraseRowLabel(entry, currentBpm)}
+      accessibilityLabel={buildPhraseRowLabel(entry)}
       accessibilityHint={PHRASE_ROW_HINT}
       {...phraseRowAccessibilityActionProps(onOrganize)}
     >
@@ -118,7 +115,7 @@ export function PhraseMenuRow({
           maxFontSizeMultiplier={NUMERIC_MAX_FONT_SIZE_MULTIPLIER}
           style={{ fontSize: 13, fontWeight: "700", fontVariant: ["tabular-nums"], color: semantic.graduated }}
         >
-          {currentBpm} BPM
+          {today.reachedBeforeToday} BPM
         </Text>
       ) : (
         <Text
@@ -131,7 +128,7 @@ export function PhraseMenuRow({
             color: colors.onSurfaceVariant,
           }}
         >
-          {currentBpm}
+          {today.reachedBeforeToday}
           {" → "}
           <Text style={{ color: colors.primary }}>{today.targetBeforeToday}</Text>
         </Text>

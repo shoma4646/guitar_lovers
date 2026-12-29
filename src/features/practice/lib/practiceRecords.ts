@@ -35,8 +35,10 @@ export function buildPhraseAttempt(params: {
   bpm: number;
   result: PhraseAttempt["result"];
   completedReps: number;
+  /** このBPMを到達BPMの新しい基準にするか */
+  rebased: boolean;
 }): PhraseAttempt {
-  const { id, phraseId, date, bpm, result, completedReps } = params;
+  const { id, phraseId, date, bpm, result, completedReps, rebased } = params;
   return {
     id,
     phraseId,
@@ -45,5 +47,6 @@ export function buildPhraseAttempt(params: {
     result,
     // repsは正の整数のみ保存できる（0を渡すと記録の保存自体が失敗する）
     ...(completedReps > 0 ? { reps: completedReps } : {}),
+    ...(rebased ? { rebased } : {}),
   };
 }

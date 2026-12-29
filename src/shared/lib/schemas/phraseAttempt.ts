@@ -14,6 +14,8 @@ export const phraseAttemptSchema = z.object({
   // 必須にすると回数を持たない既存レコードがreadListで全件退避される
   /** その回に弾いた回数（任意） */
   reps: z.number().int().positive().optional(),
+  /** この記録のBPMを到達BPMの新しい基準にしたか（任意。resultがokのときだけ効く） */
+  rebased: z.boolean().optional(),
 });
 
 export const phraseAttemptsSchema = z.array(phraseAttemptSchema);

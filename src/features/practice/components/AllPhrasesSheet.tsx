@@ -72,7 +72,6 @@ export function AllPhrasesSheet({ visible, onClose, onStartPhrase, onEditPhrase,
               <PhraseMenuRow
                 key={entry.phrase.id}
                 entry={entry}
-                currentBpm={entry.resolvedCurrentBpm}
                 isFirst={index === 0}
                 reserveLeadingSlot={hasLeadingIcon}
                 onPress={() => onStartPhrase(entry.phrase, entry.today.targetBeforeToday)}

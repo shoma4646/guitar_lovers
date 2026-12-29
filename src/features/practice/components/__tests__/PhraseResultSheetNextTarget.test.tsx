@@ -112,3 +112,71 @@ describe("PhraseResultSheet の次回の目標", () => {
     );
   });
 });
+
+describe("PhraseResultSheet の基準の置き直し", () => {
+  const LABEL = "次回からこのBPMを基準にする";
+  const phrase: PracticePhrase = { ...basePhrase, initialBpm: 120, targetBpm: 140 };
+  const onSubmit = jest.fn();
+
+  function sheet(bpm: number, attempts: PhraseAttempt[] = [], visible = true) {
+    return (
+      <PhraseResultSheet
+        visible={visible}
+        phrase={phrase}
+        bpm={bpm}
+        progress={summarizePhraseProgress(phrase, attempts)}
+        attempts={attempts}
+        phraseElapsedSeconds={60}
+        completedReps={3}
+        onChangeCompletedReps={jest.fn()}
+        hasNextPhrase={false}
+        isSubmitting={false}
+        onClose={jest.fn()}
+        onSubmit={onSubmit}
+      />
+    );
+  }
+  const nextTarget = () => screen.getByTestId("phrase-result-next-target").props.children.join("");
+
+  beforeEach(() => onSubmit.mockClear());
+
+  it("到達BPMより低いBPMで弾けたとき、ONにすると次回の目標が下がり、その印を付けて記録する", () => {
+    render(sheet(90));
+    expect(screen.getByRole("switch", { name: LABEL })).not.toBeChecked();
+    expect(nextTarget()).toBe("120 BPM");
+
+    fireEvent.press(screen.getByRole("switch", { name: LABEL }));
+
+    expect(nextTarget()).toBe("95 BPM");
+    fireEvent.press(screen.getByRole("button", { name: "記録して今日は終わる" }));
+    expect(onSubmit).toHaveBeenCalledWith({ result: "ok", rebased: true }, "finish");
+  });
+
+  it("ONにしてから「あやしい」へ変えると選択肢が消え、印を付けずに記録する", () => {
+    render(sheet(90));
+    fireEvent.press(screen.getByRole("switch", { name: LABEL }));
+    fireEvent.press(screen.getByRole("radio", { name: RESULT_LABEL.partial }));
+
+    expect(screen.queryByRole("switch", { name: LABEL })).toBeNull();
+    fireEvent.press(screen.getByRole("button", { name: "記録して今日は終わる" }));
+    expect(onSubmit).toHaveBeenCalledWith({ result: "partial", rebased: false }, "finish");
+  });
+
+  it("開き直すとOFFに戻る", () => {
+    const { rerender } = render(sheet(90));
+    fireEvent.press(screen.getByRole("switch", { name: LABEL }));
+    rerender(sheet(90, [], false));
+    rerender(sheet(90));
+    expect(screen.getByRole("switch", { name: LABEL })).not.toBeChecked();
+  });
+
+  it("到達BPM以上のときと、卒業済みのフレーズでは選べない", () => {
+    const { rerender } = render(sheet(120));
+    expect(screen.queryByRole("switch", { name: LABEL })).toBeNull();
+    const graduated: PhraseAttempt[] = [
+      { id: "g", phraseId: phrase.id, date: "2026-01-02T00:00:00.000Z", bpm: 140, result: "ok" },
+    ];
+    rerender(sheet(90, graduated));
+    expect(screen.queryByRole("switch", { name: LABEL })).toBeNull();
+  });
+});

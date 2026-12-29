@@ -24,35 +24,40 @@ function entry(
     phrase,
     attempts: [],
     latest: undefined,
-    resolvedCurrentBpm: phrase.initialBpm,
     priority: "stale",
     ...overrides,
-    today: { targetBeforeToday: todayGoalBpm(117), todayBestOkBpm: undefined, reached: false, ...overrides.today },
+    today: {
+      targetBeforeToday: todayGoalBpm(117),
+      reachedBeforeToday: 112,
+      todayBestOkBpm: undefined,
+      reached: false,
+      ...overrides.today,
+    },
   };
 }
 
 describe("buildPhraseRowLabel", () => {
   it("未完了の行は前回BPMと今日の目標BPMを含む", () => {
-    expect(buildPhraseRowLabel(entry({}), 112)).toBe("イントロ、前回112、今日の目標117BPM");
+    expect(buildPhraseRowLabel(entry({}))).toBe("イントロ、前回112、今日の目標117BPM");
   });
 
   it("今日完了の行は「今日完了」と今日のBPMを含む", () => {
-    const label = buildPhraseRowLabel(entry({ today: { todayBestOkBpm: 120, reached: true } }), 120);
+    const label = buildPhraseRowLabel(entry({ today: { todayBestOkBpm: 120, reached: true } }));
     expect(label).toContain("今日完了120BPM");
   });
 
   it("目標に届かなかった当日の記録は「今日完了」にしない", () => {
-    const label = buildPhraseRowLabel(entry({ today: { todayBestOkBpm: 110, reached: false } }), 112);
+    const label = buildPhraseRowLabel(entry({ today: { todayBestOkBpm: 110, reached: false } }));
     expect(label).not.toContain("今日完了");
   });
 
   it("卒業済みで今日まだ弾いていない行は「今日の目標」を読まず、前回のBPMだけを読む", () => {
-    expect(buildPhraseRowLabel(entry({ priority: "graduated", today: { targetBeforeToday: todayGoalBpm(140) } }), 140)).toBe(
+    expect(buildPhraseRowLabel(entry({ priority: "graduated", today: { targetBeforeToday: todayGoalBpm(140), reachedBeforeToday: 140 } }))).toBe(
       "卒業済み、イントロ、前回140BPM",
     );
   });
 
   it("卒業済みの行は先頭に「卒業済み」が付く", () => {
-    expect(buildPhraseRowLabel(entry({ priority: "graduated" }), 140)).toMatch(/^卒業済み、イントロ/);
+    expect(buildPhraseRowLabel(entry({ priority: "graduated" }))).toMatch(/^卒業済み、イントロ/);
   });
 });

@@ -236,7 +236,7 @@ describe("TodayPickCard（理由の行と区間時刻が切れない）", () => 
   });
 
   it.each([
-    ["retry", "ng" as const, "前回はうまくいかなかったので、無理のないテンポでもう一度"],
+    ["retry", "ng" as const, "前回はうまくいかなかったので、もう一度"],
     ["stale", "ok" as const, "前回は弾けたフレーズ"],
     ["fresh", undefined, "まだ記録がありません"],
   ])("priority=%sでも「目標まであとNBPM」は独立したTextで、numberOfLinesで切り詰めない", (_priority, result, reason) => {
@@ -349,5 +349,33 @@ describe("TodayPickCard（読み上げのまとまり）", () => {
   it("開始ボタンは単独のボタンのまま、整理の操作を持つ", () => {
     const button = screen.getByRole("button", { name: "この1本から始める" });
     expect(button.props.accessibilityActions?.length).toBeGreaterThan(0);
+  });
+});
+
+describe("TodayPickCard（当日にメトロノームを上げて弾けたあと）", () => {
+  it("「前回」は今日より前の到達BPMのままで、今日の目標を上回らない", () => {
+    mockPhrasesQuery.data = [
+      {
+        id: "p1",
+        videoId: "abc123def45",
+        videoTitle: "練習動画",
+        name: "速弾きのリフ",
+        startSec: 12,
+        endSec: 80,
+        initialBpm: 100,
+        targetBpm: 120,
+        playbackRate: 1,
+        createdAt: "2026-09-01T00:00:00.000Z",
+        updatedAt: "2026-09-01T00:00:00.000Z",
+      },
+    ];
+    const today = new Date().toISOString();
+    mockAttemptsQuery.data = [
+      { id: "a1", phraseId: "p1", date: today, bpm: 100, result: "ok" },
+      { id: "a2", phraseId: "p1", date: today, bpm: 110, result: "ok" },
+    ];
+    render(<TodayPickCard onEditPhrase={jest.fn()} onStartPhrase={jest.fn()} onTryPreset={jest.fn()} onOpenAddVideo={jest.fn()} />);
+
+    expect(screen.getByTestId("today-pick-bpm-row").props.accessibilityLabel).toBe("前回100BPM、今日の目標100BPM");
   });
 });

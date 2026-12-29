@@ -1,5 +1,6 @@
 import type { PhraseAttempt, PracticePhrase } from "@/shared/types/models";
 import {
+  resolveBaseline,
   resolveCurrentBpm,
   resolveGraduatedAt,
 } from "@/features/practice/lib/progression";
@@ -7,7 +8,7 @@ import {
 /** フレーズ1件分のBPM推移サマリ */
 export interface PhraseProgressSummary {
   phrase: PracticePhrase;
-  /** 保存時のBPM */
+  /** 保存時のBPM。基準を置き直していれば、そのときのBPM */
   startBpm: number;
   /** 現在の到達BPM */
   currentBpm: number;
@@ -19,7 +20,7 @@ export interface PhraseProgressSummary {
   gainBpm: number;
   /** 卒業日時。未卒業ならundefined */
   graduatedAt: string | undefined;
-  /** 今の到達BPMで初めて弾けた日時。保存時のBPMのままなら保存した日時 */
+  /** 今の到達BPMで初めて弾けた日時。開始BPMのままなら、保存した日時か基準を置き直した日時 */
   reachedAt: string;
 }
 
@@ -32,7 +33,7 @@ export function summarizePhraseProgress(
   phrase: PracticePhrase,
   attempts: PhraseAttempt[],
 ): PhraseProgressSummary {
-  const startBpm = phrase.initialBpm;
+  const startBpm = resolveBaseline(phrase, attempts).bpm;
   const currentBpm = resolveCurrentBpm(phrase, attempts);
   const targetBpm = phrase.targetBpm;
   const span = targetBpm - startBpm;
@@ -60,8 +61,9 @@ function resolveReachedAt(
   attempts: PhraseAttempt[],
   currentBpm: number,
 ): string {
-  if (currentBpm === phrase.initialBpm) return phrase.updatedAt;
-  const firstReached = attempts
+  const baseline = resolveBaseline(phrase, attempts);
+  if (currentBpm === baseline.bpm) return baseline.rebasedAt ?? phrase.updatedAt;
+  const firstReached = baseline.attempts
     .filter((a) => a.result === "ok" && a.bpm === currentBpm)
     .sort((a, b) => Date.parse(a.date) - Date.parse(b.date))[0];
   return firstReached?.date ?? phrase.updatedAt;

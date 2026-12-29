@@ -136,6 +136,7 @@ describe("resolveTodayProgress", () => {
 
     expect(resolveTodayProgress(phrase, [], now)).toEqual({
       targetBeforeToday: 90,
+      reachedBeforeToday: 90,
       todayBestOkBpm: undefined,
       reached: false,
     });

@@ -19,6 +19,7 @@ import { BottomSheet } from "@/shared/components/molecules/BottomSheet";
 import { Button } from "@/shared/components/atoms/Button";
 import { Icon } from "@/shared/components/atoms/Icon";
 import { ProgressBar } from "@/shared/components/atoms/ProgressBar";
+import { Toggle } from "@/shared/components/atoms/Toggle";
 import { colors, radius, textStyles } from "@/shared/theme";
 import { semantic } from "@/shared/theme/semantic";
 import { NUMERIC_MAX_FONT_SIZE_MULTIPLIER } from "@/shared/constants/layout";
@@ -35,6 +36,8 @@ const RESULT_OPTIONS: { key: Result; label: string; icon: "circle" | "change_his
   { key: "partial", label: "あやしい", icon: "change_history" },
   { key: "ng", label: "弾けなかった", icon: "close" },
 ];
+
+const REBASE_LABEL = "次回からこのBPMを基準にする";
 
 type Props = {
   visible: boolean;
@@ -55,7 +58,7 @@ type Props = {
   /** 記録の送信中は両ボタンを無効化し、二度押しでの重複記録を防ぐ */
   isSubmitting: boolean;
   onClose: () => void;
-  onSubmit: (input: { result: Result }, action: SubmitAction) => void;
+  onSubmit: (input: { result: Result; rebased: boolean }, action: SubmitAction) => void;
 };
 
 export function PhraseResultSheet({
@@ -73,17 +76,22 @@ export function PhraseResultSheet({
   onSubmit,
 }: Props) {
   const [result, setResult] = useState<Result>("ok");
+  const [wantsRebase, setWantsRebase] = useState(false);
   const [trackWidth, setTrackWidth] = useState(0);
 
   useEffect(() => {
     if (visible) {
       setResult("ok");
+      setWantsRebase(false);
     }
   }, [visible]);
 
   if (!phrase) return null;
 
-  const nextTargetBpm = previewNextTargetBpm(phrase, attempts, { bpm, result }, new Date());
+  const canRebase =
+    result === "ok" && progress !== null && progress.graduatedAt === undefined && bpm < progress.currentBpm;
+  const rebased = canRebase && wantsRebase;
+  const nextTargetBpm = previewNextTargetBpm(phrase, attempts, { bpm, result, rebased }, new Date());
 
   const diffFromPrevious = progress ? bpm - progress.currentBpm : 0;
   const bpmToGraduate = progress ? Math.max(0, progress.targetBpm - bpm) : 0;
@@ -108,7 +116,7 @@ export function PhraseResultSheet({
           {hasNextPhrase && (
             <Button
               label="記録して次の1本へ"
-              onPress={() => onSubmit({ result }, "next")}
+              onPress={() => onSubmit({ result, rebased }, "next")}
               variant="primary"
               disabled={isSubmitting}
               fullWidth
@@ -116,7 +124,7 @@ export function PhraseResultSheet({
           )}
           <Button
             label="記録して今日は終わる"
-            onPress={() => onSubmit({ result }, "finish")}
+            onPress={() => onSubmit({ result, rebased }, "finish")}
             variant={hasNextPhrase ? "outline" : "primary"}
             disabled={isSubmitting}
             fullWidth
@@ -258,6 +266,19 @@ export function PhraseResultSheet({
           onPressIncrement={() => changeRepsFromButton(1)}
           decrementDisabled={completedReps === 0}
         />
+
+        {canRebase && (
+          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, minHeight: 44 }}>
+            <Text
+              style={{ flex: 1, fontSize: 13, fontWeight: "600", color: colors.onSurfaceVariant }}
+              importantForAccessibility="no-hide-descendants"
+              accessibilityElementsHidden
+            >
+              {REBASE_LABEL}
+            </Text>
+            <Toggle value={wantsRebase} onValueChange={setWantsRebase} accessibilityLabel={REBASE_LABEL} />
+          </View>
+        )}
 
         <View
           testID="phrase-result-next-target-row"
