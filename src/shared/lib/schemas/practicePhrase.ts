@@ -22,6 +22,7 @@ export const practicePhraseSchema = z
     /** 区間再生時の再生速度 */
     playbackRate: z.union(PLAYBACK_RATES.map((rate) => z.literal(rate))),
     createdAt: z.iso.datetime(),
+    /** 保存時のBPMに到達した日時。記録や編集では変えないため、新しいフレーズではcreatedAtと同じ */
     updatedAt: z.iso.datetime(),
     /** アーカイブ日時（任意）。設定されていれば今日の練習メニューと進捗一覧に表示しない（記録は保持） */
     archivedAt: z.iso.datetime().optional(),

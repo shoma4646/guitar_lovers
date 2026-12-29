@@ -1,10 +1,12 @@
-import { fireEvent, render, screen } from "@testing-library/react-native";
+import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import { createTestQueryClient } from "@/shared/testing/createTestQueryClient";
 import { clearSharedTodayMenu } from "@/features/practice/hooks/useTodayMenu";
 import { getPhraseAttempts } from "@/shared/services/storage";
 import { usePracticeStore } from "@/stores/practice";
 import type { PhraseAttempt, PracticePhrase } from "@/shared/types/models";
+import { phraseAttemptsQueryKey } from "@/features/practice/api/usePhraseAttempts";
+import { todayGoalBpm } from "@/features/practice/testing/todayGoalBpm";
 import { PracticeTab } from "../PracticeTab";
 
 const PHRASES: PracticePhrase[] = [1, 2, 3, 4, 5].map((n) => ({
@@ -80,6 +82,7 @@ jest.mock("@/features/practice/hooks/usePausePlayerOnBlur", () => ({ usePausePla
 jest.mock("@/shared/hooks/useKeepAwakeWhileFocused", () => ({ useKeepAwakeWhileFocused: () => {} }));
 jest.mock("../PracticeMenuSheet", () => ({ PracticeMenuSheet: () => null }));
 jest.mock("../VideoPlayerCard", () => ({ VideoPlayerCard: () => null }));
+jest.mock("../PracticeSeekBar", () => ({ PracticeSeekBar: () => null }));
 jest.mock("@/shared/components/molecules/ScreenFrame", () => ({
   ScreenFrame: ({ children }: { children: React.ReactNode }) => children,
 }));
@@ -137,5 +140,16 @@ describe("PracticeTab: 練習記録の読み出しに失敗し、フレーズは
     expect(bpmRow.props.accessibilityLabel).toBe("前回120BPM、今日の目標125BPM");
     expect(screen.getByTestId("today-phrases-heading")).toBeTruthy();
     expect(screen.getAllByTestId("phrase-menu-row-bpm").length).toBeGreaterThan(0);
+  });
+
+  it("戻した練習の途中では、到達BPMが分からない間は「前回」を出さず、読めたら記録から求めた値を出す", async () => {
+    await renderPracticeTab();
+    act(() => usePracticeStore.getState().startPhrasePractice(PHRASES[0], todayGoalBpm(125)));
+    expect(screen.queryByText(/^前回 /)).toBeNull();
+
+    getPhraseAttemptsMock.mockResolvedValue(ATTEMPTS);
+    await act(() => client.invalidateQueries({ queryKey: phraseAttemptsQueryKey }));
+
+    expect(await screen.findByText(/^前回 120 ・/)).toBeTruthy();
   });
 });

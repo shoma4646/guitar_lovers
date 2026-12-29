@@ -148,7 +148,7 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
   const router = useRouter();
   const { mutateAsync: savePhraseAsync } = useSavePracticePhrase();
   const { mutateAsync: recordResultAsync } = useRecordPhraseResult();
-  const { data: allPhraseAttempts = [] } = usePhraseAttempts();
+  const { data: allPhraseAttempts } = usePhraseAttempts();
   const { data: allPhrases = [] } = usePracticePhrases();
   const { data: presets = [] } = useVideoPresets();
   const promptReminderPermission = useReminderPermissionPrompt();
@@ -606,17 +606,22 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
   const activePhraseAttempts = useMemo(
     () =>
       activePractice
-        ? allPhraseAttempts.filter((a) => a.phraseId === activePractice.phrase.id)
+        ? (allPhraseAttempts ?? []).filter((a) => a.phraseId === activePractice.phrase.id)
         : [],
     [activePractice, allPhraseAttempts],
   );
 
+  // 記録を読めていない間に求めると、到達BPMが保存時のBPMまで下がって見える
+  const isReachedBpmKnown = allPhraseAttempts !== undefined;
   const resultSheetProgress = useMemo(
-    () => (activePractice ? summarizePhraseProgress(activePractice.phrase, activePhraseAttempts) : null),
-    [activePractice, activePhraseAttempts],
+    () =>
+      activePractice && isReachedBpmKnown
+        ? summarizePhraseProgress(activePractice.phrase, activePhraseAttempts)
+        : null,
+    [activePractice, activePhraseAttempts, isReachedBpmKnown],
   );
 
-  const panelPhraseProgress = activePractice
+  const panelPhraseProgress = activePractice && isReachedBpmKnown
     ? {
         lastReachedBpm: resolveCurrentBpm(activePractice.phrase, activePhraseAttempts),
         bpmToGraduate: Math.max(0, activePractice.phrase.targetBpm - metronomeBpm),

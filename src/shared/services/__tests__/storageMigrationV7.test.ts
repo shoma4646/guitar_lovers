@@ -20,6 +20,7 @@ type LegacyPhrase = {
   targetBpm: number;
   initialBpm?: number;
   graduatedAt?: string;
+  updatedAt?: string;
 };
 
 function legacyPhrase(overrides: Partial<LegacyPhrase> = {}) {
@@ -71,13 +72,14 @@ describe("バージョン7への移行（保存時のBPMを必須にし、到達
     ["保存時のBPMが無く、記録も無い", {}, [], 100],
     ["保存時のBPMが無く、到達BPMより遅い記録しか無い", {}, [attempt(2, 90)], 100],
     ["保存時のBPMが無く、弾けていない記録しか無い", {}, [attempt(2, 120, "ng")], 100],
-    ["保存時のBPMが無く、最初の記録から到達BPMまで上がっている", {}, [attempt(5, 100), attempt(2, 85)], 85],
+    ["保存時のBPMが無く、最初の記録から到達BPMまで上がっている", { updatedAt: "2026-09-05T03:00:00.000Z" }, [attempt(5, 100), attempt(2, 85)], 85],
     ["保存時のBPMが無く、最初の記録が到達BPMより速い失敗", {}, [attempt(2, 120, "ng"), attempt(3, 100)], 100],
+    ["保存時のBPMが無く、到達BPMが一度も上がっていなければ、遅い失敗が先にあっても", {}, [attempt(2, 60, "ng"), attempt(3, 100)], 100],
     ["到達BPMの更新だけが止まり、記録の方が速い", { initialBpm: 100 }, [attempt(2, 110)], 100],
   ])("%s", async (_label, overrides, attempts, expected) => {
     await seedV6([legacyPhrase({ ...overrides, graduatedAt: "2026-09-05T00:00:00.000Z" })], attempts);
 
-    const { currentBpm: _currentBpm, ...rest } = legacyPhrase();
+    const { currentBpm: _currentBpm, ...rest } = legacyPhrase({ updatedAt: overrides.updatedAt ?? "2026-09-01T00:00:00.000Z" });
     expect(await getPracticePhrases()).toEqual([{ ...rest, initialBpm: expected }]);
     expect(await rawPhrases()).toEqual([{ ...rest, initialBpm: expected }]);
     expect(await AsyncStorage.getItem(STORAGE_KEYS.SCHEMA_VERSION)).toBe(String(SCHEMA_VERSION));
@@ -91,6 +93,17 @@ describe("バージョン7への移行（保存時のBPMを必須にし、到達
     expect(previewNextTargetBpm(phrase, [], attempts[0], new Date(2026, 8, 1, 12))).toBe(100);
     expect(resolveTodayProgress(phrase, attempts, new Date(2026, 8, 2, 12)).targetBeforeToday).toBe(100);
     expect(summarizePhraseProgress(phrase, attempts).startBpm).toBe(100);
+  });
+
+  it("目標以上で弾けた記録が欠けた卒業済みフレーズは、卒業日が移行前のままで、もう一度弾いても前進しない", async () => {
+    await seedV6(
+      [legacyPhrase({ currentBpm: 145, graduatedAt: "2026-09-05T00:00:00.000Z", updatedAt: "2026-09-08T00:00:00.000Z" })],
+      [],
+    );
+
+    const [phrase] = await getPracticePhrases();
+    expect(summarizePhraseProgress(phrase, []).graduatedAt).toBe("2026-09-05T00:00:00.000Z");
+    expect(summarizePhraseProgress(phrase, [attempt(20, 145)]).graduatedAt).toBe("2026-09-05T00:00:00.000Z");
   });
 
   it("どんな記録でも、到達BPMと卒業しているかは移行の前後で変わらない", async () => {

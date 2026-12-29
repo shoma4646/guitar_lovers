@@ -235,19 +235,20 @@ export function pickTodayPick(menu: TodayMenuEntry[]): TodayMenuEntry | undefine
 /**
  * 卒業していればその日時を返し、未卒業ならundefinedを返す
  *
- * 日時は目標BPM以上で弾けた最初の記録の日時。その記録が無ければ保存した日時
+ * 日時は目標BPM以上で弾けた最初の記録の日時。保存時のBPMで既に目標に届いていれば、その到達日時との早い方
  * @param phrase - 対象フレーズ
  * @param attempts - 対象フレーズの練習結果一覧（順不同で可）
  */
 export function resolveGraduatedAt(
-  phrase: Pick<PracticePhrase, "initialBpm" | "targetBpm" | "createdAt">,
+  phrase: Pick<PracticePhrase, "initialBpm" | "targetBpm" | "updatedAt">,
   attempts: PhraseAttempt[],
 ): string | undefined {
   if (!isGraduated(resolveCurrentBpm(phrase, attempts), phrase.targetBpm)) {
     return undefined;
   }
-  const firstReached = attempts
+  const reachedDates = attempts
     .filter((a) => a.result === "ok" && a.bpm >= phrase.targetBpm)
-    .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())[0];
-  return firstReached?.date ?? phrase.createdAt;
+    .map((a) => a.date);
+  if (isGraduated(phrase.initialBpm, phrase.targetBpm)) reachedDates.push(phrase.updatedAt);
+  return reachedDates.sort((a, b) => Date.parse(a) - Date.parse(b))[0];
 }

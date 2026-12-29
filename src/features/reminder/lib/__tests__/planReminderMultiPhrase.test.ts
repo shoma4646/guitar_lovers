@@ -70,7 +70,7 @@ describe("planReminder（フレーズが複数あるとき）", () => {
     expect(plan!.body).toBe("『Aメロのリフ』、前回は80で練習しました。今日は80から");
   });
 
-  it("保存済みの到達BPMが未更新でも、記録で目標に届いていれば目標到達と伝える", () => {
+  it("記録で目標に届いていれば目標到達と伝える", () => {
     const phrases = [
       makePhrase({ id: "a", name: "Aメロのリフ", initialBpm: 110, targetBpm: 120 }),
       makePhrase({ id: "b", name: "サビ", initialBpm: 150, targetBpm: 150 }),

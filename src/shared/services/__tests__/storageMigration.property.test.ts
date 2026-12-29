@@ -238,9 +238,10 @@ describe("旧版で保存された正しいデータは移行を通しても変�
           expect(loadedAttempts.map((a) => a.id)).toEqual(attempts.map((a) => a.id));
           expect(loadedSessions.map((s) => s.id)).toEqual(sessions.map((s) => s.id));
           expect(loadedPhrases.map(({ initialBpm: _initialBpm, ...rest }) => normalizeDates(rest))).toEqual(
-            phrases.map(({ initialBpm: _initialBpm, currentBpm: _currentBpm, graduatedAt: _graduatedAt, ...rest }) =>
-              normalizeDates(rest),
-            ),
+            phrases.map(({ initialBpm: _initialBpm, currentBpm: _currentBpm, graduatedAt, ...rest }, i) => {
+              const isGraduatedFromStart = loadedPhrases[i].initialBpm >= rest.targetBpm;
+              return normalizeDates(isGraduatedFromStart && graduatedAt ? { ...rest, updatedAt: graduatedAt } : rest);
+            }),
           );
           for (const phrase of loadedPhrases) {
             expect(practicePhraseSchema.safeParse(phrase).success).toBe(true);

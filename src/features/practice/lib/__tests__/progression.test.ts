@@ -14,13 +14,13 @@ import type { PhraseAttempt, PracticePhrase } from "@/shared/types/models";
 /** どの記録よりも後の日時（記録はすべて「今日より前」になる） */
 const NOW = new Date("2026-09-30T12:00:00.000Z");
 
-type GraduationInput = Pick<PracticePhrase, "initialBpm" | "targetBpm" | "createdAt">;
+type GraduationInput = Pick<PracticePhrase, "initialBpm" | "targetBpm" | "updatedAt">;
 
 function makeGraduationInput(overrides: Partial<GraduationInput> = {}): GraduationInput {
   return {
     initialBpm: 90,
     targetBpm: 110,
-    createdAt: "2026-08-01T00:00:00.000Z",
+    updatedAt: "2026-08-01T00:00:00.000Z",
     ...overrides,
   };
 }
@@ -344,9 +344,11 @@ describe("resolveGraduatedAt", () => {
     );
   });
 
-  it("記録なしで保存時から目標以上ならcreatedAtを返す", () => {
+  it("保存時から目標以上なら保存した日時を返し、後から弾けた記録を足しても前進しない", () => {
     const phrase = makeGraduationInput({ initialBpm: 120, targetBpm: 110 });
     expect(resolveGraduatedAt(phrase, [])).toBe("2026-08-01T00:00:00.000Z");
+    const later = makeAttempt({ bpm: 120, date: "2026-08-20T00:00:00.000Z" });
+    expect(resolveGraduatedAt(phrase, [later])).toBe("2026-08-01T00:00:00.000Z");
   });
 
   it("目標BPMを引き上げて未到達になれば未卒業", () => {

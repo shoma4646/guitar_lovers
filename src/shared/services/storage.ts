@@ -465,23 +465,27 @@ async function migrateToV6(): Promise<void> {
  * 到達BPMを保存していた旧データから、保存時のBPMを決める
  *
  * 記録から求め直した到達BPMが旧データの到達BPMと同じになる値を返す。
- * 記録の最大BPMより到達BPMが高いとき（記録が欠けている、または保存時のBPMのまま）は、到達BPMを保存時のBPMとする
+ * 記録の最大BPMより到達BPMが高いとき（記録が欠けている、または保存時のBPMのまま）は、到達BPMを保存時のBPMとする。
+ * 保存時のBPMが無いときは、到達BPMが一度も上がっていなければその値、上がっていれば最初の記録のBPMで補う
+ * @param wasRaised - 保存してから到達BPMが上がったことがあるか
  */
 function resolveInitialBpmForV7(
   currentBpm: number,
   initialBpm: unknown,
+  wasRaised: boolean,
   attempts: PhraseAttempt[]
 ): number {
   const okBpms = attempts.filter((a) => a.result === "ok").map((a) => a.bpm);
   if (currentBpm > Math.max(0, ...okBpms)) return currentBpm;
+  if (typeof initialBpm === "number") return Math.min(initialBpm, currentBpm);
+  if (!wasRaised) return currentBpm;
   const [first] = [...attempts].sort((a, b) => Date.parse(a.date) - Date.parse(b.date));
-  const startBpm = typeof initialBpm === "number" ? initialBpm : first.bpm;
-  return Math.min(startBpm, currentBpm);
+  return Math.min(first.bpm, currentBpm);
 }
 
 /**
  * バージョン7への移行: 練習フレーズの保存時のBPMを埋め、記録から求める到達BPMと卒業日時を消す
- * 到達BPMが読めないフレーズは変えず、読み出し時の退避に任せる
+ * 保存時から目標に届いている扱いになるフレーズは、記録から卒業日を求められないため、卒業日時をupdatedAtへ移して残す
  */
 async function migrateToV7(): Promise<void> {
   const attemptsByPhrase = new Map<string, PhraseAttempt[]>();
@@ -495,16 +499,22 @@ async function migrateToV7(): Promise<void> {
 
   await rewriteRawList(STORAGE_KEYS.PRACTICE_PHRASES, (item) => {
     if (!isRecord(item)) return item;
-    const { currentBpm: rawCurrentBpm, graduatedAt: _graduatedAt, ...rest } = item;
+    const { currentBpm: rawCurrentBpm, graduatedAt: rawGraduatedAt, ...rest } = item;
     const currentBpm = normalizeBpm(rawCurrentBpm);
+    // 版番号の書き込みだけ失敗した後の再実行では、移行済みのフレーズがここへ来る
     if (typeof currentBpm !== "number") return item;
+    const initialBpm = resolveInitialBpmForV7(
+      currentBpm,
+      normalizeBpm(item.initialBpm),
+      item.updatedAt !== item.createdAt,
+      attemptsByPhrase.get(String(item.id)) ?? []
+    );
+    const graduatedAt = z.iso.datetime().safeParse(rawGraduatedAt).data;
+    const isGraduatedFromStart = typeof item.targetBpm === "number" && initialBpm >= item.targetBpm;
     return {
       ...rest,
-      initialBpm: resolveInitialBpmForV7(
-        currentBpm,
-        normalizeBpm(item.initialBpm),
-        attemptsByPhrase.get(String(item.id)) ?? []
-      ),
+      initialBpm,
+      ...(graduatedAt !== undefined && isGraduatedFromStart ? { updatedAt: graduatedAt } : {}),
     };
   });
 }
