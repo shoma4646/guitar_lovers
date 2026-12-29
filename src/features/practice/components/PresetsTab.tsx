@@ -58,7 +58,7 @@ export function PresetsTab() {
       showsVerticalScrollIndicator={false}
     >
       {Array.from(grouped, ([category, items]) => (
-        <View key={category} className="mb-lg">
+        <View key={category} className="mb-2xl">
           <SectionLabel style={styles.sectionLabel}>{CATEGORY_LABELS[category]}</SectionLabel>
           <View style={{ gap: 16 }}>
             {items.map((preset) => (
@@ -94,7 +94,7 @@ export function PresetsTab() {
         </View>
       ))}
       {presets.length === 0 && (
-        <Text className="text-on-surface-variant text-body-md text-center py-lg">
+        <Text className="text-on-surface-variant text-body-md text-center py-2xl">
           プリセットがありません
         </Text>
       )}

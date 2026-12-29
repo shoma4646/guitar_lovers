@@ -3,40 +3,25 @@
  * NativeWind v4 のテーマ拡張。
  *
  * 色の正本は `src/shared/theme/tokens.js`。文字サイズの正本は `src/shared/theme/typographyTokens.js`。
- * ここでは kebab-case へ変換して展開するだけで、値を直接書かない。spacing と radius は Tailwind 側だけの命名体系なのでここに置く。
+ * 余白と角丸の正本は `src/shared/theme/spacingTokens.js`。ここでは Tailwind の形式へ変換して展開するだけで、値を直接書かない。
  * どちらかを変更したら Metro のキャッシュを落とす（`npx expo start -c`）。
  */
 const { colors, toKebabColors } = require("./src/shared/theme/tokens");
+const { radius, spacing, toTailwindPx } = require("./src/shared/theme/spacingTokens");
 const { textStyles, toTailwindFontSizes } = require("./src/shared/theme/typographyTokens");
 
 module.exports = {
   content: ["./src/**/*.{js,jsx,ts,tsx}"],
   presets: [require("nativewind/preset")],
   theme: {
+    // extendに入れると、Tailwindの既定の角丸（rounded・rounded-3xl）がトークンと混ざって残る
+    borderRadius: { none: "0px", ...toTailwindPx(radius) },
     extend: {
       colors: {
         ...toKebabColors(colors),
       },
 
-      spacing: {
-        base: "4px",
-        xs: "8px",
-        sm: "12px",
-        md: "16px",
-        lg: "24px",
-        xl: "32px",
-        "margin-mobile": "20px",
-        "gutter-mobile": "16px",
-      },
-
-      borderRadius: {
-        DEFAULT: "0.5rem",
-        sm: "0.25rem",
-        md: "0.75rem",
-        lg: "1rem",
-        xl: "1.5rem",
-        full: "9999px",
-      },
+      spacing: toTailwindPx(spacing),
 
       fontFamily: {
         // expo-font で `Inter` 名で登録する想定
