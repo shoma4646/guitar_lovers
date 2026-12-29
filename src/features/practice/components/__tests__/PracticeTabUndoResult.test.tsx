@@ -349,7 +349,7 @@ describe("PracticeTab の卒業の知らせ", () => {
   });
 
   it.each(["next", "finish"] as const)(
-    "%s で記録した知らせの表示中に通知から別の練習が始まったら、閉じてもその練習を続ける",
+    "%s で記録した知らせの表示中に別の練習が始まったら、閉じてもその練習を続ける",
     async (action) => {
       await openWithPhrase();
       await submitResult(action);

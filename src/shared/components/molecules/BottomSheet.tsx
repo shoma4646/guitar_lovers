@@ -52,6 +52,11 @@ type Props = {
   footer?: ReactNode;
   /** 未保存の入力がある。trueの間は、利用者が閉じようとしたとき破棄してよいか確認してから閉じる */
   hasUnsavedInput?: boolean;
+  /**
+   * 手を付けた入力がある。trueの間は、通知のタップなどシートの外のきっかけでは閉じない（利用者は確認なしで閉じられる）
+   * 省略すると hasUnsavedInput と同じ
+   */
+  hasTouchedInput?: boolean;
 };
 
 /** 高さを抑えたシートの上端と、画面上の安全領域との間に残す余白 */
@@ -74,6 +79,7 @@ export function BottomSheet({
   scrollable = true,
   footer,
   hasUnsavedInput = false,
+  hasTouchedInput = hasUnsavedInput,
 }: Props) {
   const insets = useSafeAreaInsets();
   const { height: windowHeight } = useWindowDimensions();
@@ -87,13 +93,13 @@ export function BottomSheet({
   const progress = useSharedValue(0);
   const onDismissedRef = useRef(onDismissed);
   const wasVisibleRef = useRef(visible);
-  const latestRef = useRef({ onClose, hasUnsavedInput });
+  const latestRef = useRef({ onClose, hasTouchedInput });
   const unregisterRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     onDismissedRef.current = onDismissed;
-    latestRef.current = { onClose, hasUnsavedInput };
-  }, [onDismissed, onClose, hasUnsavedInput]);
+    latestRef.current = { onClose, hasTouchedInput };
+  }, [onDismissed, onClose, hasTouchedInput]);
 
   const handleDismissed = useCallback(() => {
     onDismissedRef.current?.();
@@ -104,7 +110,7 @@ export function BottomSheet({
   useEffect(() => {
     if (visible) {
       unregisterRef.current ??= registerOpenSheet({
-        hasUnsavedInput: () => latestRef.current.hasUnsavedInput,
+        hasTouchedInput: () => latestRef.current.hasTouchedInput,
         close: () => latestRef.current.onClose(),
       });
       return;

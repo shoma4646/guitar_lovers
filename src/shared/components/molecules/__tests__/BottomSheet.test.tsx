@@ -586,6 +586,23 @@ describe("runAfterSheetsClosedとの連携", () => {
     expect(action).toHaveBeenCalledTimes(1);
   });
 
+  it("手を付けた入力だけなら、自動では閉じないが、利用者は確認なしで閉じられる", () => {
+    const alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+    const onClose = jest.fn();
+    render(
+      <BottomSheet visible onClose={onClose} title="t" hasTouchedInput>
+        <Text>中身</Text>
+      </BottomSheet>,
+    );
+    runAfterSheetsClosed(jest.fn());
+    expect(onClose).not.toHaveBeenCalled();
+
+    fireEvent.press(screen.getByLabelText("閉じる"));
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(alertSpy).not.toHaveBeenCalled();
+    alertSpy.mockRestore();
+  });
+
   it("閉じたままのシートは待たない", () => {
     const action = jest.fn();
     render(sheet(false, jest.fn()));

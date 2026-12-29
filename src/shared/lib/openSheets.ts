@@ -1,6 +1,6 @@
 /** 画面に出ているシート */
 export type OpenSheet = {
-  hasUnsavedInput: () => boolean;
+  hasTouchedInput: () => boolean;
   close: () => void;
 };
 
@@ -16,7 +16,7 @@ function settle(): void {
     return;
   }
   for (const sheet of [...openSheets]) {
-    if (!sheet.hasUnsavedInput()) sheet.close();
+    if (!sheet.hasTouchedInput()) sheet.close();
   }
 }
 
@@ -32,7 +32,7 @@ export function registerOpenSheet(sheet: OpenSheet): () => void {
 
 /**
  * 開いているシートを閉じ、全て閉じ終わってから action を行う（開いていなければすぐ行う）
- * 未保存の入力があるシートは閉じず、利用者が閉じるまで待つ。待っている間に呼ばれたら、後の action だけを行う
+ * 手を付けた入力があるシートは閉じず、利用者が閉じるまで待つ。待っている間に呼ばれたら、後の action だけを行う
  */
 export function runAfterSheetsClosed(action: () => void): void {
   pendingAction = action;

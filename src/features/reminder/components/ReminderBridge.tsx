@@ -38,11 +38,9 @@ export async function startPhrasePracticeFromReminder(phraseId: string): Promise
       usePracticeStore.getState().setPracticeSubTab("practice");
       return;
     }
-    confirmPhraseSwitch(phrases, () => {
-      // 確認を出したまま別の通知をタップすると確認が重なるため、先に始めた練習を始め直さない
-      if (isPracticingToday(phraseId)) return;
-      usePracticeStore.getState().startPhrasePractice(entry.phrase, entry.today.targetBeforeToday);
-    });
+    confirmPhraseSwitch(phrases, () =>
+      usePracticeStore.getState().startPhrasePractice(entry.phrase, entry.today.targetBeforeToday),
+    );
   } catch (e) {
     console.error("[reminder] 通知タップでの練習開始に失敗", e);
   }

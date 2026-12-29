@@ -3,7 +3,7 @@ import type { NotificationResponse } from "expo-notifications";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Alert, type AlertButton } from "react-native";
 import { act, render, waitFor } from "@testing-library/react-native";
-import { ReminderBridge } from "@/features/reminder/components/ReminderBridge";
+import { ReminderBridge, startPhrasePracticeFromReminder } from "@/features/reminder/components/ReminderBridge";
 import { REMINDER_DATA_TYPE } from "@/features/reminder/lib/planReminder";
 import { getPhraseAttempts, getPracticePhrases } from "@/shared/services/storage";
 import { registerOpenSheet } from "@/shared/lib/openSheets";
@@ -246,17 +246,25 @@ describe("練習中のリマインド通知のタップ", () => {
     expect(store().activePhrasePractice?.completedReps).toBe(3);
     press("切り替える");
     expect(store().activePhrasePractice?.completedReps).toBe(0);
+  });
 
-    // 重なっていた確認をもう一度選んでも、始めた練習を消さない
-    store().incrementCompletedReps();
-    press("切り替える");
-    expect(store().activePhrasePractice?.completedReps).toBe(1);
+  it("確認が重なったら、古い確認の「切り替える」では練習を変えない（弾いていないフレーズに記録させない）", async () => {
+    practiceThreeReps(OTHER);
+    await startPhrasePracticeFromReminder("p1");
+    const outdated = alertSpy.mock.calls[0][2] as AlertButton[];
+    await startPhrasePracticeFromReminder("p1");
+    expect(alertSpy).toHaveBeenCalledTimes(2);
+
+    press("記録する");
+    outdated.find((b) => b.text === "切り替える")?.onPress?.();
+
+    expect(store().activePhrasePractice).toMatchObject({ phrase: { id: "p2" }, completedReps: 3 });
   });
 
   it("シートを開いたままなら、閉じ終わってから確認を出す", async () => {
     practiceThreeReps(OTHER);
     const close = jest.fn();
-    const dismissed = registerOpenSheet({ hasUnsavedInput: () => false, close });
+    const dismissed = registerOpenSheet({ hasTouchedInput: () => false, close });
     mockLastResponse = response();
     render(bridge());
     await flush();

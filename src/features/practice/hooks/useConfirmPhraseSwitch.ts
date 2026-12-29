@@ -30,10 +30,13 @@ export type PhraseSwitchOptions = {
   onRecordChosen?: () => void;
 };
 
+let latestConfirmation = 0;
+
 /**
  * 失うものがあれば確認してから切り替える
  * proceed は切り替えるとき、onCancel は確認で「キャンセル」を選んだときに呼ぶ。
  * 未記録の回数があるか、一定時間以上練習していれば「記録する」も出し、選ぶと切り替えをやめて練習タブに記録シートを開く（proceed・onCancelは呼ばない）
+ * 確認を出している間に次の切り替えが来たら、古い確認は何を選んでもキャンセル扱いにする
  * @param savedPhrases - 保存済みの全フレーズ（今の区間が保存済みかの判定に使う）
  */
 export function confirmPhraseSwitch(
@@ -42,6 +45,7 @@ export function confirmPhraseSwitch(
   onCancel?: () => void,
   options?: PhraseSwitchOptions,
 ): void {
+  const confirmationId = ++latestConfirmation;
   const { activePhrasePractice, abLoop, bookmarks, loadedVideoId, playerError, requestResultEntry } =
     usePracticeStore.getState();
   const ignoresElapsed = options?.keepsLoopAndBookmarks === true || playerError !== null;
@@ -64,16 +68,21 @@ export function confirmPhraseSwitch(
     proceed();
     return;
   }
+  // iOSは確認が重なって残る。記録シートを開いた後に残りの確認から切り替わると、弾いていないフレーズに記録してしまう
+  const unlessOutdated = (choose: () => void) => () => {
+    if (confirmationId === latestConfirmation) choose();
+    else onCancel?.();
+  };
   const buttons: Record<SwitchChoice, AlertButton> = {
     record: {
       text: "記録する",
-      onPress: () => {
+      onPress: unlessOutdated(() => {
         options?.onRecordChosen?.();
         requestResultEntry();
-      },
+      }),
     },
     cancel: { text: "キャンセル", style: "cancel", onPress: onCancel },
-    proceed: { text: confirmation.proceedLabel, style: "destructive", onPress: proceed },
+    proceed: { text: confirmation.proceedLabel, style: "destructive", onPress: unlessOutdated(proceed) },
   };
   Alert.alert(
     confirmation.title,

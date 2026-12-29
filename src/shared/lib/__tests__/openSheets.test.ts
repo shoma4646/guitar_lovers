@@ -8,8 +8,8 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
-function openSheet({ hasUnsavedInput = false } = {}) {
-  const sheet = { hasUnsavedInput: () => hasUnsavedInput, close: jest.fn() };
+function openSheet({ hasTouchedInput = false } = {}) {
+  const sheet = { hasTouchedInput: () => hasTouchedInput, close: jest.fn() };
   const dismissed = registerOpenSheet(sheet);
   return {
     close: sheet.close,
@@ -40,9 +40,9 @@ describe("runAfterSheetsClosed", () => {
     expect(action).toHaveBeenCalledTimes(1);
   });
 
-  it("未保存の入力があるシートは閉じず、利用者が閉じるまで待つ", () => {
+  it("手を付けた入力があるシートは閉じず、利用者が閉じるまで待つ", () => {
     const action = jest.fn();
-    const sheet = openSheet({ hasUnsavedInput: true });
+    const sheet = openSheet({ hasTouchedInput: true });
 
     runAfterSheetsClosed(action);
     expect(sheet.close).not.toHaveBeenCalled();
@@ -54,7 +54,7 @@ describe("runAfterSheetsClosed", () => {
 
   it("閉じ終わりをきっかけに次のシートが開いたら、それも閉じてから行う", () => {
     const action = jest.fn();
-    const first = registerOpenSheet({ hasUnsavedInput: () => false, close: jest.fn() });
+    const first = registerOpenSheet({ hasTouchedInput: () => false, close: jest.fn() });
     runAfterSheetsClosed(action);
 
     first();
@@ -69,7 +69,7 @@ describe("runAfterSheetsClosed", () => {
 
   it("待っている間に続けて呼ばれたら、後のものだけを行う", () => {
     const [older, newer] = [jest.fn(), jest.fn()];
-    const sheet = openSheet({ hasUnsavedInput: true });
+    const sheet = openSheet({ hasTouchedInput: true });
     runAfterSheetsClosed(older);
     runAfterSheetsClosed(newer);
 
