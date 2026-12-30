@@ -25,12 +25,12 @@ jobs:
       contents: write
     steps:
       # 別ブランチからの手動実行や過去の実行のやり直しで、main と違う文面を公開しないため main に固定する
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: main
           persist-credentials: false
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: gh-pages
           path: site
