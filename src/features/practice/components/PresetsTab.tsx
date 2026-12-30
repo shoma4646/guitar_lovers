@@ -27,7 +27,7 @@ import { youtubeThumbnail } from "@/features/practice/lib/youtubeThumbnail";
 import { useVideoCardMetrics } from "@/features/practice/hooks/useVideoCardMetrics";
 
 export function PresetsTab() {
-  const loadVideo = usePracticeStore((s) => s.loadVideo);
+  const loadPreset = usePracticeStore((s) => s.loadPreset);
   const { data: presets = [] } = useVideoPresets();
   const confirmSwitch = useConfirmPhraseSwitch();
   const metrics = useVideoCardMetrics();
@@ -45,11 +45,9 @@ export function PresetsTab() {
 
   const handlePlay = useCallback(
     (preset: VideoPreset) => {
-      confirmSwitch(() => {
-        loadVideo(preset.videoId, preset.title);
-      });
+      confirmSwitch(() => loadPreset(preset));
     },
-    [confirmSwitch, loadVideo],
+    [confirmSwitch, loadPreset],
   );
 
   return (

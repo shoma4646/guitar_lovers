@@ -46,7 +46,7 @@ export function confirmPhraseSwitch(
   options?: PhraseSwitchOptions,
 ): void {
   const confirmationId = ++latestConfirmation;
-  const { activePhrasePractice, abLoop, bookmarks, loadedVideoId, playerError, requestResultEntry } =
+  const { activePhrasePractice, abLoop, sampleLoop, bookmarks, loadedVideoId, playerError, requestResultEntry } =
     usePracticeStore.getState();
   const ignoresElapsed = options?.keepsLoopAndBookmarks === true || playerError !== null;
   const confirmation = buildSwitchConfirmation({
@@ -61,7 +61,7 @@ export function confirmPhraseSwitch(
       : null,
     unsaved: options?.keepsLoopAndBookmarks
       ? { unsavedRange: null, bookmarkCount: 0 }
-      : findUnsavedWork({ abLoop, bookmarks, loadedVideoId, savedPhrases }),
+      : findUnsavedWork({ abLoop, bookmarks, loadedVideoId, savedPhrases, sampleLoop }),
     action: options?.action,
   });
   if (!confirmation) {

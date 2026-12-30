@@ -96,6 +96,7 @@ import { VideoErrorCard } from "./VideoErrorCard";
 
 const FINISH_NOTICE = "記録しました";
 const NO_NEXT_PHRASE_MESSAGE = "今日のメニューで次に練習するフレーズはありません";
+const SAMPLE_SAVE_GUIDE = "この区間をフレーズとして保存すると、明日はワンタップでここから始まります";
 const RESTORED_NOTICE = "前回の続きを復元しました";
 const NOTICE_VISIBLE_MS = 4000;
 /** B点をずらした後、区間の終わりを耳で確かめるためにB点の何秒前から再生するか */
@@ -136,7 +137,7 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
   const duration = usePracticeStore((s) => s.duration);
   const isPlayerReady = usePracticeStore((s) => s.playerReady);
 
-  const loadVideo = usePracticeStore((s) => s.loadVideo);
+  const loadPreset = usePracticeStore((s) => s.loadPreset);
   const setABLoop = usePracticeStore((s) => s.setABLoop);
   const addBookmark = usePracticeStore((s) => s.addBookmark);
   const setPlaybackRate = usePracticeStore((s) => s.setPlaybackRate);
@@ -673,9 +674,13 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
     const preset = presets[0];
     if (!preset) return;
     confirmSwitch(() => {
-      loadVideo(preset.videoId, preset.title);
+      const offersSaveGuide = allPhrases.length === 0;
+      loadPreset(preset, { offersSaveGuide });
+      if (preset.loop && offersSaveGuide) AccessibilityInfo.announceForAccessibility(SAMPLE_SAVE_GUIDE);
     });
-  }, [presets, confirmSwitch, loadVideo]);
+  }, [presets, allPhrases.length, confirmSwitch, loadPreset]);
+  const offersSaveGuide = usePracticeStore((s) => s.sampleLoop?.offersSaveGuide ?? false);
+  const showsSaveGuide = offersSaveGuide && allPhrases.length === 0 && isValidLoopRange(abLoop);
 
   const handleCloseVideo = useCloseVideo();
   const isSheetOpen = showMenu || showAddVideo || showResultSheet || showSavePhrase || editRequest !== null;
@@ -923,7 +928,7 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
 
   return (
     <View style={{ flex: 1, justifyContent: "space-between" }} onTouchStart={markActivity}>
-      <ScrollWhenOverflow enabled={!fitsOneScreen || isResultUndoable || shownNotice !== null}>
+      <ScrollWhenOverflow enabled={!fitsOneScreen || isResultUndoable || shownNotice !== null || showsSaveGuide}>
         <View style={{ gap: compact ? 4 : 10 }}>
           <View testID="practice-video-header" style={[styles.header, compact && styles.headerCompact]}>
             <IconButton name="arrow_back" accessibilityLabel="今日の練習へ戻る" onPress={handleCloseVideo} />
@@ -1020,6 +1025,7 @@ export function PracticeTab({ onOpenAddVideo }: Props) {
                 onAddBookmark={handleAddBookmark}
                 onOpenSavePhrase={() => setShowSavePhrase(true)}
                 hasNoPhrases={allPhrases.length === 0}
+                saveGuide={showsSaveGuide ? SAMPLE_SAVE_GUIDE : null}
                 metronomeBpm={metronomeBpm}
                 metronomeEnabled={metronomeEnabled}
                 metronomeBeatsPerBar={beatsPerBar}

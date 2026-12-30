@@ -4,7 +4,7 @@ import { formatDuration, shouldShowHours } from "./formatters";
 
 /** 動画を切り替えると失われる、まだ保存していない区間とブックマーク */
 export type UnsavedWork = {
-  /** 有効で、同じ動画の保存済みフレーズのどれとも一致しない区間。無ければnull */
+  /** 有効で、同じ動画の保存済みフレーズにも見本の区間にも一致しない区間。無ければnull */
   unsavedRange: { startSec: number; endSec: number } | null;
   /** ブックマークの件数（ブックマークは保存されないため全件が対象） */
   bookmarkCount: number;
@@ -16,12 +16,15 @@ export function findUnsavedWork(input: {
   bookmarks: Bookmark[];
   loadedVideoId: string | null;
   savedPhrases: PracticePhrase[];
+  /** プリセットが用意した見本の区間。利用者が作ったものではなく、開き直せば戻る */
+  sampleLoop: Pick<PracticePhrase, "startSec" | "endSec"> | null;
 }): UnsavedWork {
-  const { abLoop, bookmarks, loadedVideoId, savedPhrases } = input;
+  const { abLoop, bookmarks, loadedVideoId, savedPhrases, sampleLoop } = input;
   if (loadedVideoId === null) return { unsavedRange: null, bookmarkCount: 0 };
   const isSaved = savedPhrases.some((p) => p.videoId === loadedVideoId && isAtPhraseRange(abLoop, p));
+  const isSample = sampleLoop !== null && isAtPhraseRange(abLoop, sampleLoop);
   const unsavedRange =
-    abLoop.pointA !== null && abLoop.pointB !== null && isValidLoopRange(abLoop) && !isSaved
+    abLoop.pointA !== null && abLoop.pointB !== null && isValidLoopRange(abLoop) && !isSaved && !isSample
       ? { startSec: abLoop.pointA, endSec: abLoop.pointB }
       : null;
   return { unsavedRange, bookmarkCount: bookmarks.length };

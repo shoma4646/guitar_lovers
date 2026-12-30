@@ -59,6 +59,8 @@ type Props = {
   onOpenSavePhrase: () => void;
   /** 保存済みフレーズが0本か。0本で区間が有効なら保存ボタンの意味を文字でも示す */
   hasNoPhrases: boolean;
+  /** 「フレーズとして保存」の上に出す案内文。出さないならnull */
+  saveGuide?: string | null;
   metronomeBpm: number;
   metronomeEnabled: boolean;
   metronomeBeatsPerBar: BeatsPerBar;
@@ -91,6 +93,7 @@ export function PracticeControlPanel({
   onAddBookmark,
   onOpenSavePhrase,
   hasNoPhrases,
+  saveGuide = null,
   metronomeBpm,
   metronomeEnabled,
   metronomeBeatsPerBar,
@@ -252,6 +255,10 @@ export function PracticeControlPanel({
           <Icon name="content_cut" size={18} color={colors.onPrimaryFixedVariant} />
         </Pressable>
       </View>
+
+      {saveGuide !== null && (
+        <Text style={{ fontSize: 13, lineHeight: 20, color: colors.onSurfaceVariant }}>{saveGuide}</Text>
+      )}
 
       {showSavePhraseLabel ? (
         <Pressable
