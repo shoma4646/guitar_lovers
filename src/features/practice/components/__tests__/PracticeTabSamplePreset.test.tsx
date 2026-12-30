@@ -23,6 +23,7 @@ const GUIDE = "この区間をフレーズとして保存すると、明日は�
 
 let mockPhrases: PracticePhrase[] = [];
 let mockPresets: VideoPreset[] = [];
+let mockFitsOneScreen = false;
 
 jest.mock("@react-native-async-storage/async-storage", () => ({
   getItem: jest.fn(async () => null),
@@ -70,6 +71,7 @@ jest.mock("../VideoPlayerCard", () => ({ VideoPlayerCard: () => null }));
 jest.mock("../PracticeSeekBar", () => ({ PracticeSeekBar: () => null }));
 jest.mock("../MetronomeControls", () => ({ MetronomeControls: () => null }));
 
+jest.mock("@/shared/hooks/useFitsOneScreen", () => ({ useFitsOneScreen: () => mockFitsOneScreen }));
 jest.mock("../PhraseResultSheet", () => ({ PhraseResultSheet: () => null }));
 jest.mock("../SavePhraseSheet", () => ({ SavePhraseSheet: () => null }));
 
@@ -82,6 +84,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockPhrases = [];
   mockPresets = [PRESET_WITH_LOOP];
+  mockFitsOneScreen = false;
   announceSpy = jest.spyOn(AccessibilityInfo, "announceForAccessibility").mockImplementation(() => {});
   alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
 });
@@ -108,10 +111,24 @@ describe("「サンプル動画で試す」", () => {
     expect(announceSpy).toHaveBeenCalledWith(GUIDE);
   });
 
-  it("案内を出している間は、下の操作に届くようスクロールできる", () => {
+  it.each([
+    ["案内を出している間は、1画面に収まる端末でも下の操作に届くようスクロールできる", PRESET_WITH_LOOP, true],
+    ["案内が無ければ、1画面に収まる端末ではスクロールしない", PRESET, false],
+  ])("%s", (_name, preset, scrollEnabled) => {
+    mockFitsOneScreen = true;
+    mockPresets = [preset];
     trySample();
 
-    expect(screen.getByTestId("practice-overflow-scroll").props.scrollEnabled).toBe(true);
+    expect(screen.getByTestId("practice-overflow-scroll").props.scrollEnabled).toBe(scrollEnabled);
+  });
+
+  it("保存したフレーズが全てアーカイブ済みで「はじめに」が出ているときは、案内を表示も読み上げもしない", () => {
+    mockPhrases = [{ ...PHRASE, archivedAt: "2026-09-02T00:00:00.000Z" }];
+    trySample();
+
+    expect(usePracticeStore.getState().abLoop).toEqual({ pointA: 12, pointB: 18, enabled: true });
+    expect(screen.queryByText(GUIDE)).toBeNull();
+    expect(announceSpy).not.toHaveBeenCalledWith(GUIDE);
   });
 
   it("見本の区間が無ければ、区間なしで開き、案内を出さない", () => {
