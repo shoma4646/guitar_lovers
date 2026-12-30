@@ -13,8 +13,8 @@ export function useClearLoopWithConfirm(): () => void {
   const clearABLoop = usePracticeStore((s) => s.clearABLoop);
 
   return useCallback(() => {
-    const { abLoop, bookmarks, loadedVideoId } = usePracticeStore.getState();
-    const { unsavedRange } = findUnsavedWork({ abLoop, bookmarks, loadedVideoId, savedPhrases });
+    const { abLoop, sampleLoop, bookmarks, loadedVideoId } = usePracticeStore.getState();
+    const { unsavedRange } = findUnsavedWork({ abLoop, bookmarks, loadedVideoId, savedPhrases, sampleLoop });
     if (!unsavedRange) {
       clearABLoop();
       return;

@@ -9,12 +9,12 @@ export function isValidLoopRange(abLoop: Pick<ABLoop, "pointA" | "pointB">): boo
   return abLoop.pointA !== null && abLoop.pointB !== null && abLoop.pointA < abLoop.pointB;
 }
 
-/** ABループのA点・B点がフレーズの開始・終了位置と一致しているか */
+/** ABループのA点・B点が、フレーズや見本の区間の開始・終了位置と一致しているか */
 export function isAtPhraseRange(
   abLoop: Pick<ABLoop, "pointA" | "pointB">,
-  phrase: Pick<PracticePhrase, "startSec" | "endSec">,
+  range: Pick<PracticePhrase, "startSec" | "endSec">,
 ): boolean {
-  return abLoop.pointA === phrase.startSec && abLoop.pointB === phrase.endSec;
+  return abLoop.pointA === range.startSec && abLoop.pointB === range.endSec;
 }
 
 /** A点・B点を保存する時刻の刻み（秒） */

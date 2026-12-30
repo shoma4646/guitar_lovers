@@ -909,3 +909,48 @@ describe("動画の元のテンポ", () => {
     expect(usePracticeStore.getState().originalTempo).toBeNull();
   });
 });
+
+describe("loadPreset", () => {
+  const PRESET = { id: "preset-1", videoId: "abc123def45", title: "見本", category: "chord" as const };
+  const LOOP = { startSec: 12.5, endSec: 18, bpm: 72 };
+
+  it("見本の区間があれば、ループをオンにしてA点から始め、BPMを合わせる（メトロノームは鳴らさない）", () => {
+    usePracticeStore.getState().loadPreset({ ...PRESET, loop: LOOP }, { offersSaveGuide: true });
+
+    expect(usePracticeStore.getState()).toMatchObject({
+      loadedVideoId: PRESET.videoId,
+      videoTitle: "見本",
+      abLoop: { pointA: 12.5, pointB: 18, enabled: true },
+      videoStartSeconds: 12.5,
+      metronomeBpm: 72,
+      metronomeEnabled: false,
+      sampleLoop: { startSec: 12.5, endSec: 18, offersSaveGuide: true },
+    });
+  });
+
+  it("見本の区間が無ければ、先頭から区間なしで開き、BPMは変えず、案内も出さない", () => {
+    usePracticeStore.getState().setMetronomeBpm(95);
+
+    usePracticeStore.getState().loadPreset(PRESET, { offersSaveGuide: true });
+
+    expect(usePracticeStore.getState()).toMatchObject({
+      loadedVideoId: PRESET.videoId,
+      abLoop: { pointA: null, pointB: null, enabled: false },
+      videoStartSeconds: 0,
+      metronomeBpm: 95,
+      sampleLoop: null,
+    });
+  });
+
+  it.each([
+    ["別の動画を開く", () => usePracticeStore.getState().loadVideo("zyx987wvu65")],
+    ["同じ動画をURLから開き直す", () => usePracticeStore.getState().loadVideo(PRESET.videoId)],
+    ["動画を閉じる", () => usePracticeStore.getState().clearVideo()],
+  ])("%sと、見本の区間の扱いをやめる", (_name, leave) => {
+    usePracticeStore.getState().loadPreset({ ...PRESET, loop: LOOP }, { offersSaveGuide: true });
+
+    leave();
+
+    expect(usePracticeStore.getState().sampleLoop).toBeNull();
+  });
+});

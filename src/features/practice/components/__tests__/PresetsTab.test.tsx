@@ -1,5 +1,6 @@
 import { Image, ScrollView, StyleSheet, Text } from "react-native";
-import { render, screen, within } from "@testing-library/react-native";
+import { fireEvent, render, screen, within } from "@testing-library/react-native";
+import { usePracticeStore } from "@/stores/practice";
 import { PresetsTab } from "../PresetsTab";
 
 jest.mock("@/features/practice/api/usePracticeSettings", () => ({
@@ -19,12 +20,13 @@ jest.mock("@/features/practice/api/useVideoPresets", () => ({
         videoId: "zyx987wvu65",
         title: "コードチェンジ練習",
         category: "chord",
+        loop: { startSec: 12, endSec: 18, bpm: 72 },
       },
     ],
   }),
 }));
 jest.mock("@/features/practice/hooks/useConfirmPhraseSwitch", () => ({
-  useConfirmPhraseSwitch: () => jest.fn(),
+  useConfirmPhraseSwitch: () => (proceed: () => void) => proceed(),
 }));
 
 describe("PresetsTab の見た目", () => {
@@ -87,5 +89,21 @@ describe("PresetsTab の見出し", () => {
     render(<PresetsTab />);
 
     expect(screen.getAllByRole("header").map((h) => h.props.children)).toEqual(["コード"]);
+  });
+});
+
+describe("PresetsTab から動画を開く", () => {
+  it("見本の区間があれば、区間とBPMが入った状態で開き、保存の案内は出さない", () => {
+    render(<PresetsTab />);
+
+    fireEvent.press(screen.getByRole("button", { name: "コードチェンジ練習を再生" }));
+
+    expect(usePracticeStore.getState()).toMatchObject({
+      loadedVideoId: "zyx987wvu65",
+      abLoop: { pointA: 12, pointB: 18, enabled: true },
+      videoStartSeconds: 12,
+      metronomeBpm: 72,
+      sampleLoop: { startSec: 12, endSec: 18, offersSaveGuide: false },
+    });
   });
 });

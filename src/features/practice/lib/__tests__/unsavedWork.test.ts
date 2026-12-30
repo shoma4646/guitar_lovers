@@ -35,16 +35,30 @@ function bookmark(id: string, time: number): Bookmark {
   return { id, time, createdAt: "2026-09-01T00:00:00.000Z" };
 }
 
-function find(abLoop: ABLoop, options: { bookmarks?: Bookmark[]; phrases?: PracticePhrase[] } = {}) {
+function find(
+  abLoop: ABLoop,
+  options: {
+    bookmarks?: Bookmark[];
+    phrases?: PracticePhrase[];
+    sampleLoop?: { startSec: number; endSec: number };
+  } = {},
+) {
   return findUnsavedWork({
     abLoop,
     bookmarks: options.bookmarks ?? [],
     loadedVideoId: VIDEO_ID,
     savedPhrases: options.phrases ?? [],
+    sampleLoop: options.sampleLoop ?? null,
   });
 }
 
 describe("findUnsavedWork", () => {
+  it("見本のままの区間は未保存とみなさず、少しでも動かしたら未保存とみなす", () => {
+    const sampleLoop = { startSec: 83, endSec: 101 };
+    expect(find(loop(83, 101), { sampleLoop }).unsavedRange).toBeNull();
+    expect(find(loop(83, 101.1), { sampleLoop }).unsavedRange).toEqual({ startSec: 83, endSec: 101.1 });
+  });
+
   it("A点だけなら未保存の区間とみなさない", () => {
     expect(find(loop(83, null))).toEqual({ unsavedRange: null, bookmarkCount: 0 });
   });
@@ -85,6 +99,7 @@ describe("findUnsavedWork", () => {
         bookmarks: [bookmark("b1", 5)],
         loadedVideoId: null,
         savedPhrases: [],
+        sampleLoop: null,
       }),
     ).toEqual({ unsavedRange: null, bookmarkCount: 0 });
   });

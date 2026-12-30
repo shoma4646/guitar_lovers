@@ -5,7 +5,7 @@
 
 import { create } from "zustand";
 import type { PracticeDraft } from "@/shared/lib/schemas/practiceDraft";
-import type { ABLoop, Bookmark, PracticePhrase, TodayGoalBpm } from "@/shared/types/models";
+import type { ABLoop, Bookmark, PracticePhrase, TodayGoalBpm, VideoPreset } from "@/shared/types/models";
 import { clampBpm } from "@/shared/constants/bpm";
 import { DEFAULT_BEATS_PER_BAR, type BeatsPerBar } from "@/shared/constants/meter";
 import { isYouTubeVideoId } from "@/shared/lib/schemas/youtubeVideoId";
@@ -31,6 +31,14 @@ export type ActivePhrasePractice = {
   completedReps: number;
   /** このフレーズの練習を開始した時刻（Date.now()）。記録シートの練習時間をこのフレーズ単位で出すために使う */
   startedAt: number;
+};
+
+/** プリセットが用意した見本の区間 */
+export type SampleLoop = {
+  startSec: number;
+  endSec: number;
+  /** この区間を保存すると次からすぐ練習できることを案内するか */
+  offersSaveGuide: boolean;
 };
 
 /** 練習ストアの状態 */
@@ -102,6 +110,8 @@ interface PracticeState {
 
   // --- ABループ ---
   abLoop: ABLoop;
+  /** 開いている動画の見本の区間。見本付きのプリセットから開いていなければnull */
+  sampleLoop: SampleLoop | null;
 
   // --- ブックマーク ---
   bookmarks: Bookmark[];
@@ -161,6 +171,11 @@ interface PracticeState {
       phraseId?: string;
     },
   ) => void;
+  /**
+   * プリセットの動画を読み込む。見本の区間があれば、ABループをオンにしてA点から始め、メトロノームのBPMも合わせる
+   * @param options.offersSaveGuide - 見本の区間の保存を案内するか。見本の区間が無いプリセットでは無視する
+   */
+  loadPreset: (preset: VideoPreset, options?: { offersSaveGuide?: boolean }) => void;
   clearVideo: () => void;
   /** 開いている動画の仮の名前を置き換える。指定した動画を開いていないか、既に名前が付いていれば何もしない */
   resolveVideoTitle: (videoId: string, title: string) => void;
@@ -403,6 +418,7 @@ export const usePracticeStore = create<PracticeState>((set, get, store) => ({
   practiceStartTime: null,
   elapsedMs: 0,
   abLoop: { pointA: null, pointB: null, enabled: false },
+  sampleLoop: null,
   bookmarks: [],
   metronomeBpm: 120,
   metronomeBeatsPerBar: DEFAULT_BEATS_PER_BAR,
@@ -441,6 +457,7 @@ export const usePracticeStore = create<PracticeState>((set, get, store) => ({
         videoRetargetNonce: reusePlayer ? state.videoRetargetNonce + 1 : state.videoRetargetNonce,
         videoStartsPaused: false,
         abLoop: options?.abLoop ?? { pointA: null, pointB: null, enabled: false },
+        sampleLoop: null,
         bookmarks: [],
         ...(state.loadedVideoId === id ? {} : NO_VIDEO_TEMPO),
         // 別の動画・別のフレーズに切り替えたら、前のフレーズへ結果が記録されないよう練習中状態を解除する
@@ -450,6 +467,19 @@ export const usePracticeStore = create<PracticeState>((set, get, store) => ({
         // 動画読み込み後はサブタブ切替が隠れるため、どの入口から読み込んでもプレイヤーのあるpracticeを表示する
         practiceSubTab: "practice",
       };
+    });
+  },
+
+  loadPreset: ({ videoId, title, loop }, options) => {
+    if (!loop) {
+      get().loadVideo(videoId, title);
+      return;
+    }
+    const { startSec, endSec, bpm } = loop;
+    get().loadVideo(videoId, title, { abLoop: { pointA: startSec, pointB: endSec, enabled: true } });
+    set({
+      metronomeBpm: bpm,
+      sampleLoop: { startSec, endSec, offersSaveGuide: options?.offersSaveGuide ?? false },
     });
   },
 
@@ -490,6 +520,7 @@ export const usePracticeStore = create<PracticeState>((set, get, store) => ({
       playbackRate: 1.0,
       urlInput: "",
       abLoop: { pointA: null, pointB: null, enabled: false },
+      sampleLoop: null,
       bookmarks: [],
       ...NO_VIDEO_TEMPO,
       activePhrasePractice: null,
