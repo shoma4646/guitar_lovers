@@ -204,6 +204,8 @@ export function buildYouTubeHtml(
     }
     function onYouTubeIframeAPIReady() {
       player = new YT.Player('player', {
+        // 視聴をYouTubeの広告やおすすめの個人向け表示に使わせない、プライバシー強化モードのホスト
+        host: 'https://www.youtube-nocookie.com',
         videoId: '${safeId}',
         // 再生を始めるかはonReadyでwantPlayingを見て決めるため、自動再生させない
         playerVars: { playsinline: 1, start: ${safeStart}, autoplay: 0, origin: '${YOUTUBE_EMBED_ORIGIN}' },

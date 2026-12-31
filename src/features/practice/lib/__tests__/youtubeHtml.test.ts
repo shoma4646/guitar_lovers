@@ -8,6 +8,10 @@ describe("buildYouTubeHtml", () => {
     expect(YOUTUBE_EMBED_ORIGIN).toBe(`https://${appConfig.expo.android.package}`);
   });
 
+  it("プライバシー強化モードのホストでプレイヤーを作る", () => {
+    expect(buildYouTubeHtml("dQw4w9WgXcQ")).toContain("host: 'https://www.youtube-nocookie.com'");
+  });
+
   it("playerVarsにembed originを含める", () => {
     const html = buildYouTubeHtml("abc123def45");
 

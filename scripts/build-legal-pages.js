@@ -11,8 +11,8 @@ const LEGAL_PAGES = [
   { source: "docs/support.md", output: "support.html" },
 ];
 
-/** 問い合わせ先メールアドレスの未差し替えを示す文字列 */
-const PLACEHOLDER = "REPLACE_WITH_CONTACT_EMAIL";
+/** 公開前に差し替える仮の値の接頭辞 */
+const PLACEHOLDER = "REPLACE_WITH_";
 
 function escapeHtml(text) {
   return text
@@ -108,11 +108,11 @@ function markdownToHtml(markdown) {
 }
 
 /**
- * Markdown から公開用の HTML 文書を作る。未差し替えの問い合わせ先が残っていれば warnings に入れる（失敗にはしない）
+ * Markdown から公開用の HTML 文書を作る。差し替えていない仮の値が残っていれば warnings に入れる
  */
 function renderPage(markdown) {
   const { title, body } = markdownToHtml(markdown);
-  const warnings = markdown.includes(PLACEHOLDER) ? [`${PLACEHOLDER} が差し替えられていません`] : [];
+  const warnings = markdown.includes(PLACEHOLDER) ? [`${PLACEHOLDER} で始まる仮の値が差し替えられていません`] : [];
   const html = `<!doctype html>
 <html lang="ja">
 <head>
@@ -142,7 +142,8 @@ function main(outDir) {
   const root = path.resolve(__dirname, "..");
   for (const page of LEGAL_PAGES) {
     const { html, warnings } = renderPage(fs.readFileSync(path.join(root, page.source), "utf8"));
-    for (const warning of warnings) console.log(`::warning file=${page.source}::${warning}`);
+    // 仮の値のまま公開しないよう、公開中のページを残して止める
+    if (warnings.length > 0) throw new Error(`${page.source}: ${warnings.join("、")}`);
     fs.writeFileSync(path.join(outDir, page.output), html);
     console.log(`${page.source} -> ${path.join(outDir, page.output)}`);
   }

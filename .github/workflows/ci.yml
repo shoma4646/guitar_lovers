@@ -30,6 +30,11 @@ jobs:
         run: npm audit --omit=dev --audit-level=high
         continue-on-error: true
 
+      - name: Summarize vulnerabilities
+        if: ${{ !cancelled() }}
+        run: node scripts/audit-summary.js >> "$GITHUB_STEP_SUMMARY"
+        continue-on-error: true
+
       - name: Check Expo SDK dependency versions
         run: npx expo install --check
 

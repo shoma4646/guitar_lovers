@@ -14,6 +14,7 @@ import { reminderQueryKeys } from "@/features/reminder/api/useReminderSettings";
  * フレーズ保存後に通知許可を依頼する関数を返す
  *
  * アプリ内で一度でも依頼していれば何もしない（依頼済みかはアプリの記録だけで判定する）。
+ * ただし、リマインドがONなのにOSへ依頼した形跡が無いときは、バックアップから別の端末へ移したとみなしてもう一度依頼する。
  * OSの許可ダイアログは一度しか出せないため、先にアプリ内で確認し、受け取ると答えた場合だけOSに依頼する。
  * OSで許可済みならOSのダイアログは出さずにリマインドをONにし、拒否済みで再依頼できなければ確認も出さない
  */
@@ -23,8 +24,9 @@ export function useReminderPermissionPrompt(): () => Promise<void> {
   return useCallback(async () => {
     try {
       const settings = await getReminderSettings();
-      if (settings.permissionPromptedAt || settings.enabled) return;
+      if (settings.permissionPromptedAt && !settings.enabled) return;
       const permission = await getReminderPermission();
+      if (settings.enabled && !permission.undetermined) return;
       if (!permission.granted && !permission.undetermined) return;
 
       // 依頼済みフラグはAlertの各ボタンが押された後に書く。表示前に書くと、
@@ -39,9 +41,11 @@ export function useReminderPermissionPrompt(): () => Promise<void> {
           text: "今はしない",
           style: "cancel",
           onPress: () => {
-            void markPrompted().then(() =>
-              queryClient.invalidateQueries({ queryKey: reminderQueryKeys.all }),
-            );
+            void markPrompted()
+              // ONのまま残すと、フレーズを保存するたびに同じ確認が出る
+              .then(() => (settings.enabled ? updateReminderSettings({ enabled: false }) : undefined))
+              .catch((e) => console.error("[reminder] リマインドをOFFにできませんでした", e))
+              .then(() => queryClient.invalidateQueries({ queryKey: reminderQueryKeys.all }));
           },
         },
         {

@@ -9,11 +9,14 @@ Guitar Loversをストア公開するための作業一覧。上から順に進�
 - [ ] Google Playの開発者アカウントが**個人アカウント**の場合、アカウント作成日を確認する
   - [ ] 2023年11月13日以降に作成されたアカウントは、本番公開前に**12名以上のテスターによる14日間以上のクローズドテスト**が必須（Google Playの新規開発者向けポリシー）。該当する場合は先にクローズドテストのトラックを作成し、テスターを確保する
 
+- [ ] Google Playで本番公開する前に、価格モデルが定義書の7章（本体無料・将来アプリ内課金）のままでよいか確かめる。一度無料で公開すると、同じパッケージ名では有料アプリに変えられない
+
 ## (b) 公開URL
 
 - [ ] GitHub Actions の「Publish legal pages」workflow（`docs/privacy-policy.md` / `docs/support.md` を変更して main に入れると自動実行。手動実行も可）の最新の実行が成功していることを確認する
 - [ ] https://shoma4646.github.io/guitar_lovers/privacy.html と https://shoma4646.github.io/guitar_lovers/support.html がブラウザで開け、md の最新の内容になっていることを確認する（開けない場合はリポジトリ設定の Pages の公開元が gh-pages ブランチになっているか確認する）
 - [ ] `src/shared/constants/links.ts` の `PRIVACY_POLICY_URL` / `SUPPORT_URL` が実際に公開されたURLと一致しているか確認する
+- [ ] プライバシーポリシーの「運営者」が、Play Consoleの開発者名・App Storeの販売元と一致していることを確認する（`REPLACE_WITH_DEVELOPER_NAME`が残っていないこと）
 - [ ] 公開された2つのページのお問い合わせ欄に問い合わせ先メールアドレスが表示され、タップするとメールの作成画面が開くことを確認する（アプリの設定とエラー画面からは、メールの作成画面を直接開く）
 
 ## (c) EAS
@@ -29,10 +32,12 @@ Guitar Loversをストア公開するための作業一覧。上から順に進�
 
 - [ ] Google Cloud Consoleで本アプリ用のプロジェクトを1つ作り、YouTubeの規約上の問い合わせに答えられるようにする（IFrame Player APIと、動画の名前を調べるoEmbedだけを使う今はAPIキーは不要で、アプリにも埋め込まない）
 - [ ] iOS・Androidの実機でプリセット動画（`assets/json/practice_presets.json`）を全て再生し、次を確認する
-  - [ ] エラー（101・150・153）が出ない。再生元として名乗る値をアプリのID（`https://jp.shoma.guitarlovers`）にしてあるため、153が出たら`YOUTUBE_EMBED_ORIGIN`を見直す
+  - [ ] エラー（101・150・153）が出ない。再生元として名乗る値をアプリのID（`https://jp.shoma.guitarlovers`）にしてあるため、153が出たら`YOUTUBE_EMBED_ORIGIN`と、プレイヤーの`host`（`youtube-nocookie.com`）を見直す
+  - [ ] プレイヤーの読み込み先が`youtube-nocookie.com`になっている（iOSはSafariのWebインスペクタ、Androidは`chrome://inspect`で見る）。ポリシーと申告はこれを前提にしている
   - [ ] アプリに出るタイトルが、YouTube上のタイトルと同じになっている（違うものは直し、再生できないものは差し替える）
 - [ ] URLから開いた動画に、数秒でYouTube上の名前が付くことを確認する
 - [ ] 設定の「ご意見・不具合を送る」でメールの作成画面が開き、件名と本文の日本語・改行が崩れないことを確認する。メールアプリの無い端末では、アドレスをコピーできる案内が出ることを確認する
+- [ ] iPhoneをiCloudかパソコンのバックアップから復元し、フレーズと練習の記録が戻ること、リマインドがONだったときはフレーズを保存すると通知の許可をもう一度尋ねることを確認する（入れ替えられる端末があるとき）
 - [ ] 初回の起動で同意画面が出て、3つのリンクが開け、同意した後は起動し直しても出ないことを確認する
 
 ## (d) App Store Connect
@@ -46,7 +51,16 @@ Guitar Loversをストア公開するための作業一覧。上から順に進�
   - 広告（Advertising）: アプリ自身は広告を出さない。YouTubeプレイヤーの中に広告が出ることがあるため、「はい」と答える
   - ペアレンタルコントロール・年齢確認（In-App Controls）: いいえ。どちらの機能も無い
   - 暴力・性的表現・医療・賭け事など、内容の頻度を問う設問: なし。アプリが用意する内容はギターの練習だけ。利用者がURLで開く動画はYouTubeが管理する内容で、審査メモで説明する
-- [ ] App Privacy（プライバシー情報）で「データを収集していません」を選択する
+- [ ] App Privacy（プライバシー情報）は「データを収集する」とし、次のとおり答える。アプリの機能として使うWebViewでの収集は、YouTube/Googleによるものでも申告の対象になる（[App privacy details](https://developer.apple.com/support/app-privacy-on-the-app-store/)の「Your app has web views」）
+  - 使用状況データ（Usage Data）: 製品の操作（Product Interaction。動画の視聴）、広告データ（Advertising Data）
+  - 識別子（Identifiers）: デバイスID（Device ID）
+  - 位置情報（Location）: おおよその位置（Coarse Location。IPアドレスからYouTube/Googleが地域を推定しうるため）
+  - 診断（Diagnostics）: その他の診断データ（Other Diagnostic Data）
+  - 目的: アプリの機能、分析、サードパーティ広告（YouTubeのプレイヤー内の広告）
+  - ユーザーにリンクされるか: はい（YouTube/Google側で切り離されると確かめられないため、控えめに答える）
+  - トラッキングに使うか: いいえ。視聴を広告の個人向け表示に使わないプライバシー強化モード（`youtube-nocookie.com`）で埋め込んでいるため。広告の効果測定に使われないことまでは確かめられておらず、`iframe_api`・サムネイル・名前の問い合わせは通常のドメインのままなので、提出の前に本人が判断する。`youtube.com`へ戻すなら、答えを「はい」にしてApp Tracking Transparencyの許可も実装する
+  - 練習の記録・マイクの音声: 端末の外へ送らないため申告しない。問い合わせのメールは、広告やトラッキングに使わず、まれで任意で、主な機能ではなく、利用者が内容を見て毎回自分で送るため、任意開示の条件を満たすとみて申告しない
+- [ ] App Privacyの回答が決まったら、同じ内容を`app.json`の`ios.privacyManifests`の`NSPrivacyCollectedDataTypes`に書く
 - [ ] `app.json` の `ios.privacyManifests`（使用APIの理由の申告）が依存ライブラリの申告と一致しているか確認する（依存を更新したときも。`npx jest src/__tests__/privacyManifest.test.ts` が通れば一致）
 - [ ] 輸出コンプライアンス（Export Compliance）が設定済みであることを確認する（`app.json`の`ITSAppUsesNonExemptEncryption: false`と整合させる）
 - [ ] アプリ名・サブタイトルに「YouTube」を含めない（YouTubeブランドガイドライン抵触回避）
@@ -105,7 +119,12 @@ Steps to create a practice phrase:
 
 - [ ] アイコン（512px）を用意する
 - [ ] フィーチャーグラフィック（1024x500）を用意する
-- [ ] Data safety（データセーフティ）フォームで「収集なし」を選択する
+- [ ] Data safety（データセーフティ）フォームは次のとおり答える。アプリが動きを決めているWebViewでの収集・共有は申告の対象になる（[Data safety](https://support.google.com/googleplay/android-developer/answer/10787469)のwebviewの項）
+  - データを収集・共有するか: はい
+  - 収集し、第三者（YouTube/Google）と共有するもの: アプリのアクティビティ（アプリの操作）、アプリの情報とパフォーマンス（診断）、デバイスまたはその他のID、おおよその位置情報
+  - 目的: アプリの機能、分析、広告またはマーケティング（YouTubeのプレイヤー内の広告）。収集は必須（動画の再生に伴うため）
+  - 転送中の暗号化: はい
+  - 削除を依頼する方法: いいえ。開発者はデータを受け取っておらず、端末内のデータは設定画面から消せる。YouTube/Googleが持つ情報はGoogleの方法で消す
 - [ ] IARC（国際年齢レーティング連合）のコンテンツレーティング調査に、(d)の年齢レーティングと同じ考え方で回答する（Webの閲覧・投稿・やりとりの機能は無い）
 - [ ] `targetSdkVersion`がExpo SDK 54既定値（36）を満たしているか確認する
 - [ ] 本番AABの権限一覧が次の想定どおりであることを確認する（`app.json`の`android.blockedPermissions`で外した重ね表示・ストレージ権限が出ていないこと）
@@ -142,3 +161,15 @@ React Native の post-install フックがプロジェクト配下の `Info.plis
 - [ ] Android 16のタブレット（エミュレータで可）を横向きにし、練習・進捗・記録シートが中央に寄り、BPMの＋/−がスクロールなしで見えることを確認する。練習中に向きを変えても、動画・区間・回数が保たれることも確認する
 - [ ] iOSの開発用ビルドで、フレーズを卒業させた直後には評価のお願いが出ず、記録から10秒以上たって動画を閉じた状態で進捗タブか練習タブを開くと、約1秒後に1回だけ出ることを確認する（TestFlightでは出ない。Androidは内部テスト版の配布で確認する）
 - [ ] iOS・Androidの実機で、練習中に長時間裏へ回して戻っても動画が真っ白のままにならず、読み込み直した場合は一時停止の状態で区間・回数が保たれることを確認する
+
+## (h) 公開後
+
+- [ ] 公開から8週後と12週後に、定義書の7章「課金を検討し始める判定」を行い、結果を記録する
+
+### 課金を導入するとき
+
+- [ ] App Store Connectで有料アプリの契約に同意し、口座と税務の情報を登録する
+- [ ] Appleの[App Store Small Business Program](https://developer.apple.com/app-store/small-business-program/)へ申請する（申請しないと手数料は15%にならない）
+- [ ] Google Playで支払いプロファイルを登録し、アカウントグループを作って[手数料15%の規約](https://support.google.com/googleplay/android-developer/answer/10632485)に同意する
+- [ ] 価格を円で設定し、設定画面の「購入を復元」が動くことを確認する
+- [ ] プライバシーポリシーとストアの申告（App Privacy・Data safety）に、購入の情報を足す

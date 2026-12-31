@@ -58,6 +58,26 @@ describe("依存パッケージの既知脆弱性に気付く仕組み", () => {
     expect(installIndex).toBeGreaterThanOrEqual(0);
     expect(steps[auditIndex].run).toContain("--omit=dev");
     expect(steps[auditIndex]["continue-on-error"]).toBe(true);
+
+    const summary = steps.find((s) => s.run?.includes("scripts/audit-summary.js"));
+    expect(summary?.run).toContain("$GITHUB_STEP_SUMMARY");
+    expect(summary?.["continue-on-error"]).toBe(true);
+  });
+});
+
+describe("CIの実行画面に出す脆弱性の件数", () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { summarizeAudit } = require("../../scripts/audit-summary") as { summarizeAudit: (json: string) => string };
+
+  it("重さごとの件数と合計を表にする", () => {
+    const json = JSON.stringify({ metadata: { vulnerabilities: { info: 3, low: 1, moderate: 7, high: 5, critical: 0, total: 16 } } });
+    const summary = summarizeAudit(json);
+    expect(summary).toContain("脆弱性: 13件");
+    expect(summary).toContain("| 0 | 5 | 7 | 1 |");
+  });
+
+  it.each(["", "npm error", '{"error":{"code":"ENOTFOUND"}}'])("件数を読めない出力（%j）なら、0件と書かずに取得できなかったと書く", (output) => {
+    expect(summarizeAudit(output)).toContain("取得できませんでした");
   });
 });
 
